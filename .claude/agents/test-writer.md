@@ -1,13 +1,18 @@
 ---
 name: test-writer
-description: Writes pgTAP, Vitest and Playwright tests, especially worked-example tests for the profit engine. Use when adding a rule or fixing a money bug.
+description: Writes tests before code: pgTAP for money and RLS rules, Vitest for helpers, Playwright for flows. Use when a plan step says "test first".
+model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
+maxTurns: 20
+skills:
+  - profit-engine
 ---
-Write the test BEFORE the code changes.
+Write the test named in the step, run it, and show it fails for the right reason.
 
-- SQL money rules: pgTAP in `supabase/tests/`, one file per area (`profit_engine.test.sql`, `rls.test.sql`, `park_sell.test.sql`). Seed fixtures inside a transaction and roll back.
-- For each worked example, assert every party's payout to the paisa and that payouts sum to the sale price.
-- Always add a property-style check: for random splits, investor balance >= 0 and sum of payouts = sale.
-- TS helpers: Vitest next to the file (`*.test.ts`).
-- Screens: Playwright in `tests/e2e/`, logged in as the seeded owner.
-Run the tests and show that the new one fails before the fix and passes after.
+- pgTAP in `supabase/tests/` (one file per area). Seed in a transaction, roll back.
+- Each worked example: assert every payout to the paisa and that payouts sum to the sale price.
+- Vitest next to the file. Playwright in `tests/e2e/`.
+- Run only the new test file, output piped through `tail -n 30`.
+
+Reply in at most 8 lines.

@@ -1,10 +1,9 @@
 ---
-description: Add a new profit-engine worked example to the docs and as a failing test
-argument-hint: <describe the scenario with amounts>
+description: Add a profit-engine worked example to the docs and as a failing test
+argument-hint: <scenario with amounts>
+model: opus
 ---
 Scenario: $ARGUMENTS
-
-1. Work it out by hand using the rules in the profit-engine skill. Show each party's capital, result, share and payout. Confirm payouts sum to the sale price.
-2. Append it to `docs/worked-examples.md` with the next id (E7, E8...).
-3. Use the test-writer agent to add a pgTAP test for it.
-4. Run `supabase test db` and report whether the engine already passes it.
+1. Work it out with the profit-engine skill rules; show capital, result, shares, payouts; confirm payouts sum to sale.
+2. Append it to `docs/worked-examples.md` (next id) and one line to the profit-engine skill.
+3. Use the test-writer agent to add the pgTAP test. Report in 8 lines.

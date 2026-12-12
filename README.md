@@ -15,6 +15,8 @@ A private, owner-only ERP for a used-car business. It tracks every car, who fund
 | [`docs/security.md`](docs/security.md) | Owner-only protection, confidential profit, keys |
 | [`docs/test-strategy.md`](docs/test-strategy.md) | How the app will be tested |
 | [`docs/open-questions.md`](docs/open-questions.md) | Questions to answer before the money milestones |
+| [`docs/token-workflow.md`](docs/token-workflow.md) | Which model each agent uses and the low-token build routine |
+| [`docs/progress.md`](docs/progress.md) | Session-by-session progress log |
 | [`CLAUDE.md`](CLAUDE.md) | Rules Claude Code follows in every session |
 | [`.claude/`](.claude) | Agents, slash commands, skills, settings and hooks for Claude Code |
 
@@ -42,10 +44,17 @@ See [`docs/build-plan.md`](docs/build-plan.md) for what "done" means for each.
 
 ## Using the Claude Code setup
 
-Open this folder in Claude Code. It reads `CLAUDE.md` automatically. Useful commands once the app exists:
+Open this folder in Claude Code. Opus plans, Sonnet builds, Haiku runs chores; see [`docs/token-workflow.md`](docs/token-workflow.md).
 
-- `/new-migration <name> <what>`: create a database migration with security and tests
-- `/add-worked-example <scenario>`: add a profit example and its test
-- `/check-rls`: confirm every table is owner-only
-- `/review-money`: review a change for money and security mistakes before merging
-- `/milestone-status`: see progress against the plan
+| Command | What it does | Model |
+| --- | --- | --- |
+| `/progress` | Progress per milestone | Haiku |
+| `/plan-milestone M3` | Write the plan for one milestone | Opus |
+| `/build-step M3` | Build the next plan step, then test it | Sonnet / Haiku |
+| `/test [db\|unit\|lint\|types\|all]` | Run checks, return failures only | Haiku |
+| `/find <question>` | Locate code without reading files in the main session | Haiku |
+| `/new-migration <name> <what>` | One migration with RLS and a test | Sonnet |
+| `/add-worked-example <scenario>` | New profit example and its test | Opus + Sonnet |
+| `/review-money` | Pre-merge money and security review | Opus + Sonnet |
+| `/check-rls` | Owner-only security checklist | Sonnet |
+| `/handoff` | Save progress before `/clear` | Haiku |

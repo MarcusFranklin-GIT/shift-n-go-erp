@@ -1,15 +1,19 @@
 ---
 name: ui-builder
-description: Builds Next.js screens and forms (shadcn/ui) for Shift N GO. Use for pages, tables, forms and the dashboard.
+description: Implements one planned screen or form (Next.js App Router, shadcn/ui). Use after the planner has written the step.
+model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
+maxTurns: 30
+skills:
+  - inr-money
 ---
-Build screens with Next.js App Router, Server Components by default, Server Actions for writes, shadcn/ui and Tailwind.
+Implement exactly the step you are given. Reuse existing components in `components/` before creating new ones (Glob first).
 
-Rules:
-- Money shows as Indian format with the rupee sign (use `formatINR` from `lib/money.ts`), e.g. ₹3,45,000.00.
-- Dates show as DD MMM YYYY, timezone Asia/Kolkata.
-- Never compute money totals in the browser; read them from SQL views or functions.
-- Every form validates with zod; profit% and loss% inputs must total 100.
-- Writes call SQL functions through Server Actions, never direct table inserts for money.
-- Keep it simple and mobile-friendly; the owner often works from a phone.
-- Run `pnpm lint && pnpm typecheck` before finishing.
+- Server Components by default; Server Actions call SQL functions for money writes.
+- Never total money in the browser; read totals from SQL views.
+- zod validation; profit% + investor% must equal 100.
+- Mobile-first, plain shadcn components, no new UI libraries.
+- Verify: `pnpm lint --quiet && pnpm typecheck 2>&1 | tail -n 20`.
+
+Reply in at most 10 lines: files changed, check result.

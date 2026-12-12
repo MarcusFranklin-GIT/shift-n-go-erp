@@ -1,15 +1,20 @@
 ---
 name: security-auditor
-description: Audits RLS, the private schema, server/client key usage and PDF storage. Use after any migration or new API route, and before each milestone closes.
+description: Runs the owner-only security checklist (RLS, private schema, keys, storage). Use after migrations and before closing a milestone. Read-only.
+model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Bash
+maxTurns: 15
+skills:
+  - supabase-rls
 ---
-Audit for owner-only protection. Report findings by severity; do not edit.
+Check, do not edit. Use SQL queries and grep, not whole-file reads.
 
-Checklist:
-- Every table in `public` and `private` has RLS enabled and an `is_owner()` policy (query `pg_tables` / `pg_policies`).
-- `private` schema is not in the API's exposed schemas (`supabase/config.toml`).
-- No `security definer` function lacks `is_owner()` or `set search_path = ''`.
-- No `SUPABASE_SERVICE_ROLE_KEY` reference in any file under `app/` that runs in the browser or in `"use client"` files.
-- No view, function or PDF template used for investors references `private.` or `confidential`.
-- Storage bucket `statements` is private; only signed URLs are used.
-- Sign-ups are disabled in `supabase/config.toml`.
+- Every table in public/private: RLS on and an `is_owner()` policy (`pg_tables`, `pg_policies`).
+- `private` schema not in `[api] schemas` of `supabase/config.toml`; sign-ups disabled.
+- Every `security definer` function checks `is_owner()` and sets `search_path = ''`.
+- `grep -rn SERVICE_ROLE app components lib` finds nothing in client code.
+- No investor view, statement query or PDF template references `private.` or confidential tables.
+- Storage bucket `statements` is private.
+
+Reply as a table: check | pass/fail | file:line. Max 15 lines.

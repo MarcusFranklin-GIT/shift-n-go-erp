@@ -1,4 +1,4 @@
 ---
-description: Review the current diff for money and security mistakes before merging
+description: Pre-merge review of money and security changes (Opus money review + Sonnet security checklist)
 ---
-Run `git diff main...HEAD`. Then use the profit-engine-reviewer agent and the security-auditor agent on the changed files. Combine their findings into one list ordered by severity, each with file:line and a one-line fix.
+Run the profit-engine-reviewer agent and the security-auditor agent in parallel on the current branch. Merge their findings into one list by severity, max 20 lines.
