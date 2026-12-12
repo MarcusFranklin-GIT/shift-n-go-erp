@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+.vercel/
+.DS_Store
+.claude/settings.local.json
