@@ -1,0 +1,202 @@
+export type CommissionKind = "car_deal_buyer" | "car_deal_seller" | "loan";
+
+export interface Commission {
+  id: string;
+  kind: CommissionKind;
+  car_id: string | null;
+  description: string | null;
+  amount: number;
+  received_on: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface OfficeExpenseTemplate {
+  id: string;
+  name: string;
+  amount: number;
+  day_of_month: number;
+  active: boolean;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface OfficeExpense {
+  id: string;
+  template_id: string | null;
+  name: string;
+  amount: number;
+  due_on: string;
+  paid: boolean;
+  paid_on: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export type PsCarStatus = "Available" | "Reserved" | "Sold" | "Unavailable";
+
+export interface PsCar {
+  id: string;
+  owner_name: string;
+  owner_phone: string | null;
+  owner_price: number;
+  listed_price: number;
+  status: PsCarStatus;
+  final_price: number | null;
+  sold_on: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export type PartyKind = "company" | "investor";
+
+export interface Party {
+  id: string;
+  kind: PartyKind;
+  name: string;
+  phone: string | null;
+  notes: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export type CarKind = "company_owned" | "investor_funded";
+export type CarStatus = "Available" | "Reserved" | "Sold";
+
+export interface Car {
+  id: string;
+  kind: CarKind;
+  reg_no: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  purchase_price: number;
+  listed_price: number | null;
+  status: CarStatus;
+  profit_pct_company: number;
+  loss_pct_company: number;
+  purchased_on: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface CarContribution {
+  id: string;
+  car_id: string;
+  party_id: string;
+  amount: number;
+  date: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface CarExpense {
+  id: string;
+  car_id: string;
+  paid_by_party_id: string;
+  category: string;
+  amount: number;
+  date: string;
+  note: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface CapitalSummaryRow {
+  party_id: string;
+  party_name: string;
+  party_kind: string;
+  contributions: number;
+  expenses: number;
+  total_capital: number;
+}
+
+export interface CarSale {
+  id: string;
+  car_id: string;
+  sale_price: number;
+  sold_on: string;
+  buyer: string | null;
+  version: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export type LedgerEntryType =
+  | "capital_in"
+  | "capital_return"
+  | "profit_share"
+  | "loss_share"
+  | "loss_absorbed"
+  | "payout"
+  | "reinvest"
+  | "confidential";
+
+export interface LedgerEntry {
+  id: string;
+  party_id: string;
+  car_id: string | null;
+  type: LedgerEntryType;
+  amount: number;
+  date: string;
+  ref: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface ConfidentialProfit {
+  id: string;
+  car_id: string | null;
+  amount: number;
+  date: string;
+  note: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface Statement {
+  id: string;
+  party_id: string;
+  period_from: string;
+  period_to: string;
+  status: "draft" | "approved";
+  file_path: string | null;
+  approved_at: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface InvestorBalance {
+  party_id: string;
+  party_name: string;
+  balance: number;
+}
+
+export interface DashboardSummary {
+  cars_available: number;
+  cars_reserved: number;
+  cars_sold: number;
+  ps_available: number;
+  ps_sold: number;
+  ps_income: number;
+  commissions_total: number;
+  expenses_unpaid: number;
+  expenses_paid: number;
+  receivables: number;
+  payables: number;
+}
+
+export type RPDirection = "receivable" | "payable";
+
+export interface ReceivablePayable {
+  id: string;
+  direction: RPDirection;
+  counterparty: string;
+  description: string | null;
+  amount: number;
+  due_on: string | null;
+  settled: boolean;
+  settled_on: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}

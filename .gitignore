@@ -12,3 +12,4 @@ supabase/.branches/
 .vercel/
 .DS_Store
 .claude/settings.local.json
+*.tsbuildinfo
