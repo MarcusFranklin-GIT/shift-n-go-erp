@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -36,9 +37,11 @@ import { Separator } from "@/components/ui/separator";
 export function ExpensesList({
   initialExpenses,
   initialTemplates,
+  totalUnpaid,
 }: {
   initialExpenses: OfficeExpense[];
   initialTemplates: OfficeExpenseTemplate[];
+  totalUnpaid: number;
 }) {
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -47,7 +50,6 @@ export function ExpensesList({
 
   const unpaid = initialExpenses.filter((e) => !e.paid);
   const paid = initialExpenses.filter((e) => e.paid);
-  const totalUnpaid = unpaid.reduce((s, e) => s + Number(e.amount), 0);
 
   function closeExpense() {
     setExpenseOpen(false);
@@ -76,7 +78,7 @@ export function ExpensesList({
           <h1 className="text-xl font-semibold">Office Expenses</h1>
           {unpaid.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Unpaid: {formatINR(totalUnpaid)} ({unpaid.length} items)
+              Unpaid: <Money amount={totalUnpaid} className="text-sm" /> ({unpaid.length} items)
             </p>
           )}
         </div>
@@ -173,7 +175,7 @@ function ExpenseTable({
           <TableRow key={e.id}>
             <TableCell>{formatDate(e.due_on)}</TableCell>
             <TableCell>{e.name}</TableCell>
-            <TableCell className="text-right">{formatINR(Number(e.amount))}</TableCell>
+            <TableCell className="text-right"><Money amount={Number(e.amount)} /></TableCell>
             <TableCell>
               {e.paid ? (
                 <Badge variant="secondary">Paid {e.paid_on ? formatDate(e.paid_on) : ""}</Badge>
@@ -266,7 +268,7 @@ function ExpenseForm({
               <SelectItem value="none">None</SelectItem>
               {templates.map((t) => (
                 <SelectItem key={t.id} value={t.id}>
-                  {t.name} — {formatINR(Number(t.amount))}
+                  {t.name} — <Money amount={Number(t.amount)} />
                 </SelectItem>
               ))}
             </SelectContent>
@@ -278,15 +280,8 @@ function ExpenseForm({
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Amount (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
+        <Label>Amount</Label>
+        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Due On</Label>
@@ -343,7 +338,7 @@ function TemplateManager({
           {templates.map((t) => (
             <div key={t.id} className="flex items-center justify-between text-sm">
               <span className={t.active ? "" : "line-through text-muted-foreground"}>
-                {t.name} — {formatINR(Number(t.amount))} (day {t.day_of_month})
+                {t.name} — <Money amount={Number(t.amount)} /> (day {t.day_of_month})
               </span>
               <Button variant="ghost" size="sm" onClick={() => toggleActive(t.id, t.active)}>
                 {t.active ? "Disable" : "Enable"}

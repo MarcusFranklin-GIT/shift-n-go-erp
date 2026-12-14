@@ -1,15 +1,12 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { DashboardSummary, InvestorBalance } from "@/lib/types";
+import { formatDate } from "@/lib/format";
 import { PageHeader, StatCard, Money } from "@/components/app";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 
 export function DashboardView({
   summary,
@@ -18,7 +15,18 @@ export function DashboardView({
   summary: DashboardSummary;
   investorBalances: InvestorBalance[];
 }) {
+  const router = useRouter();
   const s = summary;
+  const dueExpenses = s.due_expenses ?? [];
+
+  async function markPaid(id: string) {
+    const supabase = createClient();
+    await supabase
+      .from("office_expenses")
+      .update({ paid: true, paid_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() })
+      .eq("id", id);
+    router.refresh();
+  }
 
   return (
     <div className="space-y-6">
@@ -28,65 +36,85 @@ export function DashboardView({
         <StatCard
           label="Cars in stock"
           value={`${Number(s.cars_available)} avail · ${Number(s.cars_reserved)} res`}
-          sub={`${Number(s.cars_sold)} sold`}
+          sub={<><Money amount={Number(s.money_in_stock)} decimals={false} /> invested</>}
+        />
+        <StatCard
+          label="Sold this month"
+          value={String(Number(s.sold_this_month))}
+          sub={`${Number(s.cars_sold)} total sold`}
         />
         <StatCard
           label="Park & Sell"
           value={`${Number(s.ps_available)} avail · ${Number(s.ps_sold)} sold`}
-        />
-        <StatCard
-          label="P&S income"
-          value={<Money amount={Number(s.ps_income)} />}
+          sub={<>Income: <Money amount={Number(s.ps_income)} decimals={false} /></>}
         />
         <StatCard
           label="Commissions"
-          value={<Money amount={Number(s.commissions_total)} />}
+          value={<Money amount={Number(s.commissions_total)} decimals={false} />}
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Expenses unpaid"
-          value={<Money amount={Number(s.expenses_unpaid)} />}
+          value={<Money amount={Number(s.expenses_unpaid)} decimals={false} />}
         />
         <StatCard
           label="Expenses paid"
-          value={<Money amount={Number(s.expenses_paid)} />}
+          value={<Money amount={Number(s.expenses_paid)} decimals={false} />}
         />
         <StatCard
           label="Receivables"
-          value={<Money amount={Number(s.receivables)} />}
+          value={<Money amount={Number(s.receivables)} decimals={false} />}
         />
         <StatCard
           label="Payables"
-          value={<Money amount={Number(s.payables)} />}
+          value={<Money amount={Number(s.payables)} decimals={false} />}
         />
       </div>
+
+      {dueExpenses.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-medium text-muted-foreground">Due expenses — Paid?</h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {dueExpenses.map((exp) => (
+              <div
+                key={exp.id}
+                className="flex items-center justify-between rounded-lg border bg-card px-4 py-3"
+              >
+                <div>
+                  <p className="text-sm font-medium">{exp.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    <Money amount={Number(exp.amount)} decimals={false} className="text-xs" />
+                    {" · due "}
+                    {formatDate(exp.due_on)}
+                  </p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => markPaid(exp.id)}>
+                  Paid
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3">
         <h2 className="text-sm font-medium text-muted-foreground">Investor balances</h2>
         {investorBalances.length === 0 ? (
           <p className="text-sm text-muted-foreground py-8 text-center">No investors yet.</p>
         ) : (
-          <div className="rounded-lg border bg-card overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Investor</TableHead>
-                  <TableHead className="text-right">Balance</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {investorBalances.map((inv) => (
-                  <TableRow key={inv.party_id}>
-                    <TableCell className="font-medium">{inv.party_name}</TableCell>
-                    <TableCell className="text-right">
-                      <Money amount={Number(inv.balance)} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <div className="flex flex-col divide-y rounded-lg border bg-card">
+            {investorBalances.map((inv) => (
+              <Link
+                key={inv.party_id}
+                href={`/investors/${inv.party_id}`}
+                className="flex items-center justify-between px-4 py-3 hover:bg-accent/50 transition-colors"
+              >
+                <span className="text-sm font-medium">{inv.party_name}</span>
+                <Money amount={Number(inv.balance)} className="text-sm" />
+              </Link>
+            ))}
           </div>
         )}
       </div>

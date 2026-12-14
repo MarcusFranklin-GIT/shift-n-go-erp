@@ -1,11 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { ExpensesList } from "./expenses-list";
-import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
+import type { OfficeExpense, OfficeExpenseTemplate, CompanyItemsSummary } from "@/lib/types";
 
 export default async function ExpensesPage() {
   const supabase = await createClient();
 
-  const [{ data: expenses }, { data: templates }] = await Promise.all([
+  const [{ data: expenses }, { data: templates }, summaryRes] = await Promise.all([
     supabase
       .from("office_expenses")
       .select("*")
@@ -18,7 +18,16 @@ export default async function ExpensesPage() {
       .is("deleted_at", null)
       .order("name")
       .returns<OfficeExpenseTemplate[]>(),
+    supabase.rpc("company_items_summary"),
   ]);
 
-  return <ExpensesList initialExpenses={expenses ?? []} initialTemplates={templates ?? []} />;
+  const summary = (summaryRes.data ?? {}) as CompanyItemsSummary;
+
+  return (
+    <ExpensesList
+      initialExpenses={expenses ?? []}
+      initialTemplates={templates ?? []}
+      totalUnpaid={Number(summary.expenses_unpaid ?? 0)}
+    />
+  );
 }

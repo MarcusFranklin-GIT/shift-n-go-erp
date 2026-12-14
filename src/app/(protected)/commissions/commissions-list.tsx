@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Commission, CommissionKind } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +39,7 @@ const KIND_LABELS: Record<CommissionKind, string> = {
   loan: "Loan",
 };
 
-export function CommissionsList({ initialData }: { initialData: Commission[] }) {
+export function CommissionsList({ initialData, total }: { initialData: Commission[]; total: number }) {
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<Commission | null>(null);
   const router = useRouter();
@@ -59,14 +60,12 @@ export function CommissionsList({ initialData }: { initialData: Commission[] }) 
     router.refresh();
   }
 
-  const total = initialData.reduce((sum, c) => sum + Number(c.amount), 0);
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold">Commissions</h1>
-          <p className="text-sm text-muted-foreground">Total: {formatINR(total)}</p>
+          <p className="text-sm text-muted-foreground">Total: <Money amount={total} className="text-sm" /></p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button onClick={handleNew} />}>
@@ -102,7 +101,7 @@ export function CommissionsList({ initialData }: { initialData: Commission[] }) 
                   <Badge variant="secondary">{KIND_LABELS[c.kind]}</Badge>
                 </TableCell>
                 <TableCell>{c.description ?? "—"}</TableCell>
-                <TableCell className="text-right">{formatINR(Number(c.amount))}</TableCell>
+                <TableCell className="text-right"><Money amount={Number(c.amount)} /></TableCell>
                 <TableCell>
                   <Button variant="ghost" size="sm" onClick={() => handleEdit(c)}>
                     Edit
@@ -177,15 +176,8 @@ function CommissionForm({
         <Input value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Amount (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
+        <Label>Amount</Label>
+        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Received On</Label>

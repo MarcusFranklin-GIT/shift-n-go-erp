@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { ConfidentialProfit, Car } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -40,9 +41,11 @@ function carLabel(car: CarOption): string {
 export function ConfidentialList({
   initialData,
   cars,
+  total,
 }: {
   initialData: ConfidentialProfit[];
   cars: CarOption[];
+  total: number;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -59,15 +62,13 @@ export function ConfidentialList({
   }
 
   const carMap = new Map(cars.map((c) => [c.id, c]));
-  const total = initialData.reduce((sum, p) => sum + Number(p.amount), 0);
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold">Confidential Profit</h1>
           <p className="text-sm text-muted-foreground">
-            Owner-only earnings · Total: {formatINR(total)}
+            Owner-only earnings · Total: <Money amount={total} className="text-sm" />
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
@@ -104,7 +105,7 @@ export function ConfidentialList({
                   <TableCell>{formatDate(p.date)}</TableCell>
                   <TableCell>{car ? carLabel(car) : "—"}</TableCell>
                   <TableCell>{p.note ?? "—"}</TableCell>
-                  <TableCell className="text-right">{formatINR(Number(p.amount))}</TableCell>
+                  <TableCell className="text-right"><Money amount={Number(p.amount)} /></TableCell>
                   <TableCell>
                     <Button variant="ghost" size="sm" onClick={() => handleRemove(p.id)}>
                       Remove
@@ -144,14 +145,8 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label>Amount (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
+        <Label>Amount</Label>
+        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required
         />
       </div>
       <div className="flex flex-col gap-2">

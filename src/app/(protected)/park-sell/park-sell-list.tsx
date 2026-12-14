@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { PsCar, PsCarStatus } from "@/lib/types";
-import { formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -32,7 +32,7 @@ const STATUS_COLORS: Record<PsCarStatus, string> = {
   Unavailable: "outline",
 };
 
-export function ParkSellList({ initialData }: { initialData: PsCar[] }) {
+export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[]; totalIncome: number }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editItem, setEditItem] = useState<PsCar | null>(null);
   const [saleItem, setSaleItem] = useState<PsCar | null>(null);
@@ -70,12 +70,6 @@ export function ParkSellList({ initialData }: { initialData: PsCar[] }) {
     router.refresh();
   }
 
-  const soldCars = initialData.filter((c) => c.status === "Sold");
-  const totalIncome = soldCars.reduce(
-    (sum, c) => sum + (Number(c.final_price) - Number(c.owner_price)),
-    0
-  );
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -83,7 +77,7 @@ export function ParkSellList({ initialData }: { initialData: PsCar[] }) {
           <h1 className="text-xl font-semibold">Park & Sell</h1>
           <p className="text-sm text-muted-foreground">
             {initialData.length} car{initialData.length !== 1 && "s"} ·{" "}
-            Income from sold: {formatINR(totalIncome)}
+            Income from sold: <Money amount={totalIncome} className="text-sm" />
           </p>
         </div>
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
@@ -128,10 +122,10 @@ export function ParkSellList({ initialData }: { initialData: PsCar[] }) {
                 <TableCell className="font-medium">{car.owner_name}</TableCell>
                 <TableCell>{car.owner_phone ?? "—"}</TableCell>
                 <TableCell className="text-right">
-                  {formatINR(Number(car.owner_price))}
+                  <Money amount={Number(car.owner_price)} />
                 </TableCell>
                 <TableCell className="text-right">
-                  {formatINR(Number(car.listed_price))}
+                  <Money amount={Number(car.listed_price)} />
                 </TableCell>
                 <TableCell>
                   <Badge
@@ -141,11 +135,11 @@ export function ParkSellList({ initialData }: { initialData: PsCar[] }) {
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  {car.final_price ? formatINR(Number(car.final_price)) : "—"}
+                  {car.final_price ? <Money amount={Number(car.final_price)} /> : "—"}
                 </TableCell>
                 <TableCell className="text-right">
                   {car.status === "Sold" && car.final_price
-                    ? formatINR(Number(car.final_price) - Number(car.owner_price))
+                    ? <Money amount={Number(car.final_price) - Number(car.owner_price)} />
                     : "—"}
                 </TableCell>
                 <TableCell>
@@ -258,26 +252,12 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
         <Input value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Owner Price (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={ownerPrice}
-          onChange={(e) => setOwnerPrice(e.target.value)}
-          required
-        />
+        <Label>Owner price</Label>
+        <MoneyInput value={ownerPrice} onChange={(e) => setOwnerPrice(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Listed Price (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={listedPrice}
-          onChange={(e) => setListedPrice(e.target.value)}
-          required
-        />
+        <Label>Listed price</Label>
+        <MoneyInput value={listedPrice} onChange={(e) => setListedPrice(e.target.value)} required />
       </div>
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add Car"}
@@ -309,22 +289,15 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Owner: {car.owner_name} · Owner price: {formatINR(Number(car.owner_price))}
+        Owner: {car.owner_name} · Owner price: <Money amount={Number(car.owner_price)} />
       </p>
       <div className="flex flex-col gap-2">
-        <Label>Final Sale Price (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={finalPrice}
-          onChange={(e) => setFinalPrice(e.target.value)}
-          required
-        />
+        <Label>Final sale price</Label>
+        <MoneyInput value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} required />
       </div>
       {!isNaN(income) && (
         <p className="text-sm">
-          Income: <span className={income >= 0 ? "text-green-600" : "text-red-600"}>{formatINR(income)}</span>
+          Income: <Money amount={income} sign className={income >= 0 ? "text-green-600" : "text-red-600"} />
         </p>
       )}
       <Button type="submit" disabled={loading}>
