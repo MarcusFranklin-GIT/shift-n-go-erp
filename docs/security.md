@@ -1,5 +1,7 @@
 # Security notes
 
+> 2026-12-14 review: the code on `main` does not yet meet these notes (functions lack `is_owner()` checks and are callable by `anon`, `app_owner` allows self-insert, confidential profit leaks to the car page, ledger is writable from the browser). Fixes are milestone F1 in [`fix-plan.md`](fix-plan.md).
+
 The database itself refuses anyone who is not the owner, so a bug in the website cannot leak data.
 
 - **Row-level security on every table** with one policy: `using (is_owner())`. `is_owner()` checks `auth.uid()` against `app_owner`. A test fails the build if any table has RLS off.

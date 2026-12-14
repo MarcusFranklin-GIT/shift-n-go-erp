@@ -2,45 +2,49 @@
 
 A private, owner-only ERP for a used-car business. It tracks every car, who funded it, what it cost, and how the sale money is split between the company and investors. It also handles Park & Sell cars, company income and expenses, and investor PDF statements.
 
-> **Status: planning only.** No application code exists yet. This repository holds the agreed requirements, the V1 build plan, and the Claude Code setup (`CLAUDE.md` + `.claude/`) that the build will use.
+> **Status: V1 built and reviewed; fixes in progress.** The first build (M0 to M7) is on `main`. A review found security and money issues, and the investor and sale rules changed.
+>
+> **New here, or a fresh coding session? Read [`docs/fix-plan.md`](docs/fix-plan.md) first.** It explains the project, the agreed rules, what to fix, and the order of work (F0 to F8).
 
 ## What is in this repo
 
 | Path | What it holds |
 | --- | --- |
+| [`docs/fix-plan.md`](docs/fix-plan.md) | **Start here.** Project summary, rules, review findings, UI direction, milestones F0 to F8, worked examples |
 | [`docs/requirements.md`](docs/requirements.md) | Agreed business rules |
-| [`docs/build-plan.md`](docs/build-plan.md) | V1 scope and milestones M0 to M7, in build order |
+| [`docs/build-plan.md`](docs/build-plan.md) | First build plan, M0 to M7 (done; history) |
 | [`docs/data-model.md`](docs/data-model.md) | Tables and key columns |
-| [`docs/worked-examples.md`](docs/worked-examples.md) | Profit engine rules with rupee examples (these become tests) |
+| [`docs/worked-examples.md`](docs/worked-examples.md) | Sale and investor rules with rupee examples (these become tests) |
 | [`docs/security.md`](docs/security.md) | Owner-only protection, confidential profit, keys |
 | [`docs/test-strategy.md`](docs/test-strategy.md) | How the app will be tested |
-| [`docs/open-questions.md`](docs/open-questions.md) | Questions to answer before the money milestones |
+| [`docs/open-questions.md`](docs/open-questions.md) | Answered questions; live list is in the fix plan |
 | [`docs/token-workflow.md`](docs/token-workflow.md) | Which model each agent uses and the low-token build routine |
 | [`docs/progress.md`](docs/progress.md) | Session-by-session progress log |
 | [`CLAUDE.md`](CLAUDE.md) | Rules Claude Code follows in every session |
 | [`.claude/`](.claude) | Agents, slash commands, skills, settings and hooks for Claude Code |
 
-## Planned stack (assumption, not yet confirmed)
+## Stack
 
-- **Next.js** (App Router, TypeScript), Tailwind + shadcn/ui
+- **Next.js 16** (App Router, TypeScript), Tailwind 4 + shadcn/ui
 - **Supabase**: Postgres, Auth, row-level security, private Storage for PDFs
 - **Tests**: pgTAP (SQL), Vitest (TypeScript), Playwright (screens)
 - **Hosting**: Vercel
 
-## Build order at a glance
+## Fix milestones at a glance
 
-| Milestone | What | Start before client feedback? |
-| --- | --- | --- |
-| M0 | Project setup | Yes |
-| M1 | Owner login and locked database | Yes |
-| M2 | Company items (commissions, office expenses, receivables/payables) | Yes |
-| M3 | Park & Sell | Yes |
-| M4 | Cars, investors and funding | Wait |
-| M5 | Record sale and profit engine | Wait |
-| M6 | Confidential profit page | Wait |
-| M7 | Dashboard and investor PDF statements | Wait |
+| Milestone | What |
+| --- | --- |
+| F0 | Get oriented, CI green, repo private, sign-ups off |
+| F1 | Security lockdown (owner checks on every function, no self-made owner, confidential off the car page) |
+| F2 | UI foundation (fonts, mobile-first shell, shared components) |
+| F3 | Investors as accounts (deposit, withdraw, free balance) |
+| F4 | Add car with funding, expenses |
+| F5 | Sale engine v2 (typed split, preview, safe edits) |
+| F6 | Frozen statements, monthly/yearly/all-time reports |
+| F7 | Dashboard and company items polish |
+| F8 | End-to-end tests and cleanup |
 
-See [`docs/build-plan.md`](docs/build-plan.md) for what "done" means for each.
+Details and "done when" for each: [`docs/fix-plan.md`](docs/fix-plan.md#6-milestones).
 
 ## Using the Claude Code setup
 
@@ -49,8 +53,8 @@ Open this folder in Claude Code. Opus plans, Sonnet builds, Haiku runs chores; s
 | Command | What it does | Model |
 | --- | --- | --- |
 | `/progress` | Progress per milestone | Haiku |
-| `/plan-milestone M3` | Write the plan for one milestone | Opus |
-| `/build-step M3` | Build the next plan step, then test it | Sonnet / Haiku |
+| `/plan-milestone F1` | Write the plan for one milestone | Opus |
+| `/build-step F1` | Build the next plan step, then test it | Sonnet / Haiku |
 | `/test [db\|unit\|lint\|types\|all]` | Run checks, return failures only | Haiku |
 | `/find <question>` | Locate code without reading files in the main session | Haiku |
 | `/new-migration <name> <what>` | One migration with RLS and a test | Sonnet |

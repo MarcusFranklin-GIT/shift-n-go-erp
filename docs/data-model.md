@@ -1,28 +1,39 @@
-# Data model outline
+# Data model
 
-One **ledger** table is the single source of truth for money. Balances and dashboards are calculated from it, never typed in.
-All money is `numeric(14,2)` in rupees. All ids are UUIDs. Every table has `created_at`, `updated_at`, `deleted_at` (soft delete) and row-level security.
+Updated 2026-12-14 for the fix plan ([`fix-plan.md`](fix-plan.md)). "Now" = what is on `main`; "Change" = what the fix milestones do.
 
-| Table | Purpose | Key columns | Milestone |
+All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`, `updated_at`, `deleted_at` and row-level security (`is_owner()`).
+
+## Principles
+- **Ledger** (`ledger_entries`) holds every change to a party's capital: `deposit`, `withdrawal`, `profit_share`, `loss_share`. It is append-only: corrections are reversing rows, never updates or deletes.
+- **Money in cars** is not a ledger row. It is derived from `car_contributions` + `car_expenses` on cars whose status is not Sold.
+- Investor numbers are derived, never stored: total capital = sum(ledger); in cars = sum(contributions + expenses on unsold cars); free balance = total capital - in cars; net value = total capital.
+- Clients can only **read** money tables. Every money write is a `security definer` function that checks `is_owner()`.
+- Confidential profit lives only in `private.confidential_profits`; nothing about it is copied into `public` tables.
+
+## Tables
+
+| Table | Purpose | Key columns | Change |
 | --- | --- | --- | --- |
-| `app_owner` | Who the owner is | user_id | M1 |
-| `audit_log` | Every insert/update/delete | table_name, row_id, action, old, new, at | M1 |
-| `commissions` | Deal and loan commissions | kind (car_deal_buyer, car_deal_seller, loan), car_id?, amount, received_on | M2 |
-| `office_expense_templates` | Recurring items (rent, salary) | name, amount, day_of_month, active | M2 |
-| `office_expenses` | Each actual payment | template_id?, name, amount, due_on, paid, paid_on | M2 |
-| `receivables_payables` | Money owed in or out | direction, counterparty, amount, due_on, settled, settled_on | M2 |
-| `ps_cars` | Park & Sell cars | owner_name, owner_phone, owner_price, listed_price, status, final_price, sold_on | M3 |
-| `parties` | Company (one row) and investors | kind (company/investor), name, phone, notes | M4 |
-| `cars` | Company-owned and investor-funded stock | kind, reg_no, make, model, year, purchase_price, listed_price, status, profit_pct_company, loss_pct_company, purchased_on | M4 |
-| `car_contributions` | Capital put into a car | car_id, party_id, amount, date | M4 |
-| `car_expenses` | Repairs, transport, RTO, etc. | car_id, paid_by_party_id, category, amount, date, note | M4 |
-| `car_sales` | One row per sold car | car_id, sale_price, sold_on, buyer, version | M5 |
-| `ledger_entries` | Every money movement per party | party_id, car_id?, type, amount (+/-), date, ref | M5 |
-| `private.confidential_profits` | Owner-only earnings | car_id?, amount, date, note | M6 |
-| `statements` | Investor PDF statements | party_id, period_from, period_to, status (draft/approved), file_path, approved_at | M7 |
+| `app_owner` | Who the owner is | user_id | F1: select-only policy, no self-insert |
+| `audit_log` | Every insert/update/delete | table_name, row_id, action, old, new, at | none |
+| `parties` | Company (one row) and investors | kind (company/investor), name, phone, notes | F3: created via `create_investor` |
+| `cars` | Company-owned and investor-funded stock | kind, reg_no, make, model, year, purchase_price, listed_price, status, purchased_on | F4: drop `profit_pct_company`, `loss_pct_company`; kind set from funding; trigger guards price and Sold status |
+| `car_contributions` | Money a party put into a car | car_id, party_id, amount, date | F4: writes only via functions with free-balance check; locked after sale |
+| `car_expenses` | Repairs, transport, RTO, etc. | car_id, paid_by_party_id, category, amount, date, note | F4: same as contributions |
+| `car_sales` | One row per sold car | car_id, sale_price, sold_on, buyer, version | F5: written by `record_car_sale` / `edit_car_sale` |
+| `car_sale_shares` (new) | Typed profit/loss share per party per sale version | sale_id, party_id, amount (>= 0), version | F5 |
+| `ledger_entries` | Every change to a party's capital | party_id, car_id?, type, amount (+/-), date, ref | F1: select-only; F3: new types `deposit`, `withdrawal`; old types kept only for old rows |
+| `private.confidential_profits` | Owner-only earnings | car_id?, amount, date, note | F1: no longer mirrored into `ledger_entries` |
+| `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals | F6: totals frozen on approve |
+| `statement_lines` (new) | Frozen copy of a statement's lines | statement_id, date, type, car_id, description, amount | F6 |
+| `ps_cars` | Park & Sell cars | owner_name, owner_phone, owner_price, listed_price, status, final_price, sold_on | none |
+| `commissions` | Deal and loan commissions | kind, car_id?, amount, received_on | F7: totals from SQL |
+| `office_expense_templates` | Recurring items (rent, salary) | name, amount, day_of_month, active | F7: `generate_due_office_expenses()` |
+| `office_expenses` | Each actual payment | template_id?, name, amount, due_on, paid, paid_on | F7 |
+| `receivables_payables` | Money owed in or out | direction, counterparty, amount, due_on, settled, settled_on | F7: totals from SQL |
 
-Ledger entry types: `capital_in`, `capital_return`, `profit_share`, `loss_share`, `loss_absorbed`, `payout`, `reinvest`, `confidential`.
+## Main functions after the fix
+`is_owner()`, `create_investor`, `record_investor_deposit`, `record_investor_withdrawal`, `investor_position`, `investor_positions`, `investors_with_free_balance`, `create_car`, `add/update/remove_car_contribution`, `add/update/remove_car_expense`, `preview_car_sale`, `record_car_sale`, `edit_car_sale`, `approve_statement`, `investor_report`, `record_ps_sale`, `cancel_ps_sale`, `record_confidential_profit`, `list_confidential_profits`, `remove_confidential_profit`, `company_earnings_private`, `dashboard_summary`, `company_items_summary`, `generate_due_office_expenses`.
 
-**Why a ledger:** profit% can be edited after a sale. The engine reverses that sale's entries and posts new ones in one transaction; the audit log keeps history.
-
-**Likely to change after client feedback:** `cars` columns, `car_contributions` (dates, partial withdrawals), ledger entry types, and whether investor balance is per car or across all cars.
+Removed: `_distribute_sale`, `recompute_car_sale`, `investor_balances` (replaced by `investor_positions`), `record_payout` (replaced by `record_investor_withdrawal`).

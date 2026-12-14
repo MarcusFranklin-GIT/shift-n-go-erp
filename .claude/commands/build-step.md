@@ -1,6 +1,6 @@
 ---
 description: Build the next unchecked step of a milestone plan with the cheap builder agents
-argument-hint: <M0..M7> [step number]
+argument-hint: <F0..F8> [step number]
 ---
 1. Grep `docs/plans/$1.md` for the first unchecked step (or step $2). Read only that step.
 2. Hand it to the agent the step names (db-builder, ui-builder, test-writer or small-edit), passing the step text verbatim.
