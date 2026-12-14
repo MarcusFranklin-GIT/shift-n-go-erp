@@ -286,3 +286,36 @@ export interface ReceivablePayable {
   created_at: string;
   deleted_at: string | null;
 }
+
+export type CapitalCategory =
+  | "deposit"
+  | "withdrawal"
+  | "car_purchase"
+  | "car_expense"
+  | "car_sale_return"
+  | "commission"
+  | "park_sell"
+  | "receivable"
+  | "payable"
+  | "office_expense"
+  | "reversal";
+
+export interface CapitalLogRow {
+  id: string;
+  seq: number;
+  entry_date: string;
+  created_at: string;
+  direction: "in" | "out";
+  category: CapitalCategory;
+  reason: "owner_funds" | "bank_loan" | "salary" | "other" | null;
+  amount: number;
+  source_label: string;
+  counterparty: string | null;
+  link_path: string | null;
+  note: string | null;
+  corrects_entry_id: string | null;
+  corrects_label: string | null;
+  is_reversed: boolean;
+  balance_after: number;
+  total_count: number;
+}

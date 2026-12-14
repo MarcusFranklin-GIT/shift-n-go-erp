@@ -12,6 +12,7 @@ import {
   FileText,
   Lock,
   ParkingCircle,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ const links = [
   { href: "/dashboard", label: "Home", icon: Home },
   { href: "/cars", label: "Cars", icon: Car },
   { href: "/investors", label: "Investors", icon: Users },
+  { href: "/capital", label: "Company capital", icon: Landmark },
   { href: "/commissions", label: "Commissions", icon: Wallet },
   { href: "/park-sell", label: "Park & Sell", icon: ParkingCircle },
   { href: "/expenses", label: "Office expenses", icon: Receipt },

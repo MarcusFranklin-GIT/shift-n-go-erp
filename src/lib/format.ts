@@ -51,3 +51,19 @@ export function formatDate(date: string): string {
     year: "numeric",
   });
 }
+
+/** Today in India as YYYY-MM-DD (for date inputs and DB dates). */
+export function todayIST(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+export function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

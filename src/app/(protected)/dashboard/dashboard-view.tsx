@@ -1,36 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { DashboardSummary, InvestorBalance } from "@/lib/types";
-import { formatDate } from "@/lib/format";
-import { PageHeader, StatCard, Money } from "@/components/app";
+import { formatDate, todayIST } from "@/lib/format";
+import { PageHeader, StatCard, Money, FormError } from "@/components/app";
 import { Button } from "@/components/ui/button";
 
 export function DashboardView({
   summary,
   investorBalances,
+  capital,
 }: {
+  capital: number | null;
   summary: DashboardSummary;
   investorBalances: InvestorBalance[];
 }) {
   const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
   const s = summary;
   const dueExpenses = s.due_expenses ?? [];
 
   async function markPaid(id: string) {
     const supabase = createClient();
-    await supabase
+    setError(null);
+    const { error: writeError } = await supabase
       .from("office_expenses")
-      .update({ paid: true, paid_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() })
+      .update({ paid: true, paid_on: todayIST(), updated_at: new Date().toISOString() })
       .eq("id", id);
-    router.refresh();
+    if (writeError) setError(writeError.message);
+    else router.refresh();
   }
 
   return (
     <div className="space-y-6">
       <PageHeader title="Home" />
+
+      <Link href="/capital" className="block rounded-lg transition-colors hover:bg-accent/50">
+        <StatCard
+          label="Company capital"
+          value={capital === null ? "—" : <Money amount={capital} />}
+          sub={capital === null ? "Could not load. Open to try again." : "View the capital log"}
+        />
+      </Link>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
@@ -76,6 +90,7 @@ export function DashboardView({
       {dueExpenses.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-sm font-medium text-muted-foreground">Due expenses — Paid?</h2>
+          <FormError message={error} />
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {dueExpenses.map((exp) => (
               <div

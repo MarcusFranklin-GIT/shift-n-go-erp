@@ -7,13 +7,15 @@ export default async function DashboardPage() {
 
   await supabase.rpc("generate_due_office_expenses");
 
-  const [summaryRes, balancesRes] = await Promise.all([
+  const [summaryRes, balancesRes, capitalRes] = await Promise.all([
     supabase.rpc("dashboard_summary"),
     supabase.rpc("investor_balances"),
+    supabase.rpc("company_capital"),
   ]);
 
   return (
     <DashboardView
+      capital={capitalRes.error ? null : Number(capitalRes.data)}
       summary={(summaryRes.data ?? {}) as DashboardSummary}
       investorBalances={(balancesRes.data ?? []) as InvestorBalance[]}
     />

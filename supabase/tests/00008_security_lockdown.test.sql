@@ -5,6 +5,9 @@
 begin;
 select plan(39);
 
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
+
 -- ============================================================
 -- Setup: create test data as the postgres superuser
 -- ============================================================

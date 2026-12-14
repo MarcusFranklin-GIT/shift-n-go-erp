@@ -1,17 +1,29 @@
 # Shift N GO ERP
 
-Owner-only ERP for a used-car business. Status: V1 built (M0-M7, commit 8586122) and reviewed; now fixing it.
-**Start here: `docs/fix-plan.md`** (rules, review findings, milestones F0-F8, worked examples). It wins over older docs.
+Owner-only ERP for a used-car business. Status: V1 (M0-M7) and fix milestones F0-F8 merged; open bugs are listed in `docs/features/`.
+**What each screen does today: `docs/features/README.md`** (with known bugs). Business rules: `docs/fix-plan.md`; it wins over older docs.
 Stack: Next.js 16 App Router + TypeScript, Supabase (Postgres, Auth, RLS, Storage), shadcn/ui on base-ui, Tailwind 4, Vercel.
 
 ## How we work (token budget matters)
-- One milestone per session (F0, F1, ... from `docs/fix-plan.md`). Start with `/progress`, end with `/handoff`, then `/clear`.
+- One milestone or change per session. Start with `/progress`, end with `/handoff`, then `/clear`.
 - Plan with `/plan-milestone F1` (Opus planner writes `docs/plans/F1.md`). Build with `/build-step F1` (Sonnet/Haiku agents, one step per run).
 - Delegate: finding things -> `explorer`, running tests -> `test-runner`, trivial edits -> `small-edit`. Don't read big files or run full suites in the main session.
 - Grep/Glob before Read; read line ranges, not whole files. Never read node_modules, lockfiles, generated types or build output.
 - Domain terms: `domain` skill. Money rules: `profit-engine` skill. RLS pattern: `supabase-rls` skill. Rupee formatting: `inr-money` skill.
 - UI work: follow `docs/design/` (start with `project-profile.yaml` and `README.md`). Build a screen with `/ui <screen>`, audit one with `/ui-review <route>`.
 - Keep replies short: what changed, result, next step.
+
+## Feature docs: every change (required)
+1. **Plan first:** the `planner` agent reads `docs/features/README.md` and the feature files the change touches, then plans.
+2. **Build:** read the feature file before editing that screen.
+3. **Update:** in the same change, update the feature file (behaviour, data, rules, known issues, change log). Not done until then.
+
+## Code graph (code-review-graph MCP)
+- Use it to narrow scope before Grep/Read: `get_minimal_context_tool` first, then `semantic_search_nodes_tool`, `query_graph_tool` (callers_of, tests_for) or `get_impact_radius_tool`. Pass `detail_level="minimal"`.
+- Before a review, run `detect_changes_tool`. It doesn't replace `profit-engine-reviewer` or `security-auditor`.
+- The graph is a hint; source wins. Read the code and tests before changing money, RLS or SQL.
+- Don't trust an empty result: `supabase.rpc("...")` calls, RLS policies, grants and triggers may not be linked. Grep migrations too. "Test gap" may miss pgTAP coverage.
+- Skills: `explore-codebase`, `review-changes`, `debug-issue`, `refactor-safely`. Rebuild by hand: `python -m code_review_graph build`.
 
 ## Workflow: every feature and bug (required, however small)
 1. **Identify first:** the `planner` agent finds everything involved (for a bug: the root cause) and writes `docs/plans/<id>.md`. No code edits before the plan exists.
@@ -22,7 +34,7 @@ Stack: Next.js 16 App Router + TypeScript, Supabase (Postgres, Auth, RLS, Storag
 ## Golden rules
 1. Money is `numeric(14,2)` rupees. No JS float sums; do money maths in SQL.
 2. Every table: RLS on + `using (is_owner())` policy, in the same migration.
-3. Confidential profit lives in schema `private`; never in investor views, statements or the general dashboard.
+3. Confidential profit lives in schema `private`; never in investor views, statements, the car page or dashboard tiles. Only exception (owner's decision, 2026-12-14): it is included in the company capital total on Home and `/capital` (one number, no breakdown).
 4. Money writes only via SQL functions (`record_car_sale`, `record_investor_withdrawal`, ...); each one starts with an `is_owner()` check and is not executable by `anon`. Ledger is the source of truth and is never updated or deleted (corrections = reversing rows).
 5. Sale shares are typed by the dealer and must sum exactly to the profit (or loss). Investor total capital never negative (block). Free balance is derived, never stored.
 6. New money rule = worked example in `docs/worked-examples.md` -> failing pgTAP test -> code.

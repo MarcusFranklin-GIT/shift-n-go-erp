@@ -16,8 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { PageHeader, MoneyInput, Money, FormSection } from "@/components/app";
-import { formatINR } from "@/lib/format";
+import { PageHeader, MoneyInput, Money, FormSection, FormError } from "@/components/app";
+import { formatINR, parseINR, todayIST } from "@/lib/format";
 
 interface FundingRow {
   key: number;
@@ -39,7 +39,7 @@ export function NewCarForm({ company, investors }: Props) {
   const [purchasePrice, setPurchasePrice] = useState("");
   const [listedPrice, setListedPrice] = useState("");
   const [purchasedOn, setPurchasedOn] = useState(
-    new Date().toISOString().slice(0, 10)
+    todayIST()
   );
   const [funding, setFunding] = useState<FundingRow[]>([
     { key: 0, partyId: company.id, amount: "" },
@@ -49,9 +49,9 @@ export function NewCarForm({ company, investors }: Props) {
 
   const nextKey = funding.reduce((max, r) => Math.max(max, r.key), 0) + 1;
 
-  const price = parseFloat(purchasePrice) || 0;
+  const price = parseINR(purchasePrice);
   const fundedTotal = funding.reduce(
-    (sum, r) => sum + (parseFloat(r.amount) || 0),
+    (sum, r) => sum + parseINR(r.amount),
     0
   );
   const remaining = price - fundedTotal;
@@ -85,7 +85,7 @@ export function NewCarForm({ company, investors }: Props) {
     setFunding(
       funding.map((r) =>
         r.partyId === company.id
-          ? { ...r, amount: remaining > 0 ? String(remaining + (parseFloat(r.amount) || 0)) : r.amount }
+          ? { ...r, amount: remaining > 0 ? String(remaining + parseINR(r.amount)) : r.amount }
           : r
       )
     );
@@ -102,16 +102,16 @@ export function NewCarForm({ company, investors }: Props) {
       make: make || null,
       model: model || null,
       year: year ? parseInt(year) : null,
-      purchase_price: parseFloat(purchasePrice),
-      listed_price: listedPrice ? parseFloat(listedPrice) : null,
+      purchase_price: parseINR(purchasePrice),
+      listed_price: listedPrice ? parseINR(listedPrice) : null,
       purchased_on: purchasedOn,
     };
 
     const fundingData = funding
-      .filter((r) => parseFloat(r.amount) > 0)
+      .filter((r) => parseINR(r.amount) > 0)
       .map((r) => ({
         party_id: r.partyId,
-        amount: parseFloat(r.amount),
+        amount: parseINR(r.amount),
       }));
 
     const { data, error: rpcError } = await supabase.rpc("create_car", {
@@ -142,10 +142,6 @@ export function NewCarForm({ company, investors }: Props) {
         </Link>
         <PageHeader title="Add car" className="flex-1" />
       </div>
-
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <FormSection title="Car details">
@@ -308,6 +304,8 @@ export function NewCarForm({ company, investors }: Props) {
             </div>
           )}
         </FormSection>
+
+        <FormError message={error} />
 
         <Button type="submit" disabled={loading} className="min-h-[44px]">
           {loading ? "Creating…" : "Create car"}

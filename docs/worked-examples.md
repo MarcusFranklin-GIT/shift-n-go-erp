@@ -64,7 +64,22 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W10. Company-only items (no investor effect)**
 - Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
 - Commission 10,000 on a loan → company only.
-- Confidential profit 25,000 on KA-01 → company capital +25,000 on the Confidential page only; not on the KA-01 page, not on Ravi's statement, not on Home.
+- Confidential profit 25,000 on KA-01 → company capital +25,000, with no capital log row. It counts in the company capital total (Home, /capital); it is not shown separately there, on the KA-01 page or on Ravi's statement.
+
+## Company capital
+
+Company capital = sum of the capital log + active confidential profits. It never goes below 0. Investor money is never logged.
+
+- **C1** Capital 0. Deposit 10,00,000 (owner funds, "opening cash") gives 10,00,000. Log: `deposit +10,00,000`, balance after 10,00,000.
+- **C2** KA-01 bought for 4,00,000 (company 2,00,000, Ravi 2,00,000) gives 8,00,000 (`car_purchase -2,00,000`). Company repairs 15,000 gives 7,85,000. Ravi's 5,000 RTO: no row.
+- **C3** KA-01 sold 5,00,000, profit 80,000, Ravi 40,000 / company 40,000. `car_sale_return +2,55,000` (2,00,000 + 15,000 + 40,000) gives 10,40,000.
+- **C4** Sale edited to Ravi 30,000 / company 50,000. `reversal -2,55,000` (corrects C3), then `car_sale_return +2,65,000`, giving 10,50,000.
+- **C5** Loss: MH-01 company 2,10,000 + Ravi 2,10,000, sold 3,90,000, loss 30,000, company 15,000. Net -2,10,000 then +1,95,000 (-15,000 overall). W6 car (company 3,00,000, company loss 50,000) returns +2,50,000.
+- **C6** Commission 10,000 (+10,000); P&S 4,00,000 to 4,30,000 Sold (+30,000), then sale cancelled (`reversal -30,000`); receivable from Suresh 20,000 settled (+20,000); payable to Tyre shop 12,000 settled (-12,000); rent 25,000 marked paid (-25,000); rent edited to 27,000 (`reversal +25,000`, `office_expense -27,000`).
+- **C7** Block: capital 50,000. Rent 60,000 marked paid: BLOCKED "Not enough company capital: available ₹50,000, this needs ₹60,000.", row stays unpaid. A new car with company 1,00,000 is blocked. A commission edited 10,000 to 5,000 when capital is 3,000 is blocked (needs 5,000).
+- **C8** Capital 10,00,000. Salary withdrawal 40,000 paid to Arun gives 9,60,000. Reverse it: `reversal +40,000` with `corrects_entry_id`, giving 10,00,000. Reversing again: error "already reversed". Withdrawing 10,00,001 is blocked.
+- **C9** Logged 1,00,000; confidential 25,000 recorded. `company_capital()` = 1,25,000, no new log row, latest balance_after 1,00,000. Withdraw 1,20,000: allowed, balance after 5,000. Removing the confidential 25,000 is then blocked (available ₹5,000, needs ₹25,000).
+- **C10** Ravi deposit 5,00,000, Ravi withdrawal 1,00,000, Ravi-only car 3,00,000 sold with 60,000 profit all to Ravi: no capital rows; capital unchanged.
 
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.

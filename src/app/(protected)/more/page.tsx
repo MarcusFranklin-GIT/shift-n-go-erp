@@ -7,10 +7,12 @@ import {
   FileText,
   Lock,
   ChevronRight,
+  Landmark,
 } from "lucide-react";
 import { PageHeader } from "@/components/app";
 
 const items = [
+  { href: "/capital", label: "Company capital", icon: Landmark },
   { href: "/park-sell", label: "Park & Sell", icon: ParkingCircle },
   { href: "/commissions", label: "Commissions", icon: Wallet },
   { href: "/expenses", label: "Office expenses", icon: Receipt },

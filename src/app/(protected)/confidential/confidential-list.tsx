@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { ConfidentialProfit, Car } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -49,6 +49,7 @@ export function ConfidentialList({
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   function handleClose() {
     setOpen(false);
@@ -57,8 +58,10 @@ export function ConfidentialList({
 
   async function handleRemove(id: string) {
     const supabase = createClient();
-    await supabase.rpc("remove_confidential_profit", { p_id: id });
-    router.refresh();
+    setRemoveError(null);
+    const { error: writeError } = await supabase.rpc("remove_confidential_profit", { p_id: id });
+    if (writeError) setRemoveError(writeError.message);
+    else router.refresh();
   }
 
   const carMap = new Map(cars.map((c) => [c.id, c]));
@@ -83,6 +86,8 @@ export function ConfidentialList({
           </DialogContent>
         </Dialog>
       </div>
+
+      <FormError message={removeError} />
 
       {initialData.length === 0 ? (
         <p className="text-muted-foreground">No confidential earnings yet.</p>
@@ -123,22 +128,28 @@ export function ConfidentialList({
 
 function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void }) {
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIST());
   const [carId, setCarId] = useState<string>("none");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
-    await supabase.rpc("record_confidential_profit", {
-      p_amount: parseFloat(amount),
+    const { error: writeError } = await supabase.rpc("record_confidential_profit", {
+      p_amount: parseINR(amount),
       p_date: date,
       p_car_id: carId === "none" ? null : carId,
       p_note: note || null,
     });
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
@@ -173,6 +184,7 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
         <Label>Note</Label>
         <Input value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : "Record"}
       </Button>

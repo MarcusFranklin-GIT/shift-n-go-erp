@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +47,7 @@ export function ExpensesList({
   const [templateOpen, setTemplateOpen] = useState(false);
   const [editExpense, setEditExpense] = useState<OfficeExpense | null>(null);
   const router = useRouter();
+  const [paidError, setPaidError] = useState<string | null>(null);
 
   const unpaid = initialExpenses.filter((e) => !e.paid);
   const paid = initialExpenses.filter((e) => e.paid);
@@ -64,11 +65,13 @@ export function ExpensesList({
 
   async function markPaid(id: string) {
     const supabase = createClient();
-    await supabase
+    setPaidError(null);
+    const { error: writeError } = await supabase
       .from("office_expenses")
-      .update({ paid: true, paid_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() })
+      .update({ paid: true, paid_on: todayIST(), updated_at: new Date().toISOString() })
       .eq("id", id);
-    router.refresh();
+    if (writeError) setPaidError(writeError.message);
+    else router.refresh();
   }
 
   return (
@@ -120,6 +123,8 @@ export function ExpensesList({
           </Dialog>
         </div>
       </div>
+
+      <FormError message={paidError} />
 
       {unpaid.length > 0 && (
         <>
@@ -215,9 +220,10 @@ function ExpenseForm({
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
-  const [dueOn, setDueOn] = useState(item?.due_on ?? new Date().toISOString().slice(0, 10));
+  const [dueOn, setDueOn] = useState(item?.due_on ?? todayIST());
   const [templateId, setTemplateId] = useState(item?.template_id ?? "none");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function applyTemplate(id: string) {
     setTemplateId(id);
@@ -233,25 +239,28 @@ function ExpenseForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
 
     const row = {
       name,
-      amount: parseFloat(amount),
+      amount: parseINR(amount),
       due_on: dueOn,
       template_id: templateId === "none" ? null : templateId,
     };
 
-    if (item) {
-      await supabase
-        .from("office_expenses")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("office_expenses").insert(row);
-    }
+    const { error: writeError } = item
+      ? await supabase
+          .from("office_expenses")
+          .update({ ...row, updated_at: new Date().toISOString() })
+          .eq("id", item.id)
+      : await supabase.from("office_expenses").insert(row);
 
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
@@ -287,6 +296,7 @@ function ExpenseForm({
         <Label>Due On</Label>
         <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}
       </Button>
@@ -305,30 +315,38 @@ function TemplateManager({
   const [amount, setAmount] = useState("");
   const [dayOfMonth, setDayOfMonth] = useState("1");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
-    await supabase.from("office_expense_templates").insert({
+    const { error: writeError } = await supabase.from("office_expense_templates").insert({
       name,
-      amount: parseFloat(amount),
+      amount: parseINR(amount),
       day_of_month: parseInt(dayOfMonth),
     });
+    setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     setName("");
     setAmount("");
     setDayOfMonth("1");
-    setLoading(false);
     onDone();
   }
 
   async function toggleActive(id: string, active: boolean) {
     const supabase = createClient();
-    await supabase
+    setError(null);
+    const { error: writeError } = await supabase
       .from("office_expense_templates")
       .update({ active: !active, updated_at: new Date().toISOString() })
       .eq("id", id);
-    onDone();
+    if (writeError) setError(writeError.message);
+    else onDone();
   }
 
   return (
@@ -352,10 +370,8 @@ function TemplateManager({
         <Label className="text-sm font-medium">Add Template</Label>
         <Input placeholder="Name (e.g. Rent)" value={name} onChange={(e) => setName(e.target.value)} required />
         <div className="flex gap-2">
-          <Input
-            type="number"
-            step="0.01"
-            min="0.01"
+          <MoneyInput
+            aria-label="Amount"
             placeholder="Amount"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -372,6 +388,7 @@ function TemplateManager({
             className="w-20"
           />
         </div>
+        <FormError message={error} />
         <Button type="submit" size="sm" disabled={loading}>
           {loading ? "Adding…" : "Add Template"}
         </Button>

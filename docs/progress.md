@@ -14,3 +14,4 @@ One short entry per session, newest last. Written by `/handoff`.
 - 2026-12-14 · F6: Frozen statements — statement_lines snapshot, investor_report (PR #8).
 - 2026-12-14 · F7: Dashboard polish — SQL totals, generate_due_office_expenses, dashboard tiles (PR #9).
 - 2026-12-14 · F8: E2E tests and cleanup — Playwright setup, dead code removal, PayoutForm→withdrawal (PR #10).
+- 2026-12-14 · Company capital (`docs/plans/capital.md`): migration, pgTAP C1-C10, `/capital` UI and docs written, not committed. Next: verify lint, typecheck, `supabase test db`, manual C1/C7/C8; apply CLAUDE.md golden rule 3 wording.

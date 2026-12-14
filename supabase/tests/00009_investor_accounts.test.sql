@@ -15,6 +15,9 @@ insert into public.app_owner (id, user_id)
   on conflict do nothing;
 
 -- Become the owner for all tests
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111"}';
 

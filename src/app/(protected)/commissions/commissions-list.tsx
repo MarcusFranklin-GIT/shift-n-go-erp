@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Commission, CommissionKind } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -127,32 +127,36 @@ function CommissionForm({
   const [description, setDescription] = useState(item?.description ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [receivedOn, setReceivedOn] = useState(
-    item?.received_on ?? new Date().toISOString().slice(0, 10)
+    item?.received_on ?? todayIST()
   );
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
 
     const row = {
       kind,
       description: description || null,
-      amount: parseFloat(amount),
+      amount: parseINR(amount),
       received_on: receivedOn,
     };
 
-    if (item) {
-      await supabase
-        .from("commissions")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("commissions").insert(row);
-    }
+    const { error: writeError } = item
+      ? await supabase
+          .from("commissions")
+          .update({ ...row, updated_at: new Date().toISOString() })
+          .eq("id", item.id)
+      : await supabase.from("commissions").insert(row);
 
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
@@ -188,6 +192,7 @@ function CommissionForm({
           required
         />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}
       </Button>

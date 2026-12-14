@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { ReceivablePayable, RPDirection } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +46,7 @@ export function RPList({
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<ReceivablePayable | null>(null);
   const router = useRouter();
+  const [settleError, setSettleError] = useState<string | null>(null);
 
   const receivables = initialData.filter((r) => r.direction === "receivable");
   const payables = initialData.filter((r) => r.direction === "payable");
@@ -58,15 +59,17 @@ export function RPList({
 
   async function markSettled(id: string) {
     const supabase = createClient();
-    await supabase
+    setSettleError(null);
+    const { error: writeError } = await supabase
       .from("receivables_payables")
       .update({
         settled: true,
-        settled_on: new Date().toISOString().slice(0, 10),
+        settled_on: todayIST(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", id);
-    router.refresh();
+    if (writeError) setSettleError(writeError.message);
+    else router.refresh();
   }
 
   return (
@@ -99,6 +102,8 @@ export function RPList({
           </DialogContent>
         </Dialog>
       </div>
+
+      <FormError message={settleError} />
 
       <Section
         title="Receivables"
@@ -202,30 +207,34 @@ function RPForm({
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? "");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
 
     const row = {
       direction,
       counterparty,
       description: description || null,
-      amount: parseFloat(amount),
+      amount: parseINR(amount),
       due_on: dueOn || null,
     };
 
-    if (item) {
-      await supabase
-        .from("receivables_payables")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("receivables_payables").insert(row);
-    }
+    const { error: writeError } = item
+      ? await supabase
+          .from("receivables_payables")
+          .update({ ...row, updated_at: new Date().toISOString() })
+          .eq("id", item.id)
+      : await supabase.from("receivables_payables").insert(row);
 
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
@@ -259,6 +268,7 @@ function RPForm({
         <Label>Due On</Label>
         <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}
       </Button>

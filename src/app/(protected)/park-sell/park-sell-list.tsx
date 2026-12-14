@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { PsCar, PsCarStatus } from "@/lib/types";
+import { parseINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[
   const [editItem, setEditItem] = useState<PsCar | null>(null);
   const [saleItem, setSaleItem] = useState<PsCar | null>(null);
   const router = useRouter();
+  const [rowError, setRowError] = useState<string | null>(null);
 
   function handleNew() {
     setEditItem(null);
@@ -57,17 +59,21 @@ export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[
 
   async function handleStatusChange(car: PsCar, newStatus: PsCarStatus) {
     const supabase = createClient();
-    await supabase
+    setRowError(null);
+    const { error: writeError } = await supabase
       .from("ps_cars")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
       .eq("id", car.id);
-    router.refresh();
+    if (writeError) setRowError(writeError.message);
+    else router.refresh();
   }
 
   async function handleCancelSale(car: PsCar) {
     const supabase = createClient();
-    await supabase.rpc("cancel_ps_sale", { p_car_id: car.id });
-    router.refresh();
+    setRowError(null);
+    const { error: writeError } = await supabase.rpc("cancel_ps_sale", { p_car_id: car.id });
+    if (writeError) setRowError(writeError.message);
+    else router.refresh();
   }
 
   return (
@@ -99,6 +105,8 @@ export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[
           {saleItem && <SaleForm car={saleItem} onDone={handleClose} />}
         </DialogContent>
       </Dialog>
+
+      <FormError message={rowError} />
 
       {initialData.length === 0 ? (
         <p className="text-muted-foreground">No cars listed yet.</p>
@@ -215,29 +223,33 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
   const [ownerPrice, setOwnerPrice] = useState(item ? String(item.owner_price) : "");
   const [listedPrice, setListedPrice] = useState(item ? String(item.listed_price) : "");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
 
     const row = {
       owner_name: ownerName,
       owner_phone: ownerPhone || null,
-      owner_price: parseFloat(ownerPrice),
-      listed_price: parseFloat(listedPrice),
+      owner_price: parseINR(ownerPrice),
+      listed_price: parseINR(listedPrice),
     };
 
-    if (item) {
-      await supabase
-        .from("ps_cars")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("ps_cars").insert(row);
-    }
+    const { error: writeError } = item
+      ? await supabase
+          .from("ps_cars")
+          .update({ ...row, updated_at: new Date().toISOString() })
+          .eq("id", item.id)
+      : await supabase.from("ps_cars").insert(row);
 
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
@@ -259,6 +271,7 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
         <Label>Listed price</Label>
         <MoneyInput value={listedPrice} onChange={(e) => setListedPrice(e.target.value)} required />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add Car"}
       </Button>
@@ -269,22 +282,28 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
 function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
   const [finalPrice, setFinalPrice] = useState(String(car.listed_price));
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
 
-    await supabase.rpc("record_ps_sale", {
+    const { error: writeError } = await supabase.rpc("record_ps_sale", {
       p_car_id: car.id,
-      p_final_price: parseFloat(finalPrice),
+      p_final_price: parseINR(finalPrice),
     });
 
     setLoading(false);
+    if (writeError) {
+      setError(writeError.message);
+      return;
+    }
     onDone();
   }
 
-  const income = parseFloat(finalPrice) - Number(car.owner_price);
+  const income = parseINR(finalPrice) - Number(car.owner_price);
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -300,6 +319,7 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
           Income: <Money amount={income} sign className={income >= 0 ? "text-green-600" : "text-red-600"} />
         </p>
       )}
+      <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Recording…" : "Confirm Sale"}
       </Button>

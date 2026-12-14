@@ -15,7 +15,7 @@ import type {
   Party,
   SalePreview,
 } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatINR, formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus } from "lucide-react";
-import { PageHeader, Money, MoneyInput, StatusChip, StatCard } from "@/components/app";
+import { PageHeader, Money, MoneyInput, StatusChip, StatCard, FormError } from "@/components/app";
 
 const LEDGER_TYPE_LABELS: Record<string, string> = {
   capital_in: "Capital In",
@@ -237,7 +237,7 @@ function ContributionForm({
 }) {
   const [partyId, setPartyId] = useState(company.id);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIST());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,7 +254,7 @@ function ContributionForm({
     const { error: rpcError } = await supabase.rpc("add_car_contribution", {
       p_car_id: carId,
       p_party_id: partyId,
-      p_amount: parseFloat(amount),
+      p_amount: parseINR(amount),
       p_date: date,
     });
     setLoading(false);
@@ -264,9 +264,6 @@ function ContributionForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
       <div className="flex flex-col gap-2">
         <Label>Party</Label>
         <Select value={partyId} onValueChange={(v) => v && setPartyId(v)}>
@@ -300,6 +297,7 @@ function ContributionForm({
         <Label>Date</Label>
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="text-[16px]" />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading} className="min-h-[44px]">
         {loading ? "Saving…" : "Add contribution"}
       </Button>
@@ -395,7 +393,7 @@ function ExpenseForm({
   const [paidBy, setPaidBy] = useState(company.id);
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIST());
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -414,7 +412,7 @@ function ExpenseForm({
       p_car_id: carId,
       p_paid_by_party_id: paidBy,
       p_category: category,
-      p_amount: parseFloat(amount),
+      p_amount: parseINR(amount),
       p_date: date,
       p_note: note || null,
     });
@@ -425,9 +423,6 @@ function ExpenseForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
       <div className="flex flex-col gap-2">
         <Label>Category</Label>
         <Input
@@ -475,6 +470,7 @@ function ExpenseForm({
         <Label>Note</Label>
         <Input value={note} onChange={(e) => setNote(e.target.value)} className="text-[16px]" />
       </div>
+      <FormError message={error} />
       <Button type="submit" disabled={loading} className="min-h-[44px]">
         {loading ? "Saving…" : "Add expense"}
       </Button>
@@ -614,20 +610,20 @@ function SaleForm({
   const parties = capitalSummary.filter((r) => Number(r.total_capital) > 0);
   const [salePrice, setSalePrice] = useState(initialPrice ?? "");
   const [buyer, setBuyer] = useState(initialBuyer ?? "");
-  const [soldOn, setSoldOn] = useState(initialSoldOn ?? new Date().toISOString().slice(0, 10));
+  const [soldOn, setSoldOn] = useState(initialSoldOn ?? todayIST());
   const [shares, setShares] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const price = parseFloat(salePrice);
+  const price = parseINR(salePrice);
   const isCompanyOnly = parties.length === 1 && parties[0].party_kind === "company";
 
   const getShareAmount = useCallback(
     (partyId: string, idx: number, remainder: number | null) => {
       if (idx === parties.length - 1 && parties.length > 1 && remainder !== null) return remainder;
-      return parseFloat(shares[partyId] || "0") || 0;
+      return parseINR(shares[partyId] ?? "");
     },
     [parties, shares],
   );
@@ -673,7 +669,7 @@ function SaleForm({
     if (isCompanyOnly || parties.length === 0 || !preview) return null;
     const result = Math.abs(preview.result);
     const otherSum = parties.slice(0, -1).reduce(
-      (sum, p) => sum + (parseFloat(shares[p.party_id] || "0") || 0),
+      (sum, p) => sum + parseINR(shares[p.party_id] ?? ""),
       0,
     );
     return Math.max(0, result - otherSum);
@@ -703,9 +699,6 @@ function SaleForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
       <div className="flex flex-col gap-2">
         <Label>Sale price</Label>
         <MoneyInput value={salePrice} onChange={(e) => setSalePrice(e.target.value)} required />
@@ -769,6 +762,7 @@ function SaleForm({
         <p key={i} className="text-sm text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/20 rounded-md px-3 py-2">{msg}</p>
       ))}
 
+      <FormError message={error} />
       <Button type="submit" disabled={loading || hasErrors || previewing} className="min-h-[44px]">
         {loading
           ? (mode === "edit" ? "Saving…" : "Recording…")

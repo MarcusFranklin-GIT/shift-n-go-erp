@@ -10,4 +10,6 @@ The profit engine is tested first and hardest, because a wrong split is the most
 | Screens | Playwright | Login, add car with two investors, record sale, approve statement, download PDF | Before each milestone closes |
 | PDF | Snapshot test | Statement totals match the ledger for a fixed fixture | From M7 |
 
+Not yet true: there is no PDF snapshot test, Playwright is not run in CI, and `e2e/full-flow.spec.ts` does not match the UI.
+
 Rule: new money rule -> worked example in the docs -> failing test -> code.
