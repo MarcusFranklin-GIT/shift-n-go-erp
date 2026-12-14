@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Statement, Party, InvestorBalance } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -139,6 +140,25 @@ export function StatementsList({
   );
 }
 
+function applyPreset(preset: string): { from: string; to: string } {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (preset === "month") {
+    const prev = m === 0 ? 11 : m - 1;
+    const prevY = m === 0 ? y - 1 : y;
+    const lastDay = new Date(prevY, prev + 1, 0).getDate();
+    return {
+      from: `${prevY}-${String(prev + 1).padStart(2, "0")}-01`,
+      to: `${prevY}-${String(prev + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`,
+    };
+  }
+  if (preset === "year") {
+    return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
+  }
+  return { from: `${y}-01-01`, to: now.toISOString().slice(0, 10) };
+}
+
 function StatementForm({
   investors,
   onDone,
@@ -150,22 +170,34 @@ function StatementForm({
   const [periodFrom, setPeriodFrom] = useState("");
   const [periodTo, setPeriodTo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function handlePreset(preset: string) {
+    const { from, to } = applyPreset(preset);
+    setPeriodFrom(from);
+    setPeriodTo(to);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
-    await supabase.from("statements").insert({
-      party_id: partyId,
-      period_from: periodFrom,
-      period_to: periodTo,
+    const { error: rpcError } = await supabase.rpc("create_statement", {
+      p_party_id: partyId,
+      p_period_from: periodFrom,
+      p_period_to: periodTo,
     });
     setLoading(false);
-    onDone();
+    if (rpcError) setError(rpcError.message);
+    else onDone();
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {error && (
+        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
+      )}
       <div className="flex flex-col gap-2">
         <Label>Investor</Label>
         <Select value={partyId} onValueChange={(v) => v && setPartyId(v)}>
@@ -182,15 +214,29 @@ function StatementForm({
         </Select>
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Period From</Label>
-        <Input type="date" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} required />
+        <Label>Quick period</Label>
+        <div className="flex gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => handlePreset("month")}>
+            Last month
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => handlePreset("year")}>
+            Last year
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => handlePreset("all")}>
+            Year to date
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Period To</Label>
-        <Input type="date" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} required />
+        <Label>Period from</Label>
+        <Input type="date" value={periodFrom} onChange={(e) => setPeriodFrom(e.target.value)} required className="text-[16px]" />
       </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? "Creating…" : "Create Draft"}
+      <div className="flex flex-col gap-2">
+        <Label>Period to</Label>
+        <Input type="date" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} required className="text-[16px]" />
+      </div>
+      <Button type="submit" disabled={loading} className="min-h-[44px]">
+        {loading ? "Creating…" : "Create draft"}
       </Button>
     </form>
   );
@@ -243,19 +289,12 @@ function PayoutForm({
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Balance: {formatINR(selectedBalance)}
+          Balance: <Money amount={selectedBalance} className="text-xs" />
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Payout Amount (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
+        <Label>Amount</Label>
+        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Date</Label>
