@@ -15,6 +15,7 @@
 - Funding must equal the purchase price exactly.
 - An investor cannot fund more than their free balance (database locks and checks).
 - No profit% or loss% fields.
+- The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the database check reports it.
@@ -22,3 +23,4 @@
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: fixed commas, float totals, company pre-fill and labels.
+- 2026-12-14: company funding lowers company capital.

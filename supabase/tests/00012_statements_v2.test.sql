@@ -58,6 +58,9 @@ delete from public.parties where kind = 'company' and deleted_at is null;
 insert into public.parties (id, kind, name)
   values ('c0000000-0000-0000-0000-000000000012'::uuid, 'company', 'Shift N Go');
 
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000012"}';
 
@@ -96,6 +99,9 @@ begin
     )
   );
 end $$;
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- ============================================================
 -- Create and approve January statement
@@ -169,6 +175,9 @@ begin
     )
   );
 end $$;
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- T12: Jan closing still 540000
 select is(
@@ -194,8 +203,8 @@ declare
   stmt_id uuid;
 begin
   select val into ravi_id from _test_ids where key = 'ravi';
-  stmt_id := (select create_statement(ravi_id, date_trunc('month', current_date)::date,
-    (date_trunc('month', current_date) + interval '1 month - 1 day')::date));
+  stmt_id := (select create_statement(ravi_id, date_trunc('month', now() at time zone 'Asia/Kolkata')::date,
+    (date_trunc('month', now() at time zone 'Asia/Kolkata') + interval '1 month - 1 day')::date));
   insert into _test_ids values ('stmt_feb', stmt_id);
   perform approve_statement(stmt_id);
 end $$;
@@ -275,7 +284,7 @@ select is(
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
-    '2025-01-01', current_date
+    '2025-01-01', (now() at time zone 'Asia/Kolkata')::date
   ))->>'closing_total_capital')::numeric,
   530000::numeric,
   'investor_report all-time closing = 530000'

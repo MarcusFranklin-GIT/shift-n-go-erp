@@ -13,3 +13,5 @@ supabase/.branches/
 .DS_Store
 .claude/settings.local.json
 *.tsbuildinfo
+# Added by code-review-graph
+.code-review-graph/

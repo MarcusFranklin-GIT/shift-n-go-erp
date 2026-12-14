@@ -18,6 +18,9 @@ delete from public.parties where kind = 'company' and deleted_at is null;
 insert into public.parties (id, kind, name)
   values ('c0000000-0000-0000-0000-000000000011'::uuid, 'company', 'Shift N Go');
 
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000011"}';
 
@@ -103,6 +106,9 @@ select ok(
   ) is not null,
   'W2: sale recorded'
 );
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- Test 9: Ravi profit_share = +40,000
 select is(
@@ -160,6 +166,9 @@ select ok(
   ) is not null,
   'W4: sale recorded'
 );
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- Test 14: sum of profit_shares = 90,000 (the profit)
 select is(
@@ -216,6 +225,9 @@ select ok(
   ) is not null,
   'W5: loss sale recorded'
 );
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- Test 19: Ravi loss_share = -15,000
 select is(
@@ -290,6 +302,9 @@ select ok(
   ) is not null,
   'W6: Meena 1,00,000 + company 50,000 accepted'
 );
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- Test 24: Meena total_capital = 15,000 (100K deposit + 15K profit - 100K loss)
 select is(
@@ -324,6 +339,9 @@ select lives_ok(
   ),
   'W9: edit_car_sale succeeds'
 );
+-- run the deferred car_sales trigger now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
 
 -- Test 27: version bumped to 2
 select is(

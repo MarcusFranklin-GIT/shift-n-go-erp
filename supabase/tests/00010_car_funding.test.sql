@@ -19,6 +19,9 @@ insert into public.parties (id, kind, name)
   values ('c0000000-0000-0000-0000-000000000010'::uuid, 'company', 'Shift N Go');
 
 -- Set role to authenticated owner
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000010"}';
 

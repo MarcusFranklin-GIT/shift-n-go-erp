@@ -77,3 +77,16 @@ export function toRupeeString(
   if (value.split(".")[0].length > 12) return null;
   return negative && /[1-9]/.test(value) ? `-${value}` : value;
 }
+
+export function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export { todayIST } from "./date";

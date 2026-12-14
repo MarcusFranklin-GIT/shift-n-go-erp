@@ -13,7 +13,7 @@ import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
-import { AMOUNT_ERROR, positiveRupees } from "@/lib/amount";
+import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { createClient } from "@/lib/supabase/client";
 import type { OfficeExpenseTemplate } from "@/lib/types";
 

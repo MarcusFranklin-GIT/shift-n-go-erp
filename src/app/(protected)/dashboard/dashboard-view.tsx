@@ -20,10 +20,13 @@ import type { DashboardSummary, InvestorPosition } from "@/lib/types";
 type DueExpense = DashboardSummary["due_expenses"][number];
 
 export function DashboardView({
+  capital,
   summary: s,
   investors,
   remindersFailed,
 }: {
+  /** null when it could not be loaded. */
+  capital: number | null;
   summary: DashboardSummary;
   investors: InvestorPosition[];
   remindersFailed: boolean;
@@ -44,6 +47,13 @@ export function DashboardView({
           This month&apos;s expense reminders could not be created. Reload the page to try again.
         </Alert>
       )}
+
+      <StatCard
+        href="/capital"
+        label="Company capital"
+        value={capital === null ? "—" : <Money amount={capital} />}
+        sub={capital === null ? "Could not load. Open to try again." : "View the capital log"}
+      />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard

@@ -15,15 +15,17 @@
 - Result = sale price - cost. Shares are typed, each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
 - Block if any investor's total capital would drop below zero; warn if free balance goes negative.
+- [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on`. An edit posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the confirm dialog stays open with the message.
 - Edits add reversing rows and new rows, **both dated the edit day**. Ledger rows are never changed.
 - On a car that already has a sale, the preview and the edit ignore that sale's ledger rows, and a party left out of the shares is checked at 0, including on a break-even edit (W11).
 
 ## Known issues
+- The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
 - Each edit reverses all earlier rows for the sale (net is right, history gets noisy).
-- Edit reversal rows are dated with the database date (UTC), which is yesterday before 05:30 IST.
 - W9 shows a net "Adjustment" per car; screens show the reversal and new rows separately.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: fixed reversal dates and edit double counting; company-only edit no longer needs typed shares (`p_shares` defaults to `[]`).
-- 2026-12-14: fixed Confirm disabled, party order, prefill and confirm dialog; database fixed reversal dates and double counting.
+- 2026-12-14: fixed Confirm disabled, party order, prefill and confirm dialog.
+- 2026-12-14: sale and edit post to company capital.

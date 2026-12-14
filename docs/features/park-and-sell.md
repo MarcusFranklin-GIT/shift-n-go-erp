@@ -11,6 +11,7 @@ Income total, list (cards on phone, table at lg+): owner, phone, owner price, li
 ## Rules
 - Not stock and not an investment. Income = final price - owner's price, only when Sold.
 - Statuses: Available, Reserved, Sold, Unavailable.
+- The income of a Sold car is added to [company capital](capital.md). Cancelling the sale reverses it and is blocked if the money is already spent.
 
 ## Known issues
 - Records no car details (make, model, reg no), so two cars from one owner look identical; needs new columns.
@@ -20,3 +21,4 @@ Income total, list (cards on phone, table at lg+): owner, phone, owner price, li
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: sale and cancel confirms, phone cards, shared components, IST dates, comma-safe amounts, load and save errors shown.
+- 2026-12-15: merged with the company capital change.

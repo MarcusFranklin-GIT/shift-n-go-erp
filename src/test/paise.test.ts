@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { positiveRupees, rupeeDiff } from "@/lib/amount";
+import { positiveRupees, rupeeDiff } from "@/lib/paise";
 
 describe("positiveRupees", () => {
   it("keeps grouped amounts whole", () => {

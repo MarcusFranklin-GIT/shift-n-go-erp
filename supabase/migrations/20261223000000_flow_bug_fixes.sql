@@ -1,5 +1,7 @@
 -- Sale edit and payout bug fixes (worked examples W9, W11).
---   1. edit_car_sale dates reversing and new ledger rows the edit day.
+--   1. edit_car_sale dates reversing and new ledger rows the edit day (IST), and
+--      reverses only the current version's rows. Keeps the car row lock from
+--      20261222000000_company_capital.sql.
 --   2. preview_car_sale ignores the rows of the sale being edited.
 --   3. Drop record_payout(): it bypassed the free-balance rule.
 --      Use record_investor_withdrawal().
@@ -215,12 +217,14 @@ declare
   v_entry_type text;
   v_amount_sign numeric(14,2);
   v_new_version int;
-  rec          record;
+  v_today      date := (now() at time zone 'Asia/Kolkata')::date;  -- the edit day (IST)
   share_rec    record;
 begin
   if not public.is_owner() then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+
+  perform 1 from cars where id = p_car_id for update;
 
   if p_sale_price is null or p_sale_price <= 0 then
     raise exception 'sale_price must be positive';
@@ -253,15 +257,15 @@ begin
     order by id
     for update;
 
-  -- Reversing rows and new rows are dated the edit day, so approved periods stay
-  -- as they were and the adjustment shows in the next statement (W9).
-  for rec in
-    select * from ledger_entries
-    where car_id = p_car_id and ref = v_sale.id::text and deleted_at is null
-  loop
-    insert into ledger_entries (party_id, car_id, type, amount, date, ref)
-      values (rec.party_id, p_car_id, rec.type, -rec.amount, current_date, v_sale.id::text);
-  end loop;
+  -- Reverse only what is posted now (the current version): earlier versions already
+  -- net to zero. Reversing and new rows are dated the edit day, so approved periods
+  -- stay as they were and the adjustment shows in the next statement (W9).
+  insert into ledger_entries (party_id, car_id, type, amount, date, ref)
+    select le.party_id, p_car_id, le.type, -sum(le.amount), v_today, v_sale.id::text
+      from ledger_entries le
+      where le.car_id = p_car_id and le.ref = v_sale.id::text and le.deleted_at is null
+      group by le.party_id, le.type
+      having sum(le.amount) <> 0;
 
   if v_abs_result > 0 then
     v_entry_type := case when v_result >= 0 then 'profit_share' else 'loss_share' end;
@@ -281,7 +285,7 @@ begin
             p_car_id,
             v_entry_type,
             v_amount_sign,
-            current_date,
+            v_today,
             v_sale.id::text
           );
       end if;

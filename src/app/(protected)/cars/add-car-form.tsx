@@ -245,8 +245,8 @@ export function AddCarForm({
       }}
       className="flex flex-col gap-6"
     >
-      {error && <Alert tone="danger">{error}</Alert>}
       {fields}
+      {error && <Alert tone="danger">{error}</Alert>}
       <FormActions
         submitLabel="Create car"
         pendingLabel="Creating…"

@@ -45,6 +45,16 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await expect(page.getByRole("link", { name: new RegExp(INVESTOR) })).toBeVisible();
   });
 
+  // Company money in a car is blocked without enough company capital.
+  test("deposit company capital", async ({ page }) => {
+    await page.goto("/capital");
+    await page.getByRole("button", { name: "Deposit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Amount").fill("10,00,000");
+    await dialog.getByRole("button", { name: /^Deposit/ }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test("add car, expense, sell, statement, withdraw", async ({ page }) => {
     await page.getByRole("link", { name: "Cars" }).click();
     await page.waitForURL("/cars");

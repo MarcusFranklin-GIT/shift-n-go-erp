@@ -35,14 +35,18 @@ export function FormDrawer({
     <Drawer
       {...drawer}
       footer={
-        <FormActions
-          formId={formId}
-          submitLabel={submitLabel}
-          pendingLabel={pendingLabel}
-          pending={pending}
-          disabled={disabled}
-          onCancel={() => drawer.onOpenChange(false)}
-        />
+        <div className="flex flex-col gap-3">
+          {/* By the submit button, so it is seen however far the form is scrolled. */}
+          {error && <Alert tone="danger">{error}</Alert>}
+          <FormActions
+            formId={formId}
+            submitLabel={submitLabel}
+            pendingLabel={pendingLabel}
+            pending={pending}
+            disabled={disabled}
+            onCancel={() => drawer.onOpenChange(false)}
+          />
+        </div>
       }
     >
       <form
@@ -54,7 +58,6 @@ export function FormDrawer({
         }}
         className="flex flex-col gap-4"
       >
-        {error && <Alert tone="danger">{error}</Alert>}
         {children}
       </form>
       {after}

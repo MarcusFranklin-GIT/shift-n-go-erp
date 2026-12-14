@@ -6,7 +6,7 @@ import { FormActions } from "@/components/app/form-actions";
 import { DateField, MoneyField, TextField } from "@/components/app/form-field";
 import { SelectField } from "@/components/app/select-field";
 import { useAction } from "@/components/app/use-action";
-import { AMOUNT_ERROR, positiveRupees } from "@/lib/amount";
+import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatINR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";

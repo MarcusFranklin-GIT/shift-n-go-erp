@@ -2,7 +2,7 @@
 
 A private, owner-only ERP for a used-car business. It tracks every car, who funded it, what it cost, and how the sale money is split between the company and investors. It also handles Park & Sell cars, company income and expenses, and investor PDF statements.
 
-> **Status: All fix milestones (F0–F8) complete.** The first build (M0–M7) is on `main`. A review found security and money issues; milestones F0–F8 fix them. Security lockdown, investor accounts, car funding v2, sale engine v2, frozen statements, dashboard polish, and E2E tests are all done.
+> **Status: fix milestones F0–F8 are merged, but open bugs remain (see [`docs/features/`](docs/features/README.md)).** The first build (M0–M7) is on `main`. A review found security and money issues; milestones F0–F8 fix them. The E2E tests do not match the current UI yet.
 >
 > **New here, or a fresh coding session? Read [`docs/fix-plan.md`](docs/fix-plan.md) first.** It explains the project, the agreed rules, what was fixed, and the order of work (F0–F8).
 
@@ -10,6 +10,7 @@ A private, owner-only ERP for a used-car business. It tracks every car, who fund
 
 | Path | What it holds |
 | --- | --- |
+| [`docs/features/`](docs/features/README.md) | One file per screen: behaviour, rules, known issues |
 | [`docs/fix-plan.md`](docs/fix-plan.md) | **Start here.** Project summary, rules, review findings, UI direction, milestones F0 to F8, worked examples |
 | [`docs/requirements.md`](docs/requirements.md) | Agreed business rules |
 | [`docs/build-plan.md`](docs/build-plan.md) | First build plan, M0 to M7 (done; history) |

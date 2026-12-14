@@ -1,6 +1,6 @@
 ---
 name: profit-engine-reviewer
-description: Reviews any diff touching sales, contributions, expenses, ledger, profit%/loss% or investor balances. Use before merging money code. Read-only.
+description: Reviews any diff touching sales, contributions, expenses, ledger, sale shares or investor balances. Use before merging money code. Read-only.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash

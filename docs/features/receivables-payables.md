@@ -10,6 +10,7 @@ Totals to receive and pay, two lists (cards on phone), open entries first, overd
 
 ## Rules
 Entered by hand, separate from investor balances, no installments.
+- Settling moves [company capital](capital.md): a receivable adds, a payable subtracts. Reopening or deleting a settled entry reverses it. A change that would take capital below 0 is blocked and the message shows.
 
 ## Known issues
 - None known.
@@ -17,3 +18,4 @@ Entered by hand, separate from investor balances, no installments.
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: reopen and delete, confirms, phone cards, shared components, IST dates, comma-safe amounts, load and save errors shown.
+- 2026-12-15: merged with the company capital change.

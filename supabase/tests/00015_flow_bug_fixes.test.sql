@@ -1,10 +1,14 @@
 begin;
-select plan(14);
+select plan(17);
 
 insert into auth.users (id, email, raw_user_meta_data)
   values ('a0000000-0000-0000-0000-000000000014'::uuid, 'owner14@test.com', '{}');
 insert into public.app_owner (user_id)
   values ('a0000000-0000-0000-0000-000000000014'::uuid);
+
+-- company money needs capital (docs/plans/capital.md)
+insert into public.capital_entries (entry_date, amount, category, reason, source_label, note)
+  values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000014"}';
@@ -12,6 +16,8 @@ set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000014"}'
 create temp table _ids (key text primary key, val uuid) on commit drop;
 insert into _ids select 'co', id from parties where kind = 'company' and deleted_at is null;
 
+create function pg_temp.today() returns date language sql as
+  $$ select (now() at time zone 'Asia/Kolkata')::date $$;
 create function pg_temp.id(p_key text) returns uuid language sql as
   $$ select val from _ids where key = p_key $$;
 create function pg_temp.split(p_key text, p_amt numeric, p_co numeric) returns jsonb language sql as
@@ -48,13 +54,39 @@ select is(
   2, 'W9: only the original rows stay on the sale date'
 );
 select is(
-  (select count(*)::int from ledger_entries where car_id = pg_temp.id('k1') and date = current_date),
+  (select count(*)::int from ledger_entries where car_id = pg_temp.id('k1') and date = pg_temp.today()),
   4, 'W9: reversing and new rows are dated the edit day'
 );
 select is(
   (select sum(amount) from ledger_entries where car_id = pg_temp.id('k1')
-     and party_id = pg_temp.id('ravi') and date = current_date),
+     and party_id = pg_temp.id('ravi') and date = pg_temp.today()),
   -10000::numeric, 'W9: Ravi adjustment on the edit day = -10,000'
+);
+
+-- the deferred company capital trigger runs now, as COMMIT would
+set constraints all immediate;
+set constraints all deferred;
+
+-- a second edit reverses only the current version (Ravi 30,000 / company 50,000)
+do $$
+begin
+  perform public.edit_car_sale(pg_temp.id('k1'), 500000, '2025-01-20', null, pg_temp.split('ravi', 20000, 60000));
+end $$;
+set constraints all immediate;
+set constraints all deferred;
+
+select is(
+  (select count(*)::int from ledger_entries where car_id = pg_temp.id('k1')),
+  10, 'second edit adds 2 reversing and 2 new rows'
+);
+select results_eq(
+  $$select amount from ledger_entries where car_id = pg_temp.id('k1') and party_id = pg_temp.id('ravi') order by amount$$,
+  $$values (-40000::numeric), (-30000), (20000), (30000), (40000)$$,
+  'each version is reversed once'
+);
+select is(
+  (select sum(amount) from ledger_entries where car_id = pg_temp.id('k1') and party_id = pg_temp.id('ravi')),
+  20000::numeric, 'net is the latest split'
 );
 
 -- W11: edit checks ignore the rows being replaced
@@ -120,6 +152,8 @@ select lives_ok(
       p_sold_on => '2025-02-01', p_buyer => null)$$,
   'company-only edit works without p_shares'
 );
+
+set constraints all immediate;
 
 select * from finish();
 rollback;

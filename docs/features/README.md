@@ -27,12 +27,13 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 | [office-expenses.md](office-expenses.md) | `/expenses` | Office costs and monthly templates |
 | [receivables-payables.md](receivables-payables.md) | `/receivables-payables` | Money owed in and out |
 | [confidential.md](confidential.md) | `/confidential` | Owner-only earnings |
+| [capital.md](capital.md) | `/capital` | Company capital, deposits, withdrawals, log |
 
 ## Rules every screen shares
 - Money is `numeric(14,2)`; totals come from SQL, never from JavaScript. Format with `src/lib/format.ts` / `<Money>`.
 - Screens are a server `page.tsx` (loads data) plus a client component that calls Supabase from the browser. There are no Server Actions.
 - Every table has RLS; every RPC checks `is_owner()`. Latest SQL definition = the newest migration that creates the function.
-- Confidential profit appears only on `/confidential`.
+- Confidential profit appears only on `/confidential`. The one exception: it counts in the company capital total on Home and `/capital` (one number, no breakdown).
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues
