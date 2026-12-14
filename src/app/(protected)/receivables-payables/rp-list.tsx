@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Money, MoneyInput, FormError } from "@/components/app";
+import { CashBankSplit, SplitConfirmForm, splitFrom, splitValues } from "@/components/cash-bank-split";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +47,7 @@ export function RPList({
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<ReceivablePayable | null>(null);
   const router = useRouter();
-  const [settleError, setSettleError] = useState<string | null>(null);
+  const [settling, setSettling] = useState<ReceivablePayable | null>(null);
 
   const receivables = initialData.filter((r) => r.direction === "receivable");
   const payables = initialData.filter((r) => r.direction === "payable");
@@ -57,19 +58,9 @@ export function RPList({
     router.refresh();
   }
 
-  async function markSettled(id: string) {
-    const supabase = createClient();
-    setSettleError(null);
-    const { error: writeError } = await supabase
-      .from("receivables_payables")
-      .update({
-        settled: true,
-        settled_on: todayIST(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-    if (writeError) setSettleError(writeError.message);
-    else router.refresh();
+  function settled() {
+    setSettling(null);
+    router.refresh();
   }
 
   return (
@@ -94,21 +85,48 @@ export function RPList({
           >
             Add Entry
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editItem ? "Edit Entry" : "New Entry"}</DialogTitle>
             </DialogHeader>
-            <RPForm item={editItem} onDone={handleClose} />
+            <RPForm key={editItem?.id ?? "new"} item={editItem} onDone={handleClose} />
           </DialogContent>
         </Dialog>
       </div>
 
-      <FormError message={settleError} />
+      <Dialog open={!!settling} onOpenChange={(o) => !o && setSettling(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Settle {settling?.direction} ({settling?.counterparty})
+            </DialogTitle>
+          </DialogHeader>
+          {settling && (
+            <SplitConfirmForm
+              total={String(settling.amount)}
+              action="Settle"
+              onDone={settled}
+              write={({ cash, bank }) =>
+                createClient()
+                  .from("receivables_payables")
+                  .update({
+                    settled: true,
+                    settled_on: todayIST(),
+                    cash_amount: cash,
+                    bank_amount: bank,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", settling.id)
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Section
         title="Receivables"
         items={receivables}
-        onSettle={markSettled}
+        onSettle={setSettling}
         onEdit={(item) => {
           setEditItem(item);
           setOpen(true);
@@ -120,7 +138,7 @@ export function RPList({
       <Section
         title="Payables"
         items={payables}
-        onSettle={markSettled}
+        onSettle={setSettling}
         onEdit={(item) => {
           setEditItem(item);
           setOpen(true);
@@ -142,7 +160,7 @@ function Section({
 }: {
   title: string;
   items: ReceivablePayable[];
-  onSettle: (id: string) => void;
+  onSettle: (item: ReceivablePayable) => void;
   onEdit: (item: ReceivablePayable) => void;
 }) {
   if (items.length === 0) return null;
@@ -178,7 +196,7 @@ function Section({
               </TableCell>
               <TableCell className="flex gap-1">
                 {!r.settled && (
-                  <Button variant="outline" size="sm" onClick={() => onSettle(r.id)}>
+                  <Button variant="outline" size="sm" onClick={() => onSettle(r)}>
                     Settle
                   </Button>
                 )}
@@ -206,6 +224,7 @@ function RPForm({
   const [description, setDescription] = useState(item?.description ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? "");
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -222,11 +241,16 @@ function RPForm({
       amount: parseINR(amount),
       due_on: dueOn || null,
     };
+    const { cash, bank } = splitValues(split);
 
     const { error: writeError } = item
       ? await supabase
           .from("receivables_payables")
-          .update({ ...row, updated_at: new Date().toISOString() })
+          .update({
+            ...row,
+            ...(item.settled && { cash_amount: cash, bank_amount: bank }),
+            updated_at: new Date().toISOString(),
+          })
           .eq("id", item.id)
       : await supabase.from("receivables_payables").insert(row);
 
@@ -268,6 +292,7 @@ function RPForm({
         <Label>Due On</Label>
         <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </div>
+      {item?.settled && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}

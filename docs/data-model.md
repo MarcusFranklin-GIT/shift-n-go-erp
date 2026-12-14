@@ -11,6 +11,7 @@ All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`
 - Clients can only **read** money tables. Every money write is a `security definer` function that checks `is_owner()`.
 - Confidential profit lives only in `private.confidential_profits`; nothing about it is copied into `public` tables.
 - **Company capital** = sum(`capital_entries`) + active confidential profits, never below 0. Company money only; triggers on the source tables write the log, which is append-only.
+- **Cash and Bank**: each company money row has `cash_amount` and `bank_amount` (magnitudes, summing to the amount; `capital_entries.bank_amount` is signed and `cash_amount` is generated). Cash + Bank = company capital always; neither account goes below 0. Confidential profit has `account` (`cash` default or `bank`).
 
 ## Tables
 

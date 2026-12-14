@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { DashboardSummary, InvestorBalance } from "@/lib/types";
+import type { CompanyCapitalAccounts, DashboardSummary, InvestorBalance } from "@/lib/types";
 import { formatDate, todayIST } from "@/lib/format";
-import { PageHeader, StatCard, Money, FormError } from "@/components/app";
+import { PageHeader, StatCard, Money } from "@/components/app";
+import { SplitConfirmForm } from "@/components/cash-bank-split";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
 export function DashboardView({
@@ -14,24 +16,18 @@ export function DashboardView({
   investorBalances,
   capital,
 }: {
-  capital: number | null;
+  capital: CompanyCapitalAccounts | null;
   summary: DashboardSummary;
   investorBalances: InvestorBalance[];
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [paying, setPaying] = useState<DashboardSummary["due_expenses"][number] | null>(null);
   const s = summary;
   const dueExpenses = s.due_expenses ?? [];
 
-  async function markPaid(id: string) {
-    const supabase = createClient();
-    setError(null);
-    const { error: writeError } = await supabase
-      .from("office_expenses")
-      .update({ paid: true, paid_on: todayIST(), updated_at: new Date().toISOString() })
-      .eq("id", id);
-    if (writeError) setError(writeError.message);
-    else router.refresh();
+  function markedPaid() {
+    setPaying(null);
+    router.refresh();
   }
 
   return (
@@ -41,8 +37,22 @@ export function DashboardView({
       <Link href="/capital" className="block rounded-lg transition-colors hover:bg-accent/50">
         <StatCard
           label="Company capital"
-          value={capital === null ? "—" : <Money amount={capital} />}
-          sub={capital === null ? "Could not load. Open to try again." : "View the capital log"}
+          value={capital === null ? "—" : <Money amount={capital.total} />}
+          sub={
+            capital === null ? (
+              "Could not load. Open to try again."
+            ) : (
+              <>
+                <span className="block">
+                  Cash <Money amount={capital.cash} />
+                </span>
+                <span className="block">
+                  Bank <Money amount={capital.bank} />
+                </span>
+                <span className="block">View the capital log</span>
+              </>
+            )
+          }
         />
       </Link>
 
@@ -90,7 +100,6 @@ export function DashboardView({
       {dueExpenses.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-sm font-medium text-muted-foreground">Due expenses — Paid?</h2>
-          <FormError message={error} />
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {dueExpenses.map((exp) => (
               <div
@@ -105,7 +114,7 @@ export function DashboardView({
                     {formatDate(exp.due_on)}
                   </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => markPaid(exp.id)}>
+                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setPaying(exp)}>
                   Paid
                 </Button>
               </div>
@@ -113,6 +122,33 @@ export function DashboardView({
           </div>
         </div>
       )}
+
+      <Dialog open={!!paying} onOpenChange={(o) => !o && setPaying(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Mark {paying?.name} paid</DialogTitle>
+          </DialogHeader>
+          {paying && (
+            <SplitConfirmForm
+              total={String(paying.amount)}
+              action="Mark paid"
+              onDone={markedPaid}
+              write={({ cash, bank }) =>
+                createClient()
+                  .from("office_expenses")
+                  .update({
+                    paid: true,
+                    paid_on: todayIST(),
+                    cash_amount: cash,
+                    bank_amount: bank,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", paying.id)
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <div className="space-y-3">
         <h2 className="text-sm font-medium text-muted-foreground">Investor balances</h2>

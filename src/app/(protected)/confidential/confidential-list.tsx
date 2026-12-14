@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { ConfidentialProfit, Car } from "@/lib/types";
+import type { CapitalAccount, ConfidentialProfit, Car } from "@/lib/types";
 import { formatDate, parseINR, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+const ACCOUNTS: Record<CapitalAccount, string> = { cash: "Cash", bank: "Bank" };
 
 type CarOption = Pick<Car, "id" | "make" | "model" | "year" | "reg_no">;
 
@@ -98,6 +100,7 @@ export function ConfidentialList({
               <TableHead>Date</TableHead>
               <TableHead>Car</TableHead>
               <TableHead>Note</TableHead>
+              <TableHead>Account</TableHead>
               <TableHead className="text-right">Amount</TableHead>
               <TableHead />
             </TableRow>
@@ -110,6 +113,7 @@ export function ConfidentialList({
                   <TableCell>{formatDate(p.date)}</TableCell>
                   <TableCell>{car ? carLabel(car) : "—"}</TableCell>
                   <TableCell>{p.note ?? "—"}</TableCell>
+                  <TableCell>{ACCOUNTS[p.account]}</TableCell>
                   <TableCell className="text-right"><Money amount={Number(p.amount)} /></TableCell>
                   <TableCell>
                     <Button variant="ghost" size="sm" onClick={() => handleRemove(p.id)}>
@@ -131,6 +135,7 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
   const [date, setDate] = useState(todayIST());
   const [carId, setCarId] = useState<string>("none");
   const [note, setNote] = useState("");
+  const [account, setAccount] = useState<CapitalAccount>("cash");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -144,6 +149,7 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
       p_date: date,
       p_car_id: carId === "none" ? null : carId,
       p_note: note || null,
+      p_account: account,
     });
     setLoading(false);
     if (writeError) {
@@ -159,6 +165,19 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
         <Label>Amount</Label>
         <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required
         />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Account</Label>
+        <Select items={ACCOUNTS} value={account} onValueChange={(v) => v && setAccount(v as CapitalAccount)}>
+          <SelectTrigger aria-label="Account" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(ACCOUNTS).map(([v, label]) => (
+              <SelectItem key={v} value={v}>{label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="flex flex-col gap-2">
         <Label>Date</Label>

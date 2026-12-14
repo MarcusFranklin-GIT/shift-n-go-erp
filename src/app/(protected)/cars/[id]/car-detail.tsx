@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowLeft, Plus } from "lucide-react";
 import { PageHeader, Money, MoneyInput, StatusChip, StatCard, FormError } from "@/components/app";
+import { CashBankSplit, EMPTY_SPLIT, splitFrom, splitValues, type Split } from "@/components/cash-bank-split";
 
 const LEDGER_TYPE_LABELS: Record<string, string> = {
   capital_in: "Capital In",
@@ -192,7 +193,7 @@ function ContributionsSection({
             <Plus size={14} className="mr-1" />
             Add
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add contribution</DialogTitle>
             </DialogHeader>
@@ -238,6 +239,7 @@ function ContributionForm({
   const [partyId, setPartyId] = useState(company.id);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(todayIST());
+  const [split, setSplit] = useState(EMPTY_SPLIT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -256,6 +258,7 @@ function ContributionForm({
       p_party_id: partyId,
       p_amount: parseINR(amount),
       p_date: date,
+      ...(!isInvestor && { p_cash: splitValues(split).cash, p_bank: splitValues(split).bank }),
     });
     setLoading(false);
     if (rpcError) setError(rpcError.message);
@@ -297,6 +300,7 @@ function ContributionForm({
         <Label>Date</Label>
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="text-[16px]" />
       </div>
+      {!isInvestor && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <FormError message={error} />
       <Button type="submit" disabled={loading} className="min-h-[44px]">
         {loading ? "Saving…" : "Add contribution"}
@@ -343,7 +347,7 @@ function ExpensesSection({
               <Plus size={14} className="mr-1" />
               Add
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add expense</DialogTitle>
               </DialogHeader>
@@ -395,6 +399,7 @@ function ExpenseForm({
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(todayIST());
   const [note, setNote] = useState("");
+  const [split, setSplit] = useState(EMPTY_SPLIT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -415,6 +420,7 @@ function ExpenseForm({
       p_amount: parseINR(amount),
       p_date: date,
       p_note: note || null,
+      ...(!isInvestor && { p_cash: splitValues(split).cash, p_bank: splitValues(split).bank }),
     });
     setLoading(false);
     if (rpcError) setError(rpcError.message);
@@ -470,6 +476,7 @@ function ExpenseForm({
         <Label>Note</Label>
         <Input value={note} onChange={(e) => setNote(e.target.value)} className="text-[16px]" />
       </div>
+      {!isInvestor && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <FormError message={error} />
       <Button type="submit" disabled={loading} className="min-h-[44px]">
         {loading ? "Saving…" : "Add expense"}
@@ -503,7 +510,7 @@ function SaleSection({
         <h2 className="text-sm font-medium text-muted-foreground">Sale</h2>
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
           <DialogTrigger render={<Button size="sm" variant="outline" />}>Edit sale</DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit sale</DialogTitle>
             </DialogHeader>
@@ -514,6 +521,7 @@ function SaleSection({
               initialPrice={String(sale.sale_price)}
               initialBuyer={sale.buyer ?? ""}
               initialSoldOn={sale.sold_on}
+              initialSplit={splitFrom(sale.return_cash, sale.return_bank)}
               onDone={handleEditDone}
             />
           </DialogContent>
@@ -571,7 +579,7 @@ function RecordSaleSection({
         <h2 className="text-sm font-medium text-muted-foreground">Sale</h2>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button size="sm" />}>Record sale</DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Record sale</DialogTitle>
             </DialogHeader>
@@ -597,6 +605,7 @@ function SaleForm({
   initialPrice,
   initialBuyer,
   initialSoldOn,
+  initialSplit,
   onDone,
 }: {
   carId: string;
@@ -605,6 +614,7 @@ function SaleForm({
   initialPrice?: string;
   initialBuyer?: string;
   initialSoldOn?: string;
+  initialSplit?: Split;
   onDone: () => void;
 }) {
   const parties = capitalSummary.filter((r) => Number(r.total_capital) > 0);
@@ -612,6 +622,7 @@ function SaleForm({
   const [buyer, setBuyer] = useState(initialBuyer ?? "");
   const [soldOn, setSoldOn] = useState(initialSoldOn ?? todayIST());
   const [shares, setShares] = useState<Record<string, string>>({});
+  const [split, setSplit] = useState(initialSplit ?? EMPTY_SPLIT);
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -689,6 +700,11 @@ function SaleForm({
       p_sold_on: soldOn,
     };
     if (sharesJson) params.p_shares = sharesJson;
+    if (preview) {
+      const { cash, bank } = companyReturn === 0 ? { cash: 0, bank: 0 } : splitValues(split);
+      params.p_return_cash = cash;
+      params.p_return_bank = bank;
+    }
     const { error: rpcError } = await supabase.rpc(rpcName, params);
     setLoading(false);
     if (rpcError) setError(rpcError.message);
@@ -696,6 +712,8 @@ function SaleForm({
   }
 
   const hasErrors = (preview?.errors?.length ?? 0) > 0;
+  // Company money in the car plus its share: positive comes back, negative is paid.
+  const companyReturn = Number(preview?.company_return ?? 0);
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -761,6 +779,16 @@ function SaleForm({
       {preview?.warnings?.map((msg, i) => (
         <p key={i} className="text-sm text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/20 rounded-md px-3 py-2">{msg}</p>
       ))}
+
+      {companyReturn !== 0 && (
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm font-medium">
+            <span>{companyReturn > 0 ? "Company gets back" : "Company pays"}</span>
+            <Money amount={Math.abs(companyReturn)} />
+          </div>
+          <CashBankSplit total={String(Math.abs(companyReturn))} value={split} onChange={setSplit} />
+        </div>
+      )}
 
       <FormError message={error} />
       <Button type="submit" disabled={loading || hasErrors || previewing} className="min-h-[44px]">

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Money, MoneyInput, FormError } from "@/components/app";
+import { CashBankSplit, EMPTY_SPLIT, splitValues } from "@/components/cash-bank-split";
 import {
   Dialog,
   DialogContent,
@@ -98,7 +99,7 @@ export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[
       </div>
 
       <Dialog open={!!saleItem} onOpenChange={(o) => !o && setSaleItem(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Record Sale</DialogTitle>
           </DialogHeader>
@@ -281,6 +282,7 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
 
 function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
   const [finalPrice, setFinalPrice] = useState(String(car.listed_price));
+  const [split, setSplit] = useState(EMPTY_SPLIT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -290,9 +292,12 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
     setError(null);
     const supabase = createClient();
 
+    const { cash, bank } = splitValues(income === 0 ? EMPTY_SPLIT : split);
     const { error: writeError } = await supabase.rpc("record_ps_sale", {
       p_car_id: car.id,
       p_final_price: parseINR(finalPrice),
+      p_cash: cash,
+      p_bank: bank,
     });
 
     setLoading(false);
@@ -303,7 +308,8 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
     onDone();
   }
 
-  const income = parseINR(finalPrice) - Number(car.owner_price);
+  // Difference in whole paise, so the split total has no float tail.
+  const income = (Math.round(parseINR(finalPrice) * 100) - Math.round(Number(car.owner_price) * 100)) / 100;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -319,6 +325,7 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
           Income: <Money amount={income} sign className={income >= 0 ? "text-green-600" : "text-red-600"} />
         </p>
       )}
+      {income !== 0 && <CashBankSplit total={String(Math.abs(income))} value={split} onChange={setSplit} />}
       <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Recording…" : "Confirm Sale"}

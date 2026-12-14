@@ -11,6 +11,7 @@ Total, table (date, type, description, amount), add and edit. Types: car deal bu
 ## Rules
 - Company only, recorded when received, no investor split.
 - The amount is added to [company capital](capital.md). Lowering it posts a `reversal` and a new row, and is blocked if capital is not enough.
+- Add and edit take a Cash + Bank split (empty = all cash). Changing the amount needs the split retyped or "All cash".
 - A failed save shows the message and keeps the dialog open.
 
 ## Known issues
@@ -20,3 +21,4 @@ Total, table (date, type, description, amount), add and edit. Types: car deal bu
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: commissions post to company capital; inline errors; commas accepted.
+- 2026-12-15: commissions take a Cash + Bank split on add and edit. Not yet checked in a browser.

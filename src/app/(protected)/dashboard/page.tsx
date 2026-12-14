@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { DashboardView } from "./dashboard-view";
-import type { DashboardSummary, InvestorBalance } from "@/lib/types";
+import type { CompanyCapitalAccounts, DashboardSummary, InvestorBalance } from "@/lib/types";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -10,12 +10,12 @@ export default async function DashboardPage() {
   const [summaryRes, balancesRes, capitalRes] = await Promise.all([
     supabase.rpc("dashboard_summary"),
     supabase.rpc("investor_balances"),
-    supabase.rpc("company_capital"),
+    supabase.rpc("company_capital_accounts"),
   ]);
 
   return (
     <DashboardView
-      capital={capitalRes.error ? null : Number(capitalRes.data)}
+      capital={((capitalRes.data ?? []) as CompanyCapitalAccounts[])[0] ?? null}
       summary={(summaryRes.data ?? {}) as DashboardSummary}
       investorBalances={(balancesRes.data ?? []) as InvestorBalance[]}
     />

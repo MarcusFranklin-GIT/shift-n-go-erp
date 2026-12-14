@@ -10,7 +10,8 @@ Total, list (date, car, note, amount), add (optional car), remove.
 
 ## Rules
 - Never on car, investor or statement screens, and never in `ledger_entries` or the capital log.
-- Active amounts count in the [company capital](capital.md) total on Home and `/capital` (one number, no breakdown).
+- Active amounts count in the [company capital](capital.md) total and its Cash and Bank balances on Home and `/capital`, never as a separate figure.
+- Each profit counts in one account: cash (default) or bank, chosen on add. Removing one is blocked if that account would go below 0.
 - Removing one is blocked if the total would go below 0; the message shows inline.
 
 ## Known issues
@@ -20,3 +21,4 @@ Total, list (date, car, note, amount), add (optional car), remove.
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: active amounts count in the company capital total; removal can be blocked.
+- 2026-12-15: account (cash or bank) chosen on add; account column in the list; blocks per account. Not yet checked in a browser.

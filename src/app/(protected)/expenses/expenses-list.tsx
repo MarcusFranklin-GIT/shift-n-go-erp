@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Money, MoneyInput, FormError } from "@/components/app";
+import { CashBankSplit, SplitConfirmForm, splitFrom, splitValues } from "@/components/cash-bank-split";
 import {
   Dialog,
   DialogContent,
@@ -47,7 +48,7 @@ export function ExpensesList({
   const [templateOpen, setTemplateOpen] = useState(false);
   const [editExpense, setEditExpense] = useState<OfficeExpense | null>(null);
   const router = useRouter();
-  const [paidError, setPaidError] = useState<string | null>(null);
+  const [paying, setPaying] = useState<OfficeExpense | null>(null);
 
   const unpaid = initialExpenses.filter((e) => !e.paid);
   const paid = initialExpenses.filter((e) => e.paid);
@@ -63,15 +64,14 @@ export function ExpensesList({
     router.refresh();
   }
 
-  async function markPaid(id: string) {
-    const supabase = createClient();
-    setPaidError(null);
-    const { error: writeError } = await supabase
-      .from("office_expenses")
-      .update({ paid: true, paid_on: todayIST(), updated_at: new Date().toISOString() })
-      .eq("id", id);
-    if (writeError) setPaidError(writeError.message);
-    else router.refresh();
+  function markedPaid() {
+    setPaying(null);
+    router.refresh();
+  }
+
+  function openEdit(item: OfficeExpense) {
+    setEditExpense(item);
+    setExpenseOpen(true);
   }
 
   return (
@@ -110,11 +110,12 @@ export function ExpensesList({
             >
               Add Expense
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editExpense ? "Edit Expense" : "New Expense"}</DialogTitle>
               </DialogHeader>
               <ExpenseForm
+                key={editExpense?.id ?? "new"}
                 item={editExpense}
                 templates={initialTemplates}
                 onDone={closeExpense}
@@ -124,18 +125,40 @@ export function ExpensesList({
         </div>
       </div>
 
-      <FormError message={paidError} />
+      <Dialog open={!!paying} onOpenChange={(o) => !o && setPaying(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Mark {paying?.name} paid</DialogTitle>
+          </DialogHeader>
+          {paying && (
+            <SplitConfirmForm
+              total={String(paying.amount)}
+              action="Mark paid"
+              onDone={markedPaid}
+              write={({ cash, bank }) =>
+                createClient()
+                  .from("office_expenses")
+                  .update({
+                    paid: true,
+                    paid_on: todayIST(),
+                    cash_amount: cash,
+                    bank_amount: bank,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", paying.id)
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {unpaid.length > 0 && (
         <>
           <h2 className="text-lg font-medium">Unpaid</h2>
           <ExpenseTable
             items={unpaid}
-            onMarkPaid={markPaid}
-            onEdit={(e) => {
-              setEditExpense(e);
-              setExpenseOpen(true);
-            }}
+            onMarkPaid={setPaying}
+            onEdit={openEdit}
           />
         </>
       )}
@@ -144,7 +167,7 @@ export function ExpensesList({
         <>
           <Separator />
           <h2 className="text-lg font-medium">Paid</h2>
-          <ExpenseTable items={paid} />
+          <ExpenseTable items={paid} onEdit={openEdit} />
         </>
       )}
 
@@ -161,7 +184,7 @@ function ExpenseTable({
   onEdit,
 }: {
   items: OfficeExpense[];
-  onMarkPaid?: (id: string) => void;
+  onMarkPaid?: (item: OfficeExpense) => void;
   onEdit?: (item: OfficeExpense) => void;
 }) {
   return (
@@ -191,7 +214,7 @@ function ExpenseTable({
             {(onMarkPaid || onEdit) && (
               <TableCell className="flex gap-1">
                 {onMarkPaid && (
-                  <Button variant="outline" size="sm" onClick={() => onMarkPaid(e.id)}>
+                  <Button variant="outline" size="sm" onClick={() => onMarkPaid(e)}>
                     Mark Paid
                   </Button>
                 )}
@@ -222,6 +245,7 @@ function ExpenseForm({
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? todayIST());
   const [templateId, setTemplateId] = useState(item?.template_id ?? "none");
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -248,11 +272,16 @@ function ExpenseForm({
       due_on: dueOn,
       template_id: templateId === "none" ? null : templateId,
     };
+    const { cash, bank } = splitValues(split);
 
     const { error: writeError } = item
       ? await supabase
           .from("office_expenses")
-          .update({ ...row, updated_at: new Date().toISOString() })
+          .update({
+            ...row,
+            ...(item.paid && { cash_amount: cash, bank_amount: bank }),
+            updated_at: new Date().toISOString(),
+          })
           .eq("id", item.id)
       : await supabase.from("office_expenses").insert(row);
 
@@ -296,6 +325,7 @@ function ExpenseForm({
         <Label>Due On</Label>
         <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
       </div>
+      {item?.paid && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}

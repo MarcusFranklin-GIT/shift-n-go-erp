@@ -6,6 +6,8 @@ export interface Commission {
   car_id: string | null;
   description: string | null;
   amount: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
   received_on: string;
   created_at: string;
   deleted_at: string | null;
@@ -29,6 +31,8 @@ export interface OfficeExpense {
   due_on: string;
   paid: boolean;
   paid_on: string | null;
+  cash_amount: number | null;
+  bank_amount: number | null;
   created_at: string;
   deleted_at: string | null;
 }
@@ -115,6 +119,8 @@ export interface CarSale {
   sale_price: number;
   sold_on: string;
   buyer: string | null;
+  return_cash: number | null;
+  return_bank: number | null;
   version: number;
   created_at: string;
   deleted_at: string | null;
@@ -159,6 +165,7 @@ export interface SalePreview {
   parties: SalePreviewParty[];
   errors: string[];
   warnings: string[];
+  company_return: number;
 }
 
 export interface SalePreviewParty {
@@ -177,6 +184,7 @@ export interface ConfidentialProfit {
   amount: number;
   date: string;
   note: string | null;
+  account: CapitalAccount;
   created_at: string;
   deleted_at: string | null;
 }
@@ -283,6 +291,8 @@ export interface ReceivablePayable {
   due_on: string | null;
   settled: boolean;
   settled_on: string | null;
+  cash_amount: number | null;
+  bank_amount: number | null;
   created_at: string;
   deleted_at: string | null;
 }
@@ -298,14 +308,23 @@ export type CapitalCategory =
   | "receivable"
   | "payable"
   | "office_expense"
+  | "transfer"
   | "reversal";
+
+export type CapitalAccount = "cash" | "bank";
+
+export interface CompanyCapitalAccounts {
+  cash: number;
+  bank: number;
+  total: number;
+}
 
 export interface CapitalLogRow {
   id: string;
   seq: number;
   entry_date: string;
   created_at: string;
-  direction: "in" | "out";
+  direction: "in" | "out" | "transfer";
   category: CapitalCategory;
   reason: "owner_funds" | "bank_loan" | "salary" | "other" | null;
   amount: number;
@@ -317,5 +336,9 @@ export interface CapitalLogRow {
   corrects_label: string | null;
   is_reversed: boolean;
   balance_after: number;
+  cash_amount: number;
+  bank_amount: number;
+  cash_after: number;
+  bank_after: number;
   total_count: number;
 }

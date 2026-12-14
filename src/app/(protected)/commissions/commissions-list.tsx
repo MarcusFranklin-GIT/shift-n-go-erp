@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Money, MoneyInput, FormError } from "@/components/app";
+import { CashBankSplit, splitFrom, splitValues } from "@/components/cash-bank-split";
 import {
   Dialog,
   DialogContent,
@@ -71,11 +72,11 @@ export function CommissionsList({ initialData, total }: { initialData: Commissio
           <DialogTrigger render={<Button onClick={handleNew} />}>
             Add Commission
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editItem ? "Edit Commission" : "New Commission"}</DialogTitle>
             </DialogHeader>
-            <CommissionForm item={editItem} onDone={handleClose} />
+            <CommissionForm key={editItem?.id ?? "new"} item={editItem} onDone={handleClose} />
           </DialogContent>
         </Dialog>
       </div>
@@ -129,6 +130,7 @@ function CommissionForm({
   const [receivedOn, setReceivedOn] = useState(
     item?.received_on ?? todayIST()
   );
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,7 +140,10 @@ function CommissionForm({
     setError(null);
     const supabase = createClient();
 
+    const { cash, bank } = splitValues(split);
     const row = {
+      cash_amount: cash,
+      bank_amount: bank,
       kind,
       description: description || null,
       amount: parseINR(amount),
@@ -192,6 +197,7 @@ function CommissionForm({
           required
         />
       </div>
+      <CashBankSplit total={amount} value={split} onChange={setSplit} />
       <FormError message={error} />
       <Button type="submit" disabled={loading}>
         {loading ? "Saving…" : item ? "Update" : "Add"}

@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { CapitalLogRow } from "@/lib/types";
+import type { CapitalAccount, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
 import { formatDate, formatDateTime, formatINR, parseINR, todayIST } from "@/lib/format";
 import { FormError, Money, MoneyInput, PageHeader, StatCard } from "@/components/app";
+import { CashBankSplit, EMPTY_SPLIT, splitValues, type Split } from "@/components/cash-bank-split";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,10 +20,12 @@ interface Filters {
   category: string;
   from: string;
   to: string;
+  account: string;
 }
 
 const DEPOSIT_SOURCES = { owner_funds: "Owner funds", bank_loan: "Bank loan", other: "Other" };
 const WITHDRAWAL_REASONS = { salary: "Salary", other: "Other" };
+const ACCOUNTS: Record<CapitalAccount, string> = { cash: "Cash", bank: "Bank" };
 const DIALOG_CLASS = "max-h-[90dvh] overflow-y-auto";
 
 function href(filters: Filters, page: number): string {
@@ -30,20 +33,21 @@ function href(filters: Filters, page: number): string {
   if (filters.category) params.set("category", filters.category);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
+  if (filters.account) params.set("account", filters.account);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/capital?${query}` : "/capital";
 }
 
 export function CapitalView({
-  total,
+  accounts,
   rows,
   loadError,
   page,
   pageSize,
   filters,
 }: {
-  total: number | null;
+  accounts: CompanyCapitalAccounts | null;
   rows: CapitalLogRow[];
   loadError: string | null;
   page: number;
@@ -53,12 +57,13 @@ export function CapitalView({
   const router = useRouter();
   const [depositOpen, setDepositOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [reverseRow, setReverseRow] = useState<CapitalLogRow | null>(null);
   const [pending, startTransition] = useTransition();
 
   const count = Number(rows[0]?.total_count ?? 0);
   const pages = Math.max(1, Math.ceil(count / pageSize));
-  const filtered = Boolean(filters.category || filters.from || filters.to);
+  const filtered = Boolean(filters.category || filters.from || filters.to || filters.account);
 
   function go(url: string) {
     startTransition(() => router.push(url));
@@ -67,6 +72,7 @@ export function CapitalView({
   function done() {
     setDepositOpen(false);
     setWithdrawOpen(false);
+    setTransferOpen(false);
     setReverseRow(null);
     // A new entry is on page 1.
     if (page > 1) router.push(href(filters, 1));
@@ -77,7 +83,11 @@ export function CapitalView({
     <div className="space-y-4">
       <PageHeader title="Company capital" className="pb-0" />
 
-      <StatCard label="Total capital" value={total === null ? "—" : <Money amount={total} />} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Cash" value={accounts ? <Money amount={accounts.cash} /> : "—"} />
+        <StatCard label="Bank" value={accounts ? <Money amount={accounts.bank} /> : "—"} />
+        <StatCard label="Total capital" value={accounts ? <Money amount={accounts.total} /> : "—"} />
+      </div>
 
       <div className="flex gap-2">
         <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
@@ -98,6 +108,17 @@ export function CapitalView({
               <DialogTitle>Withdraw capital</DialogTitle>
             </DialogHeader>
             <WithdrawForm onDone={done} />
+          </DialogContent>
+        </Dialog>
+        <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+          <DialogTrigger render={<Button variant="outline" className="min-h-[44px] flex-1 sm:flex-none" />}>
+            Transfer
+          </DialogTrigger>
+          <DialogContent className={DIALOG_CLASS}>
+            <DialogHeader>
+              <DialogTitle>Transfer between cash and bank</DialogTitle>
+            </DialogHeader>
+            <TransferForm onDone={done} />
           </DialogContent>
         </Dialog>
       </div>
@@ -166,7 +187,8 @@ export function CapitalView({
 }
 
 function LogRow({ row, onReverse }: { row: CapitalLogRow; onReverse: () => void }) {
-  const manual = row.category === "deposit" || row.category === "withdrawal";
+  const transfer = row.direction === "transfer";
+  const manual = row.category === "deposit" || row.category === "withdrawal" || row.category === "transfer";
 
   return (
     <li className="flex flex-col gap-1 px-4 py-3">
@@ -177,10 +199,21 @@ function LogRow({ row, onReverse }: { row: CapitalLogRow; onReverse: () => void 
           <span className="text-xs text-muted-foreground">{formatDate(row.entry_date)}</span>
         </div>
         <span className="flex items-baseline gap-1 text-sm font-medium">
-          <span className="text-xs text-muted-foreground">{row.direction === "in" ? "In" : "Out"}</span>
-          <Money amount={row.amount} sign />
+          <span className="text-xs text-muted-foreground">
+            {transfer ? "Moved" : row.direction === "in" ? "In" : "Out"}
+          </span>
+          {transfer ? <Money amount={Math.abs(Number(row.bank_amount))} /> : <Money amount={row.amount} sign />}
         </span>
       </div>
+
+      <p className="flex flex-wrap justify-end gap-x-3 text-xs text-muted-foreground">
+        <span>
+          Cash <Money amount={row.cash_amount} sign />
+        </span>
+        <span>
+          Bank <Money amount={row.bank_amount} sign />
+        </span>
+      </p>
 
       <p className="text-sm font-medium break-words">
         <span className="text-muted-foreground font-normal">Source: </span>
@@ -205,6 +238,12 @@ function LogRow({ row, onReverse }: { row: CapitalLogRow; onReverse: () => void 
         <span>Recorded {formatDateTime(row.created_at)}</span>
         <span className="text-right">
           Balance after <Money amount={row.balance_after} />
+          <span className="block">
+            Cash <Money amount={row.cash_after} />
+          </span>
+          <span className="block">
+            Bank <Money amount={row.bank_after} />
+          </span>
         </span>
       </div>
 
@@ -230,13 +269,15 @@ function FilterBar({
   const [from, setFrom] = useState(filters.from);
   const [to, setTo] = useState(filters.to);
   const items: Record<string, string> = { all: "All categories", ...CAPITAL_CATEGORIES };
+  const [account, setAccount] = useState(filters.account || "all");
+  const accountItems: Record<string, string> = { all: "Cash and bank", ...ACCOUNTS };
 
   return (
     <form
-      className="grid grid-cols-2 gap-3 sm:flex sm:items-end"
+      className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
-        onApply({ category: category === "all" ? "" : category, from, to });
+        onApply({ category: category === "all" ? "" : category, from, to, account: account === "all" ? "" : account });
       }}
     >
       <div className="col-span-2 flex flex-col gap-1">
@@ -247,6 +288,21 @@ function FilterBar({
           </SelectTrigger>
           <SelectContent>
             {Object.entries(items).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="col-span-2 flex flex-col gap-1">
+        <Label className="text-xs">Account</Label>
+        <Select items={accountItems} value={account} onValueChange={(v) => v && setAccount(v)}>
+          <SelectTrigger aria-label="Account" className="w-full text-[16px] data-[size=default]:h-11 sm:w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(accountItems).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
               </SelectItem>
@@ -270,7 +326,7 @@ function FilterBar({
           type="button"
           variant="ghost"
           className="min-h-[44px]"
-          onClick={() => onApply({ category: "", from: "", to: "" })}
+          onClick={() => onApply({ category: "", from: "", to: "", account: "" })}
         >
           Clear
         </Button>
@@ -302,11 +358,15 @@ function DepositForm({ onDone }: { onDone: () => void }) {
   const [source, setSource] = useState("owner_funds");
   const [from, setFrom] = useState("");
   const [note, setNote] = useState("");
+  // null until typed: a bank loan is then preset to all bank.
+  const [typedSplit, setTypedSplit] = useState<Split | null>(null);
+  const split = typedSplit ?? (source === "bank_loan" ? { cash: "", bank: amount } : EMPTY_SPLIT);
   const { loading, error, run } = useWrite(onDone);
   const value = parseINR(amount);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const { cash, bank } = splitValues(split);
     run(() =>
       createClient().rpc("record_capital_deposit", {
         p_amount: value,
@@ -314,6 +374,8 @@ function DepositForm({ onDone }: { onDone: () => void }) {
         p_source: source,
         p_note: note || null,
         p_received_from: from || null,
+        p_cash: cash,
+        p_bank: bank,
       }),
     );
   }
@@ -330,7 +392,15 @@ function DepositForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label>Source</Label>
-        <Select items={DEPOSIT_SOURCES} value={source} onValueChange={(v) => v && setSource(v)}>
+        <Select
+          items={DEPOSIT_SOURCES}
+          value={source}
+          onValueChange={(v) => {
+            if (!v) return;
+            setSource(v);
+            if (v === "bank_loan") setTypedSplit(null);
+          }}
+        >
           <SelectTrigger aria-label="Source" className="w-full text-[16px]">
             <SelectValue />
           </SelectTrigger>
@@ -349,6 +419,7 @@ function DepositForm({ onDone }: { onDone: () => void }) {
         <Label htmlFor="deposit-note">{source === "other" ? "Note" : "Note (optional)"}</Label>
         <Input id="deposit-note" value={note} onChange={(e) => setNote(e.target.value)} required={source === "other"} className="text-[16px]" />
       </div>
+      <CashBankSplit total={amount} value={split} onChange={setTypedSplit} />
       <FormError message={error} />
       <Button type="submit" disabled={loading || value <= 0} className="min-h-[44px]">
         {loading ? "Saving…" : value > 0 ? `Deposit ${formatINR(value)}` : "Deposit"}
@@ -363,11 +434,13 @@ function WithdrawForm({ onDone }: { onDone: () => void }) {
   const [reason, setReason] = useState("salary");
   const [paidTo, setPaidTo] = useState("");
   const [note, setNote] = useState("");
+  const [split, setSplit] = useState<Split>(EMPTY_SPLIT);
   const { loading, error, run } = useWrite(onDone);
   const value = parseINR(amount);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const { cash, bank } = splitValues(split);
     run(() =>
       createClient().rpc("record_capital_withdrawal", {
         p_amount: value,
@@ -375,6 +448,8 @@ function WithdrawForm({ onDone }: { onDone: () => void }) {
         p_reason: reason,
         p_paid_to: paidTo || null,
         p_note: note || null,
+        p_cash: cash,
+        p_bank: bank,
       }),
     );
   }
@@ -410,6 +485,7 @@ function WithdrawForm({ onDone }: { onDone: () => void }) {
         <Label htmlFor="withdraw-note">{reason === "other" ? "Note" : "Note (optional)"}</Label>
         <Input id="withdraw-note" value={note} onChange={(e) => setNote(e.target.value)} required={reason === "other"} className="text-[16px]" />
       </div>
+      <CashBankSplit total={amount} value={split} onChange={setSplit} />
       <FormError message={error} />
       <Button type="submit" disabled={loading || value <= 0} className="min-h-[44px]">
         {loading ? "Saving…" : value > 0 ? `Withdraw ${formatINR(value)}` : "Withdraw"}
@@ -418,10 +494,68 @@ function WithdrawForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+function TransferForm({ onDone }: { onDone: () => void }) {
+  const [source, setSource] = useState<CapitalAccount>("cash");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(todayIST());
+  const [note, setNote] = useState("");
+  const { loading, error, run } = useWrite(onDone);
+  const value = parseINR(amount);
+  const target: CapitalAccount = source === "cash" ? "bank" : "cash";
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    run(() =>
+      createClient().rpc("record_capital_transfer", {
+        p_amount: value,
+        p_date: date,
+        p_from: source,
+        p_note: note || null,
+      }),
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label>From</Label>
+        <Select items={ACCOUNTS} value={source} onValueChange={(v) => v && setSource(v as CapitalAccount)}>
+          <SelectTrigger aria-label="From" className="w-full text-[16px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(ACCOUNTS).map(([v, label]) => (
+              <SelectItem key={v} value={v}>{label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Goes to {ACCOUNTS[target].toLowerCase()}.</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="transfer-amount">Amount</Label>
+        <MoneyInput id="transfer-amount" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="transfer-date">Date</Label>
+        <Input id="transfer-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="text-[16px]" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="transfer-note">Note (optional)</Label>
+        <Input id="transfer-note" value={note} onChange={(e) => setNote(e.target.value)} className="text-[16px]" />
+      </div>
+      <FormError message={error} />
+      <Button type="submit" disabled={loading || value <= 0} className="min-h-[44px]">
+        {loading ? "Saving…" : value > 0 ? `Transfer ${formatINR(value)}` : "Transfer"}
+      </Button>
+    </form>
+  );
+}
+
 function ReverseForm({ row, onDone }: { row: CapitalLogRow; onDone: () => void }) {
   const [note, setNote] = useState("");
   const { loading, error, run } = useWrite(onDone);
-  const amount = formatINR(Math.abs(Number(row.amount)));
+  const transfer = row.direction === "transfer";
+  const amount = formatINR(Math.abs(Number(transfer ? row.bank_amount : row.amount)));
   const wasIn = row.direction === "in";
 
   function handleSubmit(e: React.FormEvent) {
@@ -432,8 +566,11 @@ function ReverseForm({ row, onDone }: { row: CapitalLogRow; onDone: () => void }
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <p className="text-sm">
-        This {wasIn ? "removes" : "adds back"} {amount} {wasIn ? "from" : "to"} company capital (
-        {row.source_label}, {formatDate(row.entry_date)}). The original entry stays in the log.
+        This{" "}
+        {transfer
+          ? `moves ${amount} back from ${Number(row.bank_amount) > 0 ? "bank to cash" : "cash to bank"}`
+          : `${wasIn ? "removes" : "adds back"} ${amount} ${wasIn ? "from" : "to"} company capital`}{" "}
+        ({row.source_label}, {formatDate(row.entry_date)}). The original entry stays in the log.
       </p>
       <div className="flex flex-col gap-2">
         <Label htmlFor="reverse-note">Note (optional)</Label>

@@ -11,7 +11,7 @@ Table: owner, phone, owner price, listed price, status, final price, income. Add
 ## Rules
 - Not stock and not an investment. Income = final price - owner's price, only when Sold.
 - Statuses: Available, Reserved, Sold, Unavailable.
-- The income of a Sold car is added to [company capital](capital.md). Cancelling the sale reverses it and is blocked if the money is already spent.
+- The income of a Sold car is added to [company capital](capital.md). Cancelling the sale reverses it and is blocked if the money is already spent. The sell dialog takes a Cash + Bank split of the income (empty = all cash).
 - A failed save, sale or cancel shows the message and keeps the dialog open.
 
 ## Known issues
@@ -23,3 +23,4 @@ Table: owner, phone, owner price, listed price, status, final price, income. Add
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: sales post to company capital; inline errors; commas accepted.
+- 2026-12-15: sell dialog takes a Cash + Bank split. Not yet checked in a browser.

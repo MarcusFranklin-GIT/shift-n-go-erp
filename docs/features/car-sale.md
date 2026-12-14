@@ -15,6 +15,7 @@
 - Block if any investor's total capital would drop below zero; warn if free balance goes negative.
 - [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on`. An edit posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the dialog stays open with the message.
 - Edits add reversing rows **dated the edit day**, then new rows. Ledger rows are never changed.
+- The company return (its contributions and expenses plus its profit share, or minus its loss share) is shown from the preview as "Company gets back ₹X" or "Company pays ₹X". When it is not 0, the Cash and Bank split is typed; when it is 0, no split is sent. Edit prefills the stored split.
 
 ## Known issues
 - The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
@@ -29,3 +30,4 @@
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: sale and edit post to company capital; inline errors; commas accepted.
+- 2026-12-15: company return split into Cash and Bank on record and edit; preview shows the company return. Not yet checked in a browser.

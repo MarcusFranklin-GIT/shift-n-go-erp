@@ -33,7 +33,8 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 - Money is `numeric(14,2)`; totals come from SQL, never from JavaScript. Format with `src/lib/format.ts` / `<Money>`.
 - Screens are a server `page.tsx` (loads data) plus a client component that calls Supabase from the browser. There are no Server Actions.
 - Every table has RLS; every RPC checks `is_owner()`. Latest SQL definition = the newest migration that creates the function.
-- Confidential profit appears only on `/confidential`. The one exception: it counts in the company capital total on Home and `/capital` (one number, no breakdown).
+- Confidential profit appears only on `/confidential`. The one exception: it counts in the company capital total and its Cash and Bank balances on Home and `/capital`, never as a separate figure.
+- Company money forms take a Cash + Bank split (empty = all cash; the two must sum to the amount).
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues

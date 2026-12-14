@@ -18,6 +18,7 @@ import {
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { PageHeader, MoneyInput, Money, FormSection, FormError } from "@/components/app";
 import { formatINR, parseINR, todayIST } from "@/lib/format";
+import { CashBankSplit, EMPTY_SPLIT, splitValues } from "@/components/cash-bank-split";
 
 interface FundingRow {
   key: number;
@@ -44,6 +45,7 @@ export function NewCarForm({ company, investors }: Props) {
   const [funding, setFunding] = useState<FundingRow[]>([
     { key: 0, partyId: company.id, amount: "" },
   ]);
+  const [companySplit, setCompanySplit] = useState(EMPTY_SPLIT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,11 +109,13 @@ export function NewCarForm({ company, investors }: Props) {
       purchased_on: purchasedOn,
     };
 
+    const { cash, bank } = splitValues(companySplit);
     const fundingData = funding
       .filter((r) => parseINR(r.amount) > 0)
       .map((r) => ({
         party_id: r.partyId,
         amount: parseINR(r.amount),
+        ...(r.partyId === company.id && cash !== null && { cash, bank }),
       }));
 
     const { data, error: rpcError } = await supabase.rpc("create_car", {
@@ -226,6 +230,10 @@ export function NewCarForm({ company, investors }: Props) {
                 </Button>
               )}
             </div>
+          )}
+
+          {companyRow && parseINR(companyRow.amount) > 0 && (
+            <CashBankSplit total={companyRow.amount} value={companySplit} onChange={setCompanySplit} />
           )}
 
           {/* Investor rows */}

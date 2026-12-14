@@ -5,7 +5,7 @@
 The database itself refuses anyone who is not the owner, so a bug in the website cannot leak data.
 
 - **Row-level security on every table** with one policy: `using (is_owner())`. `is_owner()` checks `auth.uid()` against `app_owner`. A test fails the build if any table has RLS off.
-- **Confidential profit** lives in a separate `private` schema that is not exposed through the Supabase API. The owner reaches it only through `security definer` functions that check `is_owner()`. Investor views, statements and `dashboard_summary()` never join to it; a test checks this. The one exception: the company capital total (Home, `/capital`) and balance after include it, with no breakdown.
+- **Confidential profit** lives in a separate `private` schema that is not exposed through the Supabase API. The owner reaches it only through `security definer` functions that check `is_owner()`. Investor views, statements and `dashboard_summary()` never join to it; a test checks this. The one exception: the company capital total (Home, `/capital`) and balance after include it, never as a separate figure.
 - **Money writes only through SQL functions** (`record_car_sale`, `record_investor_withdrawal`, ...). The browser never inserts into `ledger_entries` or `capital_entries`; a trigger also blocks update and delete on `capital_entries`.
 - **Service-role key stays on the server** (Vercel env var). Only the anon key reaches the browser.
 - **Login:** email + password, public sign-ups disabled, MFA (authenticator app) for the owner.

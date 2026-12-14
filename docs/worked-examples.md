@@ -81,6 +81,23 @@ Company capital = sum of the capital log + active confidential profits. It never
 - **C9** Logged 1,00,000; confidential 25,000 recorded. `company_capital()` = 1,25,000, no new log row, latest balance_after 1,00,000. Withdraw 1,20,000: allowed, balance after 5,000. Removing the confidential 25,000 is then blocked (available ₹5,000, needs ₹25,000).
 - **C10** Ravi deposit 5,00,000, Ravi withdrawal 1,00,000, Ravi-only car 3,00,000 sold with 60,000 profit all to Ravi: no capital rows; capital unchanged.
 
+## Company capital: Cash and Bank
+
+Company capital is two accounts, Cash and Bank (below C = cash, B = bank, T = total). Every company money movement records how much went through each; the two typed amounts sum exactly to the company amount. No split given = all Cash. Neither account, nor the total, goes below 0. After every step: C + B = company capital.
+
+- **B1** Deposit 10,00,000 = C 4,00,000 + B 6,00,000. C 4,00,000 / B 6,00,000 / T 10,00,000; log row cash_after 4,00,000, bank_after 6,00,000.
+- **B2** Deposit 1,00,000 typed C 50,000 + B 40,000: BLOCKED "Cash ₹50,000 + bank ₹40,000 must equal ₹1,00,000." C -10,000 + B 1,10,000: BLOCKED "Cash and bank cannot be negative." Nothing logged.
+- **B3** KA-01 4,00,000: company 2,00,000 (C 50,000 + B 1,50,000), Ravi 2,00,000 gives C 3,50,000 / B 4,50,000. Company repairs 15,000 cash gives C 3,35,000. Ravi RTO 5,000: no row, split empty.
+- **B4** KA-01 sold 5,00,000, Ravi 40,000 / company 40,000. Company gets back 2,55,000 (Ravi 2,45,000); typed C 55,000 + B 2,00,000 gives C 3,90,000 / B 6,50,000 / T 10,40,000.
+- **B5** Edit sale, same shares, split C 2,55,000 + B 0: reversal (-2,55,000; C -55,000, B -2,00,000) then new row (+2,55,000 cash) gives C 5,90,000 / B 4,50,000, T unchanged. Split C 2,00,000 + B 50,000: BLOCKED "Cash ₹2,00,000 + bank ₹50,000 must equal ₹2,55,000."
+- **B6** MH-02 cost 2,00,000: company 1,00,000 (bank), Ravi 1,00,000 gives B 3,50,000, T 9,40,000. Sold 50,000, loss 1,50,000 all to company: company pays 50,000 (Ravi gets 1,00,000); typed C 20,000 + B 30,000, row -50,000 gives C 5,70,000 / B 3,20,000 / T 8,90,000. Ravi-only RJ-01 1,00,000 sold 1,20,000 (Ravi 20,000, gets 1,20,000): company return 0, no row; typed C 1 is BLOCKED "Cash ₹1 + bank ₹0 must equal ₹0."
+- **B7** Commission 10,000 cash gives C 5,80,000. Split-only edit to B 10,000: reversal + new row gives C 5,70,000 / B 3,30,000 / T 9,00,000. Rent 25,000 paid C 5,000 + B 20,000 gives C 5,65,000 / B 3,10,000. Rent edited to 27,000 without a split: BLOCKED "Cash ₹5,000 + bank ₹20,000 must equal ₹27,000."; with C 7,000 + B 20,000 gives C 5,63,000 / B 3,10,000 / T 8,73,000.
+- **B8** Transfer cash to bank 5,60,000 (note optional): one `transfer` row, amount 0, C 3,000 / B 8,70,000, balance after 8,73,000. Payable 12,000 settled all cash: BLOCKED "Not enough cash: available ₹3,000, this needs ₹12,000.", stays unsettled; C 3,000 + B 9,000 gives C 0 / B 8,61,000. Transfer 1 from cash: BLOCKED "Not enough cash: available ₹0, this needs ₹1." Reverse the transfer gives C 5,60,000 / B 3,01,000. Withdraw 9,00,000 from bank: the total message wins ("Not enough company capital: available ₹8,61,000, this needs ₹9,00,000.").
+- **B9** Deposit 1,00,000 = C 30,000 + B 70,000 gives C 5,90,000 / B 3,71,000. Salary 3,50,000 from bank to Arun gives B 21,000. Reverse the deposit: BLOCKED "Not enough in bank: available ₹21,000, this needs ₹70,000." Reverse the salary, then the deposit: C 5,60,000 / B 3,01,000 / T 8,61,000.
+- **B10** Confidential 25,000 marked bank gives C 5,60,000 / B 3,26,000 / T 8,86,000, no log row. Withdraw 3,20,000 from bank: bank balance after 6,000. Removing the confidential: BLOCKED "Not enough in bank: available ₹6,000, this needs ₹25,000." Confidential 10,000 cash: removable.
+- **B11** Investor money: Ravi deposit, withdrawal and an investor funding element carrying cash/bank values log nothing; the contribution's split is empty. A confidential account other than cash or bank fails.
+- **B12** Defaults: a deposit of 1,000 with no split is all cash; a seed row without a bank amount is all cash; an all-cash commission edited 10,000 to 5,000 follows the amount.
+
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.
 - No investor's total capital below zero.
