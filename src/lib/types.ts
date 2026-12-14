@@ -130,7 +130,9 @@ export type LedgerEntryType =
   | "loss_absorbed"
   | "payout"
   | "reinvest"
-  | "confidential";
+  | "confidential"
+  | "deposit"
+  | "withdrawal";
 
 export interface LedgerEntry {
   id: string;
@@ -170,6 +172,25 @@ export interface InvestorBalance {
   party_id: string;
   party_name: string;
   balance: number;
+}
+
+export interface InvestorPosition {
+  party_id: string;
+  party_name: string;
+  deposited: number;
+  withdrawn: number;
+  profit: number;
+  loss: number;
+  total_capital: number;
+  in_cars: number;
+  free_balance: number;
+  net_value: number;
+}
+
+export interface InvestorFreeBalance {
+  party_id: string;
+  party_name: string;
+  free_balance: number;
 }
 
 export interface DashboardSummary {
