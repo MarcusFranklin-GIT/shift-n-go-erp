@@ -12,7 +12,7 @@ Write the test named in the step, run it, and show it fails for the right reason
 
 - pgTAP in `supabase/tests/` (one file per area). Seed in a transaction, roll back.
 - Each worked example: assert every payout to the paisa and that payouts sum to the sale price.
-- Vitest next to the file. Playwright in `tests/e2e/`.
+- Vitest next to the file. Playwright in `e2e/`.
 - Run only the new test file, output piped through `tail -n 30`.
 
 Reply in at most 8 lines.

@@ -11,9 +11,9 @@ skills:
 Check, do not edit. Use SQL queries and grep, not whole-file reads.
 
 - Every table in public/private: RLS on and an `is_owner()` policy (`pg_tables`, `pg_policies`).
-- `private` schema not in `[api] schemas` of `supabase/config.toml`; sign-ups disabled.
+- `private` schema not in `[api] schemas` of `supabase/config.jsonc`; sign-ups disabled.
 - Every `security definer` function checks `is_owner()` and sets `search_path = ''`.
-- `grep -rn SERVICE_ROLE app components lib` finds nothing in client code.
+- `grep -rn SERVICE_ROLE src` finds nothing in client code.
 - No investor view, statement query or PDF template references `private.` or confidential tables.
 - Storage bucket `statements` is private.
 

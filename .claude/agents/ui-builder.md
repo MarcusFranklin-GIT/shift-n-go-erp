@@ -8,11 +8,11 @@ maxTurns: 30
 skills:
   - inr-money
 ---
-Implement exactly the step you are given. Reuse existing components in `components/` before creating new ones (Glob first).
+Implement exactly the step you are given. First read the screen's file in `docs/features/`; after the change, update it (see its README). Reuse existing components in `src/components/` before creating new ones (Glob first).
 
-- Server Components by default; Server Actions call SQL functions for money writes.
+- Server Components load data; client forms call SQL functions with `supabase.rpc` for money writes.
 - Never total money in the browser; read totals from SQL views.
-- zod validation; profit% + investor% must equal 100.
+- Parse typed amounts with `parseINR` (never `parseFloat`). No profit%/loss% fields.
 - Mobile-first, plain shadcn components, no new UI libraries.
 - Follow `docs/design/project-profile.yaml` and `docs/design/README.md`; tokens only, build empty/loading/error/loaded states, sentence case.
 - Verify: `pnpm lint --quiet && pnpm typecheck 2>&1 | tail -n 20`.
