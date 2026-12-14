@@ -9,6 +9,7 @@ Stack (assumed): Next.js App Router + TypeScript, Supabase (Postgres, Auth, RLS,
 - Delegate: finding things -> `explorer`, running tests -> `test-runner`, trivial edits -> `small-edit`. Don't read big files or run full suites in the main session.
 - Grep/Glob before Read; read line ranges, not whole files. Never read node_modules, lockfiles, generated types or build output.
 - Domain terms: `domain` skill. Money rules: `profit-engine` skill. RLS pattern: `supabase-rls` skill. Rupee formatting: `inr-money` skill.
+- UI work: follow `docs/design/` (start with `project-profile.yaml` and `README.md`). Build a screen with `/ui <screen>`, audit one with `/ui-review <route>`.
 - Keep replies short: what changed, result, next step.
 
 ## Golden rules
