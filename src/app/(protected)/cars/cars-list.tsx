@@ -5,11 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Car, CarKind } from "@/lib/types";
-import { formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -24,18 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Plus } from "lucide-react";
+import { PageHeader, Money, StatusChip } from "@/components/app";
 
 const KIND_LABELS: Record<CarKind, string> = {
   company_owned: "Company",
-  investor_funded: "Investor-Funded",
+  investor_funded: "Investor",
 };
 
 export function CarsList({ initialData }: { initialData: Car[] }) {
@@ -48,11 +40,6 @@ export function CarsList({ initialData }: { initialData: Car[] }) {
     setOpen(true);
   }
 
-  function handleEdit(item: Car) {
-    setEditItem(item);
-    setOpen(true);
-  }
-
   function handleClose() {
     setOpen(false);
     setEditItem(null);
@@ -61,92 +48,56 @@ export function CarsList({ initialData }: { initialData: Car[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Cars</h1>
-          <p className="text-sm text-muted-foreground">
-            {initialData.length} car{initialData.length !== 1 && "s"}
-          </p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button onClick={handleNew} />}>Add Car</DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editItem ? "Edit Car" : "New Car"}</DialogTitle>
-            </DialogHeader>
-            <CarForm item={editItem} onDone={handleClose} />
-          </DialogContent>
-        </Dialog>
-      </div>
+      <PageHeader
+        title="Cars"
+        action={
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button size="sm" onClick={handleNew} />}>
+              <Plus size={16} className="mr-1" />
+              Add car
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editItem ? "Edit car" : "New car"}</DialogTitle>
+              </DialogHeader>
+              <CarForm item={editItem} onDone={handleClose} />
+            </DialogContent>
+          </Dialog>
+        }
+      />
 
       {initialData.length === 0 ? (
-        <p className="text-muted-foreground">No cars yet.</p>
+        <div className="rounded-lg border bg-card p-8 text-center">
+          <p className="text-muted-foreground">No cars yet. Add your first car to get started.</p>
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Vehicle</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Purchase</TableHead>
-              <TableHead className="text-right">Listed</TableHead>
-              <TableHead>Split (P/L)</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {initialData.map((car) => (
-              <TableRow key={car.id}>
-                <TableCell className="font-medium">
-                  <Link href={`/cars/${car.id}`} className="hover:underline">
-                    {[car.year, car.make, car.model].filter(Boolean).join(" ") || car.reg_no || "—"}
-                  </Link>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {initialData.map((car) => (
+            <Link
+              key={car.id}
+              href={`/cars/${car.id}`}
+              className="flex flex-col gap-2 rounded-lg border bg-card p-4 hover:border-primary/30 transition-colors"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm truncate">
+                    {[car.year, car.make, car.model].filter(Boolean).join(" ") || "—"}
+                  </p>
                   {car.reg_no && (
-                    <span className="ml-2 text-xs text-muted-foreground">{car.reg_no}</span>
+                    <p className="text-xs text-muted-foreground font-mono">{car.reg_no}</p>
                   )}
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{KIND_LABELS[car.kind]}</Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      car.status === "Available"
-                        ? "default"
-                        : car.status === "Reserved"
-                          ? "secondary"
-                          : "destructive"
-                    }
-                  >
-                    {car.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  {formatINR(Number(car.purchase_price))}
-                </TableCell>
-                <TableCell className="text-right">
-                  {car.listed_price ? formatINR(Number(car.listed_price)) : "—"}
-                </TableCell>
-                <TableCell>
-                  {Number(car.profit_pct_company)}/{Number(car.loss_pct_company)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => handleEdit(car)}>
-                      Edit
-                    </Button>
-                    <Link
-                      href={`/cars/${car.id}`}
-                      className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 h-8 text-sm hover:bg-accent hover:text-accent-foreground"
-                    >
-                      Detail
-                    </Link>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                </div>
+                <StatusChip status={car.status} />
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-xs text-muted-foreground">
+                  {KIND_LABELS[car.kind]}
+                </span>
+                <Money amount={Number(car.purchase_price)} decimals={false} />
+              </div>
+            </Link>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -220,16 +171,16 @@ function CarForm({
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="company_owned">Company Owned</SelectItem>
-            <SelectItem value="investor_funded">Investor Funded</SelectItem>
+          <SelectContent className="z-[60]">
+            <SelectItem value="company_owned">Company owned</SelectItem>
+            <SelectItem value="investor_funded">Investor funded</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
-          <Label>Registration No.</Label>
-          <Input value={regNo} onChange={(e) => setRegNo(e.target.value)} />
+          <Label>Registration no.</Label>
+          <Input value={regNo} onChange={(e) => setRegNo(e.target.value)} className="text-[16px]" />
         </div>
         <div className="flex flex-col gap-2">
           <Label>Year</Label>
@@ -237,22 +188,23 @@ function CarForm({
             type="number"
             value={year}
             onChange={(e) => setYear(e.target.value)}
+            className="text-[16px]"
           />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Label>Make</Label>
-          <Input value={make} onChange={(e) => setMake(e.target.value)} />
+          <Input value={make} onChange={(e) => setMake(e.target.value)} className="text-[16px]" />
         </div>
         <div className="flex flex-col gap-2">
           <Label>Model</Label>
-          <Input value={model} onChange={(e) => setModel(e.target.value)} />
+          <Input value={model} onChange={(e) => setModel(e.target.value)} className="text-[16px]" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
-          <Label>Purchase Price (₹)</Label>
+          <Label>Purchase price (₹)</Label>
           <Input
             type="number"
             step="0.01"
@@ -260,22 +212,24 @@ function CarForm({
             value={purchasePrice}
             onChange={(e) => setPurchasePrice(e.target.value)}
             required
+            className="text-[16px]"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Listed Price (₹)</Label>
+          <Label>Listed price (₹)</Label>
           <Input
             type="number"
             step="0.01"
             min="0.01"
             value={listedPrice}
             onChange={(e) => setListedPrice(e.target.value)}
+            className="text-[16px]"
           />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
-          <Label>Company Profit %</Label>
+          <Label>Company profit %</Label>
           <Input
             type="number"
             step="0.01"
@@ -284,10 +238,11 @@ function CarForm({
             value={profitPct}
             onChange={(e) => setProfitPct(e.target.value)}
             required
+            className="text-[16px]"
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Company Loss %</Label>
+          <Label>Company loss %</Label>
           <Input
             type="number"
             step="0.01"
@@ -296,20 +251,22 @@ function CarForm({
             value={lossPct}
             onChange={(e) => setLossPct(e.target.value)}
             required
+            className="text-[16px]"
           />
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Purchased On</Label>
+        <Label>Purchased on</Label>
         <Input
           type="date"
           value={purchasedOn}
           onChange={(e) => setPurchasedOn(e.target.value)}
           required
+          className="text-[16px]"
         />
       </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? "Saving…" : item ? "Update" : "Add Car"}
+      <Button type="submit" disabled={loading} className="min-h-[44px]">
+        {loading ? "Saving…" : item ? "Update" : "Add car"}
       </Button>
     </form>
   );
