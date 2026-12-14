@@ -9,10 +9,14 @@ select plan(39);
 -- Setup: create test data as the postgres superuser
 -- ============================================================
 
--- Ensure a company party exists
+-- Remove seeded company so we can insert with known test UUID
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
+-- Company party with known test UUID
 insert into public.parties (id, kind, name)
-  values ('aaaaaaaa-0000-0000-0000-000000000001', 'company', 'Shift N GO')
-  on conflict do nothing;
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'company', 'Shift N GO');
 
 -- Ensure an investor party exists
 insert into public.parties (id, kind, name, phone)

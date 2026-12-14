@@ -79,8 +79,8 @@ begin
       'purchased_on', '2025-01-05'
     ),
     jsonb_build_array(
-      jsonb_build_object('party_id', co_id, 'amount', 210000),
-      jsonb_build_object('party_id', ravi_id, 'amount', 210000)
+      jsonb_build_object('party_id', co_id, 'amount', 200000),
+      jsonb_build_object('party_id', ravi_id, 'amount', 200000)
     )
   ));
   insert into _test_ids values ('car', car_id);

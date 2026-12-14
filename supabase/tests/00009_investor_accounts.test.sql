@@ -98,10 +98,13 @@ select is(
 -- Need to create a car and contribution as superuser (contributions still writable until F4)
 reset role;
 
--- Create company party if not exists
+-- Remove seeded company and insert with known test UUID
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
 insert into public.parties (id, kind, name)
-  values ('aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa', 'company', 'Shift N GO')
-  on conflict do nothing;
+  values ('aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa', 'company', 'Shift N GO');
 
 insert into public.cars (id, kind, reg_no, make, model, year, purchase_price, status, purchased_on)
   values ('bbbb0001-0000-0000-0000-000000000001', 'investor_funded', 'KA-01', 'Test', 'Car1', 2024, 400000, 'Available', '2024-01-15');

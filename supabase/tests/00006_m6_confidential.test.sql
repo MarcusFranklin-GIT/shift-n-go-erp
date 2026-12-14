@@ -80,12 +80,13 @@ begin
   v_id := public.record_confidential_profit(50000, '2024-06-01', null, 'test profit');
 end $$;
 
+reset role;
 select ok(
   exists(
-    select 1 from public.ledger_entries
-    where type = 'confidential' and deleted_at is null
+    select 1 from private.confidential_profits
+    where deleted_at is null
   ),
-  'record_confidential_profit creates a confidential ledger entry'
+  'record_confidential_profit creates a confidential entry'
 );
 
 select * from finish();
