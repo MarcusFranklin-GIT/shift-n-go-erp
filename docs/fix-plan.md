@@ -108,7 +108,7 @@ Severity: **Critical** = data leak or anyone can change money. **High** = wrong 
 | R5 | High | No automatic recompute after editing a sold car's contributions or expenses; `recompute_car_sale` exists but the UI only calls it by hand, and it can push a balance negative. Ledger rows are soft-deleted, which rewrites history. | Lock contributions, expenses and purchase price once a car is sold (trigger). All sale changes go through `edit_car_sale`, which posts **reversing entries dated on the edit day** plus new entries, and re-runs every check. Never update or delete ledger rows. Drop `recompute_car_sale`. | F5 |
 | R6 | High | Approved statements are **not frozen**: `statements/[id]/page.tsx` reads live `ledger_entries` for the period, so an approved statement changes when the ledger changes. | On approve, copy the lines and totals into `statement_lines` (and opening/closing totals on `statements`). Approved statements render only from the snapshot. Later changes appear as "adjustment" lines on the next statement. | F6 |
 | R7 | High | Confidential profit shows on the **car page**: `record_confidential_profit` writes a `confidential` row (with `car_id`) into `public.ledger_entries`, and `cars/[id]/page.tsx` lists all ledger rows for the car. | Stop writing confidential profit to `public.ledger_entries`. Keep it only in `private.confidential_profits`. Company capital/earnings totals that include it come from an owner-only function used only on the confidential page. Existing `confidential` ledger rows: reverse or exclude. pgTAP test: no public view/function used by car, investor, statement or dashboard pages returns confidential amounts. | F1 |
-| R8 | Medium | CI is red: `supabase/tests/00005_m5_profit_engine.test.sql` says `plan(30)` but runs 27 tests. | Quick fix in F0 (set the plan to the real count). The file is rewritten in F5 anyway. | F0 |
+| R8 | Medium | CI was red: `supabase/tests/00005_m5_profit_engine.test.sql` said `plan(30)` but ran 27 tests. | **Done** on `main` (commit f985cc7, plan set to 27). The file is rewritten in F5 anyway. | F0 (done) |
 | R9 | Medium | Ledger and other money tables are directly writable from the browser (`for all` policies). | Money tables get `for select using (is_owner())` only, and `revoke insert, update, delete` from `anon, authenticated`. Writes only through SQL functions. | F1 |
 | R10 | Medium | Totals summed in JavaScript with floats (`.reduce(... Number(...))` in `commissions-list.tsx`, `rp-list.tsx`, `park-sell-list.tsx`, `expenses-list.tsx`, `confidential-list.tsx`, `car-detail.tsx`). | Return totals from SQL (a summary function or view). Format only in TS. | F7 |
 | R11 | Low | Recurring office expenses: templates exist but nothing creates the monthly "Paid?" reminder. | `generate_due_office_expenses()` creates this month's unpaid rows from active templates (idempotent). Call it when the dashboard loads; show "Paid?" cards. | F7 |
@@ -119,6 +119,8 @@ Severity: **Critical** = data leak or anyone can change money. **High** = wrong 
 ## 5. UI redesign direction
 
 The owner is unhappy with the current UI (New Car form looked unstyled with a serif font, a dropdown overlapping other fields, and profit/loss % fields that should not be there). Redesign mobile-first: the owner mostly uses a phone in the showroom.
+
+**Design rules live in `docs/design/`** (`README.md`, `project-profile.yaml`, `ui-contract.md`, `ux-reference.md`). Build screens with `/ui <screen>` and check them with `/ui-review <route>`. This section says *what* each screen shows; `docs/design/` says *how* it should look and behave. If they conflict on looks, `docs/design/` wins; on business content, this file wins.
 
 **Look and feel**
 - Fix the font variable bug first (R14). Use Geist Sans everywhere, numbers in tabular figures.
@@ -150,9 +152,9 @@ New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.
 
 ### F0. Get oriented and make CI green (small)
 - **Goal:** a clean starting point.
-- **Steps:** read this file, `CLAUDE.md`, `docs/requirements.md`, `docs/data-model.md`. Fix `plan(30)` in `supabase/tests/00005_m5_profit_engine.test.sql` to the real count. Owner tasks (tell the owner, don't block on them): make the repo private (R13); confirm sign-ups are off in the hosted Supabase project (Authentication > Sign In / Providers > "Allow new users to sign up" off).
-- **Files:** `supabase/tests/00005_m5_profit_engine.test.sql`, `docs/progress.md`.
-- **Done when:** CI passes on `main`.
+- **Steps:** read this file, `CLAUDE.md`, `docs/requirements.md`, `docs/data-model.md`, and skim `docs/design/README.md`. Check CI is green on `main` (the `plan(30)` fix, R8, is already merged). Owner tasks (tell the owner, don't block on them): make the repo private (R13); confirm sign-ups are off in the hosted Supabase project (Authentication > Sign In / Providers > "Allow new users to sign up" off).
+- **Files:** `docs/progress.md`.
+- **Done when:** CI passes on `main` and the owner tasks are confirmed or noted.
 
 ### F1. Security lockdown (R1, R2, R7, R9)
 - **Goal:** only the owner can read or change anything, even by calling the API directly.
@@ -169,7 +171,7 @@ New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.
 ### F2. UI foundation (R14, section 5)
 - **Goal:** a good-looking, mobile-first shell before new screens are built.
 - **Files:** `src/app/globals.css` (fix `--font-sans`), `src/app/layout.tsx`, `src/app/(protected)/layout.tsx`, `src/app/(protected)/nav-links.tsx`, `src/components/ui/*` (sheet, select z-index), new `src/components/app/` (`Money`, `MoneyInput`, `StatusChip`, `StatCard`, `PageHeader`, `BottomNav`, `FormSection`), `src/lib/format.ts` (`formatINRCompact`, `parseINR`).
-- **Steps:** fix the font; add theme tokens; build the app shell (bottom nav on mobile, sidebar on desktop); build the shared components; restyle the existing list screens with them (no logic changes).
+- **Steps:** read `docs/design/project-profile.yaml` first; fix the font; add theme tokens from it; build the app shell (bottom nav on mobile, sidebar on desktop); build the shared components; restyle the existing list screens with them (no logic changes).
 - **Tests:** Vitest for `formatINR`, `formatINRCompact`, `parseINR` (Indian grouping, paisa, negatives, `1,00,000` input). Playwright screenshot at 390×844 and 1280×800 of Home and Cars.
 - **Done when:** no serif text anywhere, dropdowns don't overlap, owner approves the look from screenshots.
 
@@ -292,6 +294,7 @@ The repo has a token-saving Claude Code setup in `.claude/` (agents, commands, s
 
 - **One milestone per session:** `/progress` → `/plan-milestone F1` (planner writes `docs/plans/F1.md` from section 6 of this file) → `/build-step F1` repeatedly → `/review-money` before merging money code → `/handoff` → `/clear`.
 - Agents: `planner` (plans), `db-builder` (migrations, functions, pgTAP), `ui-builder` (screens), `test-writer`, `test-runner` (returns failures only), `profit-engine-reviewer`, `security-auditor`, `explorer` (find code cheaply), `small-edit`.
+- UI: `/ui <screen>` builds a screen to the `docs/design/` contract; `/ui-review <route>` audits one.
 - Skills load on demand: `domain`, `profit-engine` (sale rules v2), `supabase-rls`, `inr-money`.
 - **On Amazon Bedrock:** agent files use the aliases `opus`, `sonnet`, `haiku`. If an alias fails, set `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL` to the Bedrock model IDs or inference profiles your account has.
 - Golden rules are in `CLAUDE.md`. The most important: money is `numeric(14,2)` and maths happens in SQL; every table has RLS; every money write is a SQL function that checks `is_owner()`; migrations are append-only; never read `.env*`.
