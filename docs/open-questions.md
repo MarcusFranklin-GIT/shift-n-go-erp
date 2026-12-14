@@ -1,14 +1,10 @@
 # Open questions
 
-Answer one at a time. The first four change the profit engine and block M4 and M5.
+Updated 2026-12-14. Answered questions are folded into [`requirements.md`](requirements.md) and [`fix-plan.md`](fix-plan.md).
+The live list, with defaults to use if there is no answer, is section 9 of [`fix-plan.md`](fix-plan.md#9-open-questions).
 
-- [ ] Is "investor balance" (the loss cap) the investor's capital in this one car, or their whole account balance across all cars? Example E4 assumes the whole balance.
-- [ ] With several investors on one car, is their profit/loss share split by how much capital each put in? Example E2 assumes yes.
-- [ ] Does each investor on a car get their own %, or is it one company% vs all-investors%?
-- [ ] When an investor withdraws, can they take capital still inside an unsold car, or only their free balance?
-- [ ] Confirm the stack: Supabase + Next.js on Vercel.
-- [ ] Statement period: monthly, quarterly, or on demand?
-- [ ] Can a sold car be reopened (sale cancelled), or only its % edited?
-- [ ] Park & Sell: if a Reserved car becomes Unavailable after a token amount was taken, where does the token go?
-- [ ] Commissions: record the customer name for reporting, or only the amount?
-- [ ] Which client feedback items are still pending, so we know exactly which tables to hold?
+Answered on 2026-12-14:
+- Profit/loss split: typed by hand per car by the dealer, not by capital and not a fixed %.
+- Loss limit: across the investor's whole account. A loss that makes total capital negative is blocked with a warning.
+- Withdrawals: only from free balance, only when the investor asks.
+- Stack: Next.js + Supabase (as built).

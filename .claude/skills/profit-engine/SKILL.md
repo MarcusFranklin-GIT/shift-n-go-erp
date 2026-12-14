@@ -1,23 +1,29 @@
 ---
 name: profit-engine
-description: Rules and worked examples for splitting a car sale between company and investors. Use whenever code or SQL touches sales, contributions, car expenses, ledger entries, profit%/loss% or investor balances.
+description: Rules and worked examples for splitting a car sale between company and investors, and for investor balances. Use whenever code or SQL touches sales, contributions, car expenses, ledger entries, sale shares or investor balances.
 ---
-# Profit engine (`record_car_sale(car_id, sale_price, sold_on)`, one transaction)
-1. capital[party] = contributions + expenses that party paid
-2. result = sale_price - sum(capital)
-3. Profit: company = result x profit_pct_company/100; investors share rest pro-rata to capital.
-4. Loss: company = |result| x loss_pct_company/100; investors pro-rata; cap each at their balance; excess -> company (`loss_absorbed`).
-5. payout = capital +/- share; round to paisa; remainder to company; assert sum(payout) = sale_price.
-6. Re-run (after % edit): delete this sale's ledger rows, insert new ones, same transaction.
-7. Money stays in investor balance (reinvest) until `record_payout`.
+# Profit engine v2 (full spec: `docs/fix-plan.md` sections 3 and 7)
 
-Examples (₹) — full table in `docs/worked-examples.md`:
-- E1 C 2,20,000 / A 3,10,000, sale 6,00,000, 50/50 -> C 2,55,000, A 3,45,000
-- E2 C 1,40,000 / A 2,00,000 / B 1,00,000, sale 5,40,000, 60/40 -> 2,00,000 / 2,26,666.67 / 1,13,333.33
-- E3 C 2,00,000 / A 2,00,000, sale 3,60,000 -> 1,80,000 each
-- E4 C 3,00,000 / A 1,00,000 (whole balance), sale 1,00,000 -> A 0, C 1,00,000
-- E5 company-owned 5,00,000, sale 5,80,000 -> C 5,80,000
-- E6 E1 at 60/40 -> profit C 42,000, A 28,000
-- P1 P&S owner price 4,00,000, final 4,30,000 -> income 30,000 on Sold only
+Investor numbers (derived, never stored):
+- total capital = sum(ledger: deposit + profit_share - loss_share - withdrawal)
+- in cars = contributions + expenses paid, on cars not Sold
+- free balance = total capital - in cars (may go negative: warn); net value = total capital
+- Total capital must never go negative: BLOCK with a message naming the investor and the most they can take.
+- New contribution / investor-paid expense / withdrawal must be <= free balance (lock the party row).
 
-Never: floats; investor split of commissions/office expenses; `private.*` in investor outputs.
+Sale (`record_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`, one transaction):
+1. cost = purchase_price + expenses; result = sale_price - cost.
+2. shares = dealer-typed amounts for company + parties with money in the car; each >= 0, <= |result|, sum = |result| exactly. Company-only car: all to company.
+3. Post `profit_share` (+) or `loss_share` (-) per non-zero share; status Sold.
+4. `edit_car_sale`: reversing rows dated today + new rows, version + 1, same checks. Never update/delete ledger rows.
+5. `preview_car_sale` returns the same numbers plus warnings/errors without writing.
+
+Examples (₹): Ravi deposits 5,00,000.
+- W2 cost 4,20,000, sale 5,00,000, profit 80,000; Ravi 40,000 typed, company 40,000; Ravi total 5,40,000, free 5,40,000
+- W4 profit 90,000; Ravi 30,000, Meena 15,000, company 45,000
+- W5 loss 30,000; Ravi 15,000, company 15,000; Ravi total 4,85,000
+- W6 Meena total 1,00,000, loss 1,50,000; Meena 1,20,000 -> BLOCK (-20,000); Meena 1,00,000 + company 50,000 OK
+- W7 Ravi total 2,50,000 after loss, 3,00,000 still in car B -> free -50,000: warn, allowed
+- P&S owner price 4,00,000, final 4,30,000 -> income 30,000 on Sold only
+
+Never: floats; profit%/loss% columns (removed); pro-rata splits; investor split of commissions/office expenses; `private.*` in investor, car or dashboard outputs.

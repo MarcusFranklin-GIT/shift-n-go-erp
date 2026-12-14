@@ -1,0 +1,311 @@
+# Fix and update plan (read this first)
+
+Written 2026-12-14 after a review of commit `8586122` on `main` (the first full build, M0 to M7).
+This file is for a **brand-new coding session that knows nothing about the project**. Read it top to bottom once, then work milestone by milestone from section 6.
+
+If this file and an older doc disagree, **this file wins**. `docs/build-plan.md` describes the first build and is now history.
+
+Contents
+1. [The project in plain words](#1-the-project-in-plain-words)
+2. [What exists today](#2-what-exists-today)
+3. [Agreed business rules (new and kept)](#3-agreed-business-rules)
+4. [Review findings to fix](#4-review-findings-to-fix)
+5. [UI redesign direction](#5-ui-redesign-direction)
+6. [Milestones F0 to F8, in order](#6-milestones)
+7. [Worked examples with real numbers](#7-worked-examples)
+8. [How to work in this repo (token workflow)](#8-how-to-work-in-this-repo)
+9. [Open questions](#9-open-questions)
+
+---
+
+## 1. The project in plain words
+
+**Shift N GO** is a small used-car dealer in India. The owner (one person) buys cars, sometimes with money from **investors**, spends money getting them ready (repairs, RTO, transport), and sells them. This app is the owner's private back office:
+
+- Which cars are in stock, what each one cost, who paid for it.
+- When a car sells, how the profit (or loss) is split between the company and the investors in that car.
+- Each investor's account: how much they put in, how much is sitting in unsold cars, how much is free, their profit and loss, and monthly/yearly statements.
+- Company-only money: commissions, office expenses, money owed in and out, **Park & Sell** cars (other people's cars sold for a fee) and **confidential profit** (owner-only earnings that investors must never see).
+
+Only the owner logs in. Investors never log in in V1; they get PDF statements the owner approves.
+
+Money is Indian rupees, shown in Indian grouping (₹1,23,45,678.00).
+
+## 2. What exists today
+
+Stack (confirmed by the code): **Next.js 16 App Router + React 19 + TypeScript**, Tailwind 4 + shadcn/ui (on `@base-ui/react`), **Supabase** (Postgres, Auth, RLS), pgTAP + Vitest, pnpm, GitHub Actions CI. Deploy target is Vercel.
+
+| Area | Where |
+| --- | --- |
+| Migrations (11 files, append-only) | `supabase/migrations/2024120*.sql` |
+| DB tests (pgTAP) | `supabase/tests/0000*_*.test.sql` |
+| Screens | `src/app/(protected)/<area>/page.tsx` (server, loads data) + `<area>-list.tsx` / `*-detail.tsx` (client, forms) |
+| Login | `src/app/login/`, `src/app/auth/callback/route.ts`, `src/middleware.ts`, `src/lib/supabase/*` |
+| Owner gate in the UI | `src/app/(protected)/layout.tsx` (checks `app_owner`) |
+| Types | `src/lib/types.ts` (hand-written) |
+| Money formatting | `src/lib/format.ts` (`formatINR`, `formatDate`) |
+| CI | `.github/workflows/ci.yml` (lint, typecheck, unit tests, `supabase test db`) |
+
+Key tables today: `app_owner`, `audit_log`, `parties` (company row + investors), `cars` (has `profit_pct_company`, `loss_pct_company`), `car_contributions`, `car_expenses`, `car_sales`, `ledger_entries`, `private.confidential_profits`, `statements`, `ps_cars`, `commissions`, `office_expense_templates`, `office_expenses`, `receivables_payables`.
+
+Key SQL functions today: `is_owner()`, `car_capital_summary()`, `_distribute_sale()`, `record_car_sale()`, `recompute_car_sale()`, `record_ps_sale()`, `cancel_ps_sale()`, `record_confidential_profit()`, `list_confidential_profits()`, `remove_confidential_profit()`, `approve_statement()`, `record_payout()`, `investor_balances()`, `dashboard_summary()`.
+
+**Assume the hosted database holds test data only.** If you find real business data, stop and ask the owner before any migration that drops or rewrites it.
+
+## 3. Agreed business rules
+
+These replace the old per-car profit%/loss% rules. Rules marked **NEW** change the code.
+
+### 3.1 Investors are accounts (NEW)
+- An investor is its own record (`parties.kind = 'investor'`) with an **account**: an initial investment, later **add investment** (deposit) and **withdraw**.
+- Per investor the app shows: total deposited, total withdrawn, total profit, total loss, **amount in cars** (tied in unsold cars), **free balance**, **net value**, and the cars they are in. Reports: **monthly, yearly, all-time**.
+- Definitions (all **derived from the ledger and car tables, never stored**):
+  - **Total capital** = deposits − withdrawals + profit shares − loss shares.
+  - **Amount in cars** = this investor's contributions + car expenses they paid, on cars that are **not sold**.
+  - **Free balance** = total capital − amount in cars.
+  - **Net value** = free balance + amount in cars (equals total capital).
+- **Free balance may go negative** for a while (a loss on one car while money is still in another car). The app shows a warning; that investor cannot invest or withdraw until it is back above zero. A later profit can fix it.
+- **Total capital must never go negative.** Any action that would make it negative is **BLOCKED** with a clear warning (see example W6).
+- **Withdraw** only up to the free balance. A payout happens only when the investor asks and the owner records it. Otherwise money stays in the account (reinvest is the default; there is no separate "reinvest" step).
+
+### 3.2 Adding a car (NEW)
+- The add-car form asks: car details, **purchase price**, **purchase date**, and **who paid**: company only, investor(s) only, or both. Any number of investors, each with an amount.
+- **No profit% or loss% on the form.** The columns `cars.profit_pct_company` and `cars.loss_pct_company` go away.
+- Funding must add up to the purchase price. The form shows what is left and puts the remainder on the company by default.
+- The investor dropdown lists **only investors with free balance above zero**, showing that balance. An investor cannot be put into a car for more than their free balance. The database enforces this too, not just the form.
+- Car expenses (repairs, RTO, transport, ...) are added on the car. Whoever paid an expense has that amount counted as their money in the car. An investor-paid expense also needs free balance.
+- Profit, investor share and company profit are shown **only after the sale**.
+
+### 3.3 Selling a car (NEW)
+- **Car cost** = purchase price + expenses. **Profit** = sale price − car cost. Negative means a loss.
+- At sale, the dealer types **each party's share of the profit by hand** (the company and each investor in the car). The **last party auto-fills the remainder**. Typed amounts can't be negative, can't exceed the total, and must **sum exactly to the total profit**, to the paisa.
+- **Loss works the same way**: the dealer types each party's share of the loss (any split: 0, all, equal, anything), summing exactly to the total loss.
+- The split is **independent of how much each party invested**. The dealer decides per car (often 50/50).
+- Only the company and parties with money in that car can get a share. A company-only car gives everything to the company with no typing.
+- After the sale, each investor's capital in that car stops being "in cars" and is free again, plus their profit (or minus their loss). They can reinvest it.
+- A **sale preview** shows the split and each investor's new total capital and free balance before the dealer confirms.
+- A sale can be **edited** later (price or split). The app posts reversing entries and new entries in one transaction, with the same checks. A loss that would make any investor's total capital negative is blocked.
+
+### 3.4 Kept from before
+- **Park & Sell**: someone else's car. Not stock, not an investment. Income = final price − owner's price, recorded only when Sold. Statuses Available / Reserved / Sold / Unavailable. Can be shown on the future showroom.
+- **Commissions** (car deal buyer or seller side, loans): company only, recorded when received, no investor split.
+- **Confidential profit**: owner-only earnings, usually tied to a car, added to company capital, own owner-only page, enforced in the database, **never** on investor views, statements, the general dashboard **or the car page**.
+- **Office expenses**: company only. Recurring items create a "Paid?" reminder each month; nothing is paid automatically.
+- **Receivables / payables**: entered by hand, kept separate from account balances, no car installments.
+- **Investor statements**: PDF, owner approves each one, and an **approved statement is frozen** (later edits show up as adjustment lines on the next statement).
+- Single owner login. Roles, investor portal, public showroom, tax/GST: later, not now.
+
+## 4. Review findings to fix
+
+Severity: **Critical** = data leak or anyone can change money. **High** = wrong money. **Medium** = wrong behaviour or broken build. **Low** = quality.
+
+| # | Severity | Finding (where) | Fix | Milestone |
+| --- | --- | --- | --- | --- |
+| R1 | Critical | Every `security definer` function (`record_car_sale`, `recompute_car_sale`, `_distribute_sale`, `record_payout`, `approve_statement`, `record_confidential_profit`, `list_confidential_profits`, `remove_confidential_profit`, `record_ps_sale`, `cancel_ps_sale`, `car_capital_summary`, `investor_balances`, `dashboard_summary`) runs with owner rights but **never calls `is_owner()`**, and Postgres grants `EXECUTE` to `public` by default, so the **anon key can call them** over the API. `list_confidential_profits()` leaks the most secret data. | First line of each: `if not public.is_owner() then raise exception 'not allowed' using errcode = '42501'; end if;` (SQL-language functions: rewrite as plpgsql or add `where public.is_owner()`). `revoke execute on all functions in schema public from public, anon;` then `grant execute` on the public RPCs to `authenticated` only. Internal helpers (`_distribute_sale`, any `_` function): no grant at all. Add `alter default privileges in schema public revoke execute on functions from public;` so new functions start closed. | F1 |
+| R2 | Critical | `app_owner` policy is `for all using (user_id = auth.uid())` (`20241201000000_app_owner.sql`). With no `with check`, the `using` clause also allows **insert**, so any signed-in user can insert their own row and become owner. | Drop that policy. Add `for select using (user_id = auth.uid())` only. No insert/update/delete policies; revoke those privileges from `anon, authenticated`. The owner row is added once by hand (SQL editor or seed). Confirm **sign-ups are off on the hosted project** (local `supabase/config.jsonc` has `enable_signup: false`, but that does not change the hosted project). | F1 |
+| R3 | High | Money moved into a car is **not taken out of the investor's balance**. `car_contributions` are inserted straight from the browser (`cars/[id]/car-detail.tsx` ~line 481) with no ledger effect and no balance check, and the sale then posts `capital_return`, so balances double count. The `reinvest` type is never used. | New account model (section 3.1): ledger holds only deposits, withdrawals, profit and loss; "amount in cars" is derived from contributions + expenses on unsold cars. Contributions and expenses go through SQL functions that check free balance with a row lock. No more `capital_return` / `capital_in` / `reinvest` for new data. | F3, F4 |
+| R4 | High | Loss cap is per car (an investor's loss is capped at their capital in that car, `_distribute_sale`). | **Superseded.** New rule: dealer types the loss split; block if any investor's **total capital** would go negative. | F5 |
+| R5 | High | No automatic recompute after editing a sold car's contributions or expenses; `recompute_car_sale` exists but the UI only calls it by hand, and it can push a balance negative. Ledger rows are soft-deleted, which rewrites history. | Lock contributions, expenses and purchase price once a car is sold (trigger). All sale changes go through `edit_car_sale`, which posts **reversing entries dated on the edit day** plus new entries, and re-runs every check. Never update or delete ledger rows. Drop `recompute_car_sale`. | F5 |
+| R6 | High | Approved statements are **not frozen**: `statements/[id]/page.tsx` reads live `ledger_entries` for the period, so an approved statement changes when the ledger changes. | On approve, copy the lines and totals into `statement_lines` (and opening/closing totals on `statements`). Approved statements render only from the snapshot. Later changes appear as "adjustment" lines on the next statement. | F6 |
+| R7 | High | Confidential profit shows on the **car page**: `record_confidential_profit` writes a `confidential` row (with `car_id`) into `public.ledger_entries`, and `cars/[id]/page.tsx` lists all ledger rows for the car. | Stop writing confidential profit to `public.ledger_entries`. Keep it only in `private.confidential_profits`. Company capital/earnings totals that include it come from an owner-only function used only on the confidential page. Existing `confidential` ledger rows: reverse or exclude. pgTAP test: no public view/function used by car, investor, statement or dashboard pages returns confidential amounts. | F1 |
+| R8 | Medium | CI is red: `supabase/tests/00005_m5_profit_engine.test.sql` says `plan(30)` but runs 27 tests. | Quick fix in F0 (set the plan to the real count). The file is rewritten in F5 anyway. | F0 |
+| R9 | Medium | Ledger and other money tables are directly writable from the browser (`for all` policies). | Money tables get `for select using (is_owner())` only, and `revoke insert, update, delete` from `anon, authenticated`. Writes only through SQL functions. | F1 |
+| R10 | Medium | Totals summed in JavaScript with floats (`.reduce(... Number(...))` in `commissions-list.tsx`, `rp-list.tsx`, `park-sell-list.tsx`, `expenses-list.tsx`, `confidential-list.tsx`, `car-detail.tsx`). | Return totals from SQL (a summary function or view). Format only in TS. | F7 |
+| R11 | Low | Recurring office expenses: templates exist but nothing creates the monthly "Paid?" reminder. | `generate_due_office_expenses()` creates this month's unpaid rows from active templates (idempotent). Call it when the dashboard loads; show "Paid?" cards. | F7 |
+| R12 | Low | E2E coverage thin (one smoke test). | Playwright for the core flows (section 6, F8). | F8 |
+| R13 | Low | The GitHub repo is **public**. It holds business rules. | Owner makes it private (GitHub > Settings > General > Danger zone). Not a code task. | F0 |
+| R14 | Medium | UI looks unstyled: `globals.css` sets `--font-sans: var(--font-sans)` (refers to itself) while `layout.tsx` defines `--font-geist-sans`, so text falls back to a serif font. Select menus inside dialogs overlap (both use `z-50`). Percent fields on the car form. | See section 5. | F2 |
+
+## 5. UI redesign direction
+
+The owner is unhappy with the current UI (New Car form looked unstyled with a serif font, a dropdown overlapping other fields, and profit/loss % fields that should not be there). Redesign mobile-first: the owner mostly uses a phone in the showroom.
+
+**Look and feel**
+- Fix the font variable bug first (R14). Use Geist Sans everywhere, numbers in tabular figures.
+- One clean light theme, generous spacing, 16px minimum input text (stops iOS zoom), 44px tap targets.
+- Money: `₹4,20,000` in lists, `₹4,20,000.00` on statements. Use `formatINR` everywhere; add a compact form (`₹4.2 L`, `₹1.2 Cr`) for dashboard tiles.
+- Status chips with fixed colours: Available (green), Reserved (amber), Sold (grey), Unavailable (red outline).
+- Forms: one column, labels above fields, a sticky bottom action bar on mobile. Use sheets (bottom drawer on mobile, side panel on desktop) instead of small dialogs. Fix select z-index inside sheets.
+
+**Navigation**: bottom tab bar on mobile (Home, Cars, Investors, Money, More), sidebar on desktop. "More" holds Park & Sell, Commissions, Office expenses, Receivables/Payables, Statements, Confidential.
+
+**Screens**
+| Screen | What it shows |
+| --- | --- |
+| Home (dashboard) | Tiles: cars in stock and money in stock, sold this month, company profit this month, Park & Sell income, commissions, due "Paid?" reminders, receivables/payables due. No confidential profit. |
+| Cars | Card grid (one column on phone): photo placeholder, make/model/year, reg no, status chip, cost so far, days in stock. Filters by status. Big "+ Add car" button. |
+| Add car | Details, purchase price, date, then **Funding**: toggle Company / Investors / Both; add investor rows (dropdown shows free balance), amount fields, "remaining" counter, company takes remainder. No % fields. |
+| Car detail | Header with status chip and cost. Tabs: **Funding** (who paid what), **Expenses** (list + add), **Sale** (record or view), **Documents** (placeholder for later). |
+| Sale tab | Sale price and date. Shows cost and profit/loss. One amount field per party; the last field auto-fills. Live **preview** card: each party's share, each investor's new total capital and free balance, warnings in amber, blocks in red with the reason. Confirm button disabled while blocked. After sale: read-only summary with "Edit sale". |
+| Investors | List: name, free balance, in cars, net value; negative free balance flagged. |
+| Investor detail | Balance card (total capital, in cars, free, net value), actions (Add investment, Withdraw), cars they are in, history (ledger), reports tab with Month / Year / All-time switch, statements. |
+| Statements | List per investor, draft/approved, approve, print/PDF. Approved ones read-only from the snapshot. |
+| Confidential | Owner-only earnings list and total. Visually distinct (lock icon). |
+
+## 6. Milestones
+
+Do them **in order**. Security first. One milestone per session (see section 8). Each milestone ends with CI green and a short entry in `docs/progress.md`.
+
+New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.sql`. **Never edit the old migration files.**
+
+### F0. Get oriented and make CI green (small)
+- **Goal:** a clean starting point.
+- **Steps:** read this file, `CLAUDE.md`, `docs/requirements.md`, `docs/data-model.md`. Fix `plan(30)` in `supabase/tests/00005_m5_profit_engine.test.sql` to the real count. Owner tasks (tell the owner, don't block on them): make the repo private (R13); confirm sign-ups are off in the hosted Supabase project (Authentication > Sign In / Providers > "Allow new users to sign up" off).
+- **Files:** `supabase/tests/00005_m5_profit_engine.test.sql`, `docs/progress.md`.
+- **Done when:** CI passes on `main`.
+
+### F1. Security lockdown (R1, R2, R7, R9)
+- **Goal:** only the owner can read or change anything, even by calling the API directly.
+- **Files:** new `supabase/migrations/20261215000000_security_lockdown.sql`; new `supabase/tests/00008_security_lockdown.test.sql`; `src/app/(protected)/cars/[id]/page.tsx` (stop showing confidential rows).
+- **Steps:**
+  1. `create or replace` every function listed in R1 with the `is_owner()` check at the top (same signature).
+  2. Revoke `execute` from `public, anon`; grant to `authenticated` for the RPCs the UI uses; no grant for `_` helpers. Default privileges closed.
+  3. Replace the `app_owner` policy (R2).
+  4. Money tables (`ledger_entries`, `car_sales`, `statements`) become select-only for clients (R9). Leave `car_contributions` / `car_expenses` writable until F4 replaces those forms, then lock them too.
+  5. Confidential (R7): change `record_confidential_profit` / `remove_confidential_profit` to stop writing `public.ledger_entries`; post a one-time correction for existing `confidential` ledger rows (or exclude type `confidential` in every public read). Add `company_earnings_private()` (owner-only, plpgsql) for the confidential page totals.
+- **Tests (pgTAP):** as `anon`: every RPC raises; as a signed-in non-owner (`set local role authenticated; set local request.jwt.claims = '{"sub":"<other uuid>"}'`): every RPC raises, insert into `app_owner` fails, insert into `ledger_entries` fails; as owner: RPCs work. Car page query returns no confidential amounts. A catalog test lists every `security definer` function in `public` and fails if its body lacks `is_owner()` (helpers starting with `_` excepted) and if `anon` has execute on it.
+- **Done when:** tests pass, `/check-rls` and `security-auditor` report clean.
+
+### F2. UI foundation (R14, section 5)
+- **Goal:** a good-looking, mobile-first shell before new screens are built.
+- **Files:** `src/app/globals.css` (fix `--font-sans`), `src/app/layout.tsx`, `src/app/(protected)/layout.tsx`, `src/app/(protected)/nav-links.tsx`, `src/components/ui/*` (sheet, select z-index), new `src/components/app/` (`Money`, `MoneyInput`, `StatusChip`, `StatCard`, `PageHeader`, `BottomNav`, `FormSection`), `src/lib/format.ts` (`formatINRCompact`, `parseINR`).
+- **Steps:** fix the font; add theme tokens; build the app shell (bottom nav on mobile, sidebar on desktop); build the shared components; restyle the existing list screens with them (no logic changes).
+- **Tests:** Vitest for `formatINR`, `formatINRCompact`, `parseINR` (Indian grouping, paisa, negatives, `1,00,000` input). Playwright screenshot at 390×844 and 1280×800 of Home and Cars.
+- **Done when:** no serif text anywhere, dropdowns don't overlap, owner approves the look from screenshots.
+
+### F3. Investors as accounts (R3, rules 3.1)
+- **Goal:** each investor has deposits, withdrawals and a derived position.
+- **Files:** new migration `..._investor_accounts.sql`; new test `00009_investor_accounts.test.sql`; `src/app/(protected)/investors/*` (list + new `[id]/` detail page); `src/lib/types.ts`.
+- **DB:**
+  - Ledger types: add `deposit`, `withdrawal`. Keep `profit_share`, `loss_share`. Stop using `capital_in`, `capital_return`, `reinvest`, `loss_absorbed`, `payout`, `confidential` for new rows (keep them in the check constraint for old rows, or clean old test data in the migration after confirming it is test data).
+  - `create_investor(name, phone, notes, initial_amount, date)` → party + `deposit` entry.
+  - `record_investor_deposit(party_id, amount, date, note)`.
+  - `record_investor_withdrawal(party_id, amount, date, note)`: locks the party row (`select ... for update`), requires amount ≤ free balance. Replaces `record_payout` (keep `record_payout` as a thin wrapper or drop it and update `statements-list.tsx`).
+  - `investor_position(party_id)` and `investor_positions()` returning deposited, withdrawn, profit, loss, total_capital, in_cars, free_balance, net_value. Replaces `investor_balances()`.
+  - `investors_with_free_balance()` for the car dropdown (free_balance > 0).
+- **UI:** investor list and detail page per section 5.
+- **Tests:** examples W1, W7, W8. Withdraw more than free balance fails. Two concurrent withdrawals can't both pass (row lock).
+- **Done when:** deposit, withdraw and the balance card work end to end.
+
+### F4. Add car with funding, expenses (rules 3.2)
+- **Goal:** the new add-car flow, with balance checks in the database.
+- **Files:** new migration `..._car_funding_v2.sql`; test `00010_car_funding.test.sql`; `src/app/(protected)/cars/cars-list.tsx` (remove % fields, new card grid), new `src/app/(protected)/cars/new/` page, `src/app/(protected)/cars/[id]/car-detail.tsx` (Funding and Expenses tabs).
+- **DB:**
+  - Drop `cars.profit_pct_company` and `cars.loss_pct_company`. `cars.kind` is set from the funding (company only = `company_owned`, otherwise `investor_funded`).
+  - `create_car(p_car jsonb, p_funding jsonb)`: one transaction; funding is `[{party_id, amount}]`; must sum to purchase price; each investor amount ≤ their free balance (rows locked).
+  - `add_car_contribution`, `update_car_contribution`, `remove_car_contribution`, `add_car_expense`, `update_car_expense`, `remove_car_expense`: only while the car is not sold; investor amounts checked against free balance.
+  - Trigger on `cars`: block changing `purchase_price` or setting/clearing `Sold` status outside the sale functions. Trigger on contributions/expenses: block changes when the car is sold.
+  - Lock `car_contributions` / `car_expenses` to select-only for clients.
+- **Tests:** W1 (block over free balance; dropdown list), funding must sum to price, expense by investor reduces free balance, edits blocked on a sold car.
+- **Done when:** a car can be added for company only, investors only, or both, from a phone.
+
+### F5. Sale engine v2 (R4, R5, rules 3.3)
+- **Goal:** manual profit/loss split with preview, safe edits.
+- **Files:** new migration `..._sale_engine_v2.sql`; rewrite `supabase/tests/00005_m5_profit_engine.test.sql` (or new `00011_sale_engine_v2.test.sql` and retire the old one); `src/app/(protected)/cars/[id]/car-detail.tsx` (Sale tab); `.claude/skills/profit-engine/SKILL.md` already describes v2.
+- **DB:**
+  - New table `car_sale_shares (id, sale_id, party_id, amount numeric(14,2) check (amount >= 0), version int)` with RLS select-only.
+  - `preview_car_sale(car_id, sale_price, shares jsonb)` → cost, result, per-party share, each investor's new total capital and free balance, `warnings[]`, `errors[]`. No writes.
+  - `record_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: same checks as preview, raises on any error. Posts one `profit_share` (+) or `loss_share` (−) ledger row per party with a non-zero share. Sets status Sold.
+  - `edit_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: posts reversing rows dated today for the current version, then new rows; bumps `version`. Same checks.
+  - Drop `_distribute_sale` and `recompute_car_sale`.
+  - Checks: shares only for the company and parties with money in the car; each ≥ 0 and ≤ |result|; sum = |result| exactly; result = 0 means no shares; company-only car gets everything automatically; after posting, **no investor total capital < 0** (else raise with the investor name and the most they can take). Lock the involved party rows.
+- **UI:** Sale tab per section 5, with the last field auto-filling, live preview from `preview_car_sale`, red block messages, amber warnings for negative free balance.
+- **Tests:** W2 to W6, W9. Sum of shares = profit to the paisa. Edit gives the same balances as a fresh sale with the new split.
+- **Done when:** `profit-engine-reviewer` signs off.
+
+### F6. Frozen statements and investor reports (R6)
+- **Goal:** approved statements never change; monthly/yearly/all-time reports.
+- **Files:** new migration `..._statements_v2.sql`; test `00012_statements_v2.test.sql`; `src/app/(protected)/statements/*`; investor detail Reports tab.
+- **DB:** `statement_lines (statement_id, date, type, car_id, description, amount)` and opening/closing totals on `statements`. `approve_statement` copies lines and totals. `investor_report(party_id, from, to)` returns opening total capital, deposits, withdrawals, profit, loss, closing total capital, in cars at end, free balance at end, per-car results. Adjustments from edited sales show in the period of the edit (W9).
+- **UI:** Month / Year / All-time switch; print-friendly statement (browser print to PDF is fine for now).
+- **Tests:** approve, then edit the sale; the approved statement is unchanged and the next period shows the adjustment.
+
+### F7. Dashboard and company items polish (R10, R11)
+- **Files:** `dashboard_summary()` (extend), new `company_items_summary()`, `src/app/(protected)/dashboard/*`, `commissions`, `expenses`, `park-sell`, `receivables-payables` list files.
+- **Steps:** totals from SQL; `generate_due_office_expenses()` and "Paid?" cards on Home; dashboard tiles per section 5. Confirm no confidential numbers on Home.
+
+### F8. End-to-end tests and cleanup (R12)
+- Playwright flows: login; add investor with ₹5,00,000; add car funded company + investor; add expense; sell with a typed split; see the investor's free balance change; approve a statement; withdraw. Run at a phone viewport.
+- Remove dead code (`capital_return` handling, `CapitalSummaryRow` if unused), regenerate or update `src/lib/types.ts`, update `docs/progress.md` and `README.md` status.
+
+## 7. Worked examples
+
+All amounts in ₹. These are the source for pgTAP tests (F3 to F6). Same numbers in `docs/worked-examples.md`.
+
+Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits 1,00,000.
+
+**W1. Add a car, free balance check**
+- Car KA-01 bought for 4,00,000. Funding: company 2,00,000, Ravi 2,00,000.
+- Ravi: total capital 5,00,000, in cars 2,00,000, **free 3,00,000**.
+- Next car: dealer tries Ravi 3,50,000 → **blocked**: "Ravi has only ₹3,00,000 free."
+- Dropdown shows Ravi (₹3,00,000 free) and Meena (₹1,00,000 free). An investor with 0 free is not listed.
+
+**W2. Profit, 50/50 typed by hand**
+- KA-01 expenses: company paid 15,000 repairs, Ravi paid 5,000 RTO (Ravi free drops to 2,95,000).
+- Cost = 4,00,000 + 20,000 = 4,20,000. Sold for 5,00,000. **Profit 80,000.**
+- Dealer types Ravi 40,000; company auto-fills **40,000**.
+- Ravi after: total capital 5,40,000, in cars 0, **free 5,40,000**, net value 5,40,000.
+- Ledger rows: Ravi `profit_share` +40,000; company `profit_share` +40,000.
+
+**W3. Profit, 0/100**
+- Same as W2, dealer types Ravi 0; company gets 80,000. Ravi total capital stays 5,00,000, free 5,00,000.
+
+**W4. Two investors and the company**
+- Car TN-09 bought for 6,00,000: company 2,00,000, Ravi 3,00,000, Meena 1,00,000. No expenses. Sold 6,90,000. **Profit 90,000.**
+- Dealer types Ravi 30,000, Meena 15,000; company auto-fills **45,000**.
+- Typing Ravi 1,00,000 → error "cannot be more than the total profit ₹90,000". Typing Ravi 60,000 + Meena 40,000 → error "more than the total; company would be −10,000".
+
+**W5. Loss split equally**
+- Car cost 4,20,000 (company 2,10,000, Ravi 2,10,000). Sold 3,90,000. **Loss 30,000.**
+- Dealer types Ravi 15,000; company auto-fills 15,000.
+- Ravi total capital 5,00,000 → **4,85,000**.
+
+**W6. Loss blocked (total capital would go negative)**
+- Meena's whole 1,00,000 is in car MH-12 with company 3,00,000. Cost 4,00,000. Sold 2,50,000. **Loss 1,50,000.**
+- Dealer types Meena 1,20,000 → Meena's total capital would be 1,00,000 − 1,20,000 = **−20,000** → **BLOCKED**: "Meena's total capital would go below zero (−₹20,000). The most Meena can take is ₹1,00,000. Give the rest to the company."
+- Dealer types Meena 1,00,000; company 50,000 → saved. Meena total capital 0, free 0, not in the dropdown.
+
+**W7. Free balance goes negative (allowed, with warning)**
+- Fresh: Ravi deposits 5,00,000. Car A: company 1,00,000 + Ravi 2,00,000. Car B: Ravi 3,00,000. Ravi free 0.
+- Car A sells for 50,000. Cost 3,00,000, **loss 2,50,000**. Dealer gives all of it to Ravi.
+- Ravi total capital 5,00,000 − 2,50,000 = 2,50,000 (not negative, so allowed). In cars 3,00,000 (car B). **Free −50,000** → amber warning: "Ravi's free balance will be −₹50,000. Ravi can't invest or withdraw until it is back above zero."
+- Later car B sells with 60,000 profit, all to Ravi: total capital 3,10,000, in cars 0, free **3,10,000**.
+
+**W8. Withdraw**
+- After W2, Ravi free 5,40,000. Request 6,00,000 → blocked. Request 1,00,000 → saved as `withdrawal` −1,00,000. Total capital 4,40,000, free 4,40,000.
+- If 2,00,000 of Ravi's money were in an unsold car, only the rest could be withdrawn.
+
+**W9. Sale edited after the statement was approved**
+- W2 sold in January; Ravi's January statement (profit 40,000) is approved.
+- In February the dealer edits the split to Ravi 30,000 / company 50,000.
+- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000).
+- January statement stays exactly as approved. February statement shows "Adjustment, KA-01: −10,000". Ravi total capital 5,30,000.
+
+**W10. Company-only items (no investor effect)**
+- Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
+- Commission 10,000 on a loan → company only.
+- Confidential profit 25,000 on KA-01 → company capital +25,000 on the Confidential page only; not on the KA-01 page, not on Ravi's statement, not on Home.
+
+## 8. How to work in this repo
+
+The repo has a token-saving Claude Code setup in `.claude/` (agents, commands, skills, hooks). Full details: [`docs/token-workflow.md`](token-workflow.md).
+
+- **One milestone per session:** `/progress` → `/plan-milestone F1` (planner writes `docs/plans/F1.md` from section 6 of this file) → `/build-step F1` repeatedly → `/review-money` before merging money code → `/handoff` → `/clear`.
+- Agents: `planner` (plans), `db-builder` (migrations, functions, pgTAP), `ui-builder` (screens), `test-writer`, `test-runner` (returns failures only), `profit-engine-reviewer`, `security-auditor`, `explorer` (find code cheaply), `small-edit`.
+- Skills load on demand: `domain`, `profit-engine` (sale rules v2), `supabase-rls`, `inr-money`.
+- **On Amazon Bedrock:** agent files use the aliases `opus`, `sonnet`, `haiku`. If an alias fails, set `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL` to the Bedrock model IDs or inference profiles your account has.
+- Golden rules are in `CLAUDE.md`. The most important: money is `numeric(14,2)` and maths happens in SQL; every table has RLS; every money write is a SQL function that checks `is_owner()`; migrations are append-only; never read `.env*`.
+- Work on a branch, open a PR per milestone, keep CI green.
+
+## 9. Open questions
+
+None block F0 to F2. Ask the owner before the milestone named.
+
+| # | Question | Default if no answer | Before |
+| --- | --- | --- | --- |
+| Q1 | Does the hosted database hold any real data, or only test data? | Treat as test data; old money rows can be cleared. | F3 |
+| Q2 | Should the company also have a cash balance with a limit, or can the company always fund any amount? | No limit for the company. | F4 |
+| Q3 | Must car funding always equal the purchase price exactly? | Yes; company takes the remainder by default. | F4 |
+| Q4 | Can a sale be fully cancelled (car back to Available), not just edited? | Edit only; add cancel later if asked. | F5 |
+| Q5 | Statement period: monthly on demand, or also quarterly/yearly PDFs? | Any date range; Month and Year shortcuts. | F6 |
+| Q6 | Park & Sell: if a Reserved car becomes Unavailable after a token amount was taken, where does the token go? | Record as a receivable/payable by hand. | F7 |

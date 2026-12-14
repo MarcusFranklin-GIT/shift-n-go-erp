@@ -1,31 +1,73 @@
-# Profit engine: rules and worked examples
+# Profit engine v2: rules and worked examples
 
-Every example here becomes a pgTAP test. Add a new example here **before** changing any money rule.
+Updated 2026-12-14. These replace the old E1-E6 examples (per-car profit%/loss%, pro-rata split, per-car loss cap), which no longer apply.
+Every example here becomes a pgTAP test. Add a new example here **before** changing any money rule. Same text as section 7 of [`fix-plan.md`](fix-plan.md).
 
-## Steps (one transaction, every time a sale is recorded or its % is edited)
-1. Each party's capital = their contributions + car expenses they paid.
-2. Total capital = sum of all capital.
-3. Result = final sale price - total capital. Positive = profit, negative = loss.
-4. Profit: company gets profit x company profit%; investors share the rest in proportion to capital *(assumption, see open questions)*.
-5. Loss: company takes loss x company loss%; investors share the rest in proportion to capital. Each investor's loss is capped at their balance; the excess is added to the company's loss. Investor balance never goes below zero.
-6. Payout per party = capital + profit share (or - loss share). Payouts must sum exactly to the sale price; any paisa left from rounding goes to the company.
-7. Post ledger entries. Money stays in the investor's balance (reinvest) until the owner records a payout.
+## Rules in short
+1. Car cost = purchase price + expenses. Result = sale price - car cost (positive profit, negative loss).
+2. The dealer types each party's share of the profit (or loss). Only the company and parties with money in the car. Each share >= 0 and <= total; shares sum exactly to the total, to the paisa. The last party auto-fills the remainder in the UI.
+3. Post one `profit_share` (+) or `loss_share` (-) ledger row per party with a non-zero share. Money in the car becomes free again because the car is Sold.
+4. Block if any investor's total capital (deposits - withdrawals + profit - loss) would go below zero. Warn (don't block) if free balance goes negative.
+5. Edits post reversing rows dated on the edit day, then new rows. Approved statements never change.
 
 ## Examples (all amounts in ₹)
 
-| # | Case | Capital | Sale | Split (company/investors) | Result |
-| --- | --- | --- | --- | --- | --- |
-| E1 | Investor-funded, profit | Company 2,00,000 + 20,000 expenses = 2,20,000; A 3,00,000 + 10,000 expenses = 3,10,000; total 5,30,000 | 6,00,000 | 50/50 | Profit 70,000. Company 2,20,000 + 35,000 = **2,55,000**. A 3,10,000 + 35,000 = **3,45,000**. |
-| E2 | Two investors, profit | Company 1,00,000 + 40,000 expenses = 1,40,000; A 2,00,000; B 1,00,000; total 4,40,000 | 5,40,000 | 60/40 | Profit 1,00,000. Company 60,000. Investors 40,000 by capital: A 26,666.67, B 13,333.33. Payouts **2,00,000 / 2,26,666.67 / 1,13,333.33**. |
-| E3 | Loss inside balance | Company 2,00,000; A 2,00,000; total 4,00,000 | 3,60,000 | 50/50 | Loss 40,000, 20,000 each. Each gets back **1,80,000**. |
-| E4 | Loss beyond investor balance | Company 3,00,000; A 1,00,000 (A's whole balance); total 4,00,000 | 1,00,000 | 50/50 | Loss 3,00,000. A's half (1,50,000) capped at 1,00,000; company absorbs 50,000 extra. A gets **0** (balance 0). Company loss 2,00,000, gets back **1,00,000**. |
-| E5 | Company-owned | Company 5,00,000 | 5,80,000 | 100/0 | Profit 80,000, all to company. Company gets **5,80,000**. |
-| E6 | % edited after sale | Same as E1 | 6,00,000 | 50/50 changed to 60/40 | Old entries reversed. Company profit **42,000**, A **28,000**. Audit log keeps both. |
-| P1 | Park & Sell | Owner's price 4,00,000 | 4,30,000 | n/a | Income **30,000** to company, only when status becomes Sold. |
+Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits 1,00,000.
 
-If a % is edited after that period's investor statement is approved, the approved PDF stays unchanged; the difference shows as an adjustment line on the next statement.
+**W1. Add a car, free balance check**
+- Car KA-01 bought for 4,00,000. Funding: company 2,00,000, Ravi 2,00,000.
+- Ravi: total capital 5,00,000, in cars 2,00,000, **free 3,00,000**.
+- Next car: dealer tries Ravi 3,50,000 → **blocked**: "Ravi has only ₹3,00,000 free."
+- Dropdown shows Ravi (₹3,00,000 free) and Meena (₹1,00,000 free). An investor with 0 free is not listed.
+
+**W2. Profit, 50/50 typed by hand**
+- KA-01 expenses: company paid 15,000 repairs, Ravi paid 5,000 RTO (Ravi free drops to 2,95,000).
+- Cost = 4,00,000 + 20,000 = 4,20,000. Sold for 5,00,000. **Profit 80,000.**
+- Dealer types Ravi 40,000; company auto-fills **40,000**.
+- Ravi after: total capital 5,40,000, in cars 0, **free 5,40,000**, net value 5,40,000.
+- Ledger rows: Ravi `profit_share` +40,000; company `profit_share` +40,000.
+
+**W3. Profit, 0/100**
+- Same as W2, dealer types Ravi 0; company gets 80,000. Ravi total capital stays 5,00,000, free 5,00,000.
+
+**W4. Two investors and the company**
+- Car TN-09 bought for 6,00,000: company 2,00,000, Ravi 3,00,000, Meena 1,00,000. No expenses. Sold 6,90,000. **Profit 90,000.**
+- Dealer types Ravi 30,000, Meena 15,000; company auto-fills **45,000**.
+- Typing Ravi 1,00,000 → error "cannot be more than the total profit ₹90,000". Typing Ravi 60,000 + Meena 40,000 → error "more than the total; company would be −10,000".
+
+**W5. Loss split equally**
+- Car cost 4,20,000 (company 2,10,000, Ravi 2,10,000). Sold 3,90,000. **Loss 30,000.**
+- Dealer types Ravi 15,000; company auto-fills 15,000.
+- Ravi total capital 5,00,000 → **4,85,000**.
+
+**W6. Loss blocked (total capital would go negative)**
+- Meena's whole 1,00,000 is in car MH-12 with company 3,00,000. Cost 4,00,000. Sold 2,50,000. **Loss 1,50,000.**
+- Dealer types Meena 1,20,000 → Meena's total capital would be 1,00,000 − 1,20,000 = **−20,000** → **BLOCKED**: "Meena's total capital would go below zero (−₹20,000). The most Meena can take is ₹1,00,000. Give the rest to the company."
+- Dealer types Meena 1,00,000; company 50,000 → saved. Meena total capital 0, free 0, not in the dropdown.
+
+**W7. Free balance goes negative (allowed, with warning)**
+- Fresh: Ravi deposits 5,00,000. Car A: company 1,00,000 + Ravi 2,00,000. Car B: Ravi 3,00,000. Ravi free 0.
+- Car A sells for 50,000. Cost 3,00,000, **loss 2,50,000**. Dealer gives all of it to Ravi.
+- Ravi total capital 5,00,000 − 2,50,000 = 2,50,000 (not negative, so allowed). In cars 3,00,000 (car B). **Free −50,000** → amber warning: "Ravi's free balance will be −₹50,000. Ravi can't invest or withdraw until it is back above zero."
+- Later car B sells with 60,000 profit, all to Ravi: total capital 3,10,000, in cars 0, free **3,10,000**.
+
+**W8. Withdraw**
+- After W2, Ravi free 5,40,000. Request 6,00,000 → blocked. Request 1,00,000 → saved as `withdrawal` −1,00,000. Total capital 4,40,000, free 4,40,000.
+- If 2,00,000 of Ravi's money were in an unsold car, only the rest could be withdrawn.
+
+**W9. Sale edited after the statement was approved**
+- W2 sold in January; Ravi's January statement (profit 40,000) is approved.
+- In February the dealer edits the split to Ravi 30,000 / company 50,000.
+- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000).
+- January statement stays exactly as approved. February statement shows "Adjustment, KA-01: −10,000". Ravi total capital 5,30,000.
+
+**W10. Company-only items (no investor effect)**
+- Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
+- Commission 10,000 on a loan → company only.
+- Confidential profit 25,000 on KA-01 → company capital +25,000 on the Confidential page only; not on the KA-01 page, not on Ravi's statement, not on Home.
 
 ## Checks every test makes
-- Sum of payouts = sale price, to the paisa.
-- No investor balance below zero.
-- Re-running after a % edit gives the same result as a fresh run with the new %.
+- Shares sum exactly to the profit or loss.
+- No investor's total capital below zero.
+- Editing a sale gives the same balances as a fresh sale with the new split.
+- Confidential profit never appears in any investor, car or dashboard output.

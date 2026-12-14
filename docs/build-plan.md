@@ -1,4 +1,6 @@
-# V1 build plan
+# V1 build plan (done, history)
+
+> This was the plan for the first build (M0 to M7, commit `8586122`). The current plan is [`fix-plan.md`](fix-plan.md); where they disagree, the fix plan wins (for example, there are no profit%/loss% fields any more).
 
 V1 is built in 8 milestones. Each ends with a working screen the owner can click through and passing tests.
 Milestones M0 to M3 can start now. M4 to M7 wait for the client's feedback, because it may change the investor and funding tables.
