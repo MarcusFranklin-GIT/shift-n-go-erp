@@ -259,21 +259,28 @@ function PayoutForm({
 
   const selectedBalance = balanceMap.get(partyId) ?? 0;
 
+  const [error, setError] = useState<string | null>(null);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const supabase = createClient();
-    await supabase.rpc("record_payout", {
+    const { error: rpcError } = await supabase.rpc("record_investor_withdrawal", {
       p_party_id: partyId,
       p_amount: parseFloat(amount),
       p_date: date,
     });
     setLoading(false);
-    onDone();
+    if (rpcError) setError(rpcError.message);
+    else onDone();
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {error && (
+        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
+      )}
       <div className="flex flex-col gap-2">
         <Label>Investor</Label>
         <Select value={partyId} onValueChange={(v) => v && setPartyId(v)}>

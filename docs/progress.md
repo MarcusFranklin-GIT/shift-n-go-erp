@@ -5,3 +5,12 @@ One short entry per session, newest last. Written by `/handoff`.
 - 2026-12-12 · Planning: requirements, build plan, data model, worked examples and Claude Code setup committed. Next: answer open questions, then `/plan-milestone M0`.
 - 2026-12-13 · First build M0-M7 committed (8586122).
 - 2026-12-14 · Review + new investor/sale rules. Wrote `docs/fix-plan.md`; updated requirements, data model, worked examples, skills. Next: F0 then `/plan-milestone F1`.
+- 2026-12-14 · F0: CI green, progress file created (PR #2).
+- 2026-12-14 · F1: Security lockdown — is_owner() on all functions, select-only money tables, confidential leak fix (PR #3).
+- 2026-12-14 · F2: UI foundation — font fix, teal theme, mobile-first shell, shared components (PR #4).
+- 2026-12-14 · F3: Investor accounts — deposits, withdrawals, derived positions (PR #5).
+- 2026-12-14 · F4: Car funding v2 — create_car with funding, free-balance checks (PR #6).
+- 2026-12-14 · F5: Sale engine v2 — preview, record, edit with share allocation (PR #7).
+- 2026-12-14 · F6: Frozen statements — statement_lines snapshot, investor_report (PR #8).
+- 2026-12-14 · F7: Dashboard polish — SQL totals, generate_due_office_expenses, dashboard tiles (PR #9).
+- 2026-12-14 · F8: E2E tests and cleanup — Playwright setup, dead code removal, PayoutForm→withdrawal (PR #10).

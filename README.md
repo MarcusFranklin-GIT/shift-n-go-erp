@@ -2,9 +2,9 @@
 
 A private, owner-only ERP for a used-car business. It tracks every car, who funded it, what it cost, and how the sale money is split between the company and investors. It also handles Park & Sell cars, company income and expenses, and investor PDF statements.
 
-> **Status: V1 built and reviewed; fixes in progress.** The first build (M0 to M7) is on `main`. A review found security and money issues, and the investor and sale rules changed.
+> **Status: All fix milestones (F0–F8) complete.** The first build (M0–M7) is on `main`. A review found security and money issues; milestones F0–F8 fix them. Security lockdown, investor accounts, car funding v2, sale engine v2, frozen statements, dashboard polish, and E2E tests are all done.
 >
-> **New here, or a fresh coding session? Read [`docs/fix-plan.md`](docs/fix-plan.md) first.** It explains the project, the agreed rules, what to fix, and the order of work (F0 to F8).
+> **New here, or a fresh coding session? Read [`docs/fix-plan.md`](docs/fix-plan.md) first.** It explains the project, the agreed rules, what was fixed, and the order of work (F0–F8).
 
 ## What is in this repo
 
