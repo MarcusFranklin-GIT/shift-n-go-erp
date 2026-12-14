@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { ReceivablePayable, RPDirection } from "@/lib/types";
-import { formatINR, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Money, MoneyInput } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -33,17 +34,21 @@ import {
 } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 
-export function RPList({ initialData }: { initialData: ReceivablePayable[] }) {
+export function RPList({
+  initialData,
+  totalReceivable,
+  totalPayable,
+}: {
+  initialData: ReceivablePayable[];
+  totalReceivable: number;
+  totalPayable: number;
+}) {
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<ReceivablePayable | null>(null);
   const router = useRouter();
 
   const receivables = initialData.filter((r) => r.direction === "receivable");
   const payables = initialData.filter((r) => r.direction === "payable");
-  const openReceivables = receivables.filter((r) => !r.settled);
-  const openPayables = payables.filter((r) => !r.settled);
-  const totalReceivable = openReceivables.reduce((s, r) => s + Number(r.amount), 0);
-  const totalPayable = openPayables.reduce((s, r) => s + Number(r.amount), 0);
 
   function handleClose() {
     setOpen(false);
@@ -70,7 +75,7 @@ export function RPList({ initialData }: { initialData: ReceivablePayable[] }) {
         <div>
           <h1 className="text-xl font-semibold">Receivables & Payables</h1>
           <p className="text-sm text-muted-foreground">
-            To receive: {formatINR(totalReceivable)} · To pay: {formatINR(totalPayable)}
+            To receive: <Money amount={totalReceivable} className="text-sm" /> · To pay: <Money amount={totalPayable} className="text-sm" />
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
@@ -156,7 +161,7 @@ function Section({
               <TableCell>{r.counterparty}</TableCell>
               <TableCell>{r.description ?? "—"}</TableCell>
               <TableCell>{r.due_on ? formatDate(r.due_on) : "—"}</TableCell>
-              <TableCell className="text-right">{formatINR(Number(r.amount))}</TableCell>
+              <TableCell className="text-right"><Money amount={Number(r.amount)} /></TableCell>
               <TableCell>
                 {r.settled ? (
                   <Badge variant="secondary">
@@ -247,15 +252,8 @@ function RPForm({
         <Input value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>Amount (₹)</Label>
-        <Input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
+        <Label>Amount</Label>
+        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Due On</Label>

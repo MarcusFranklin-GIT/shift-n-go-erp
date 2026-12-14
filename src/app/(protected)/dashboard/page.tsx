@@ -5,6 +5,8 @@ import type { DashboardSummary, InvestorBalance } from "@/lib/types";
 export default async function DashboardPage() {
   const supabase = await createClient();
 
+  await supabase.rpc("generate_due_office_expenses");
+
   const [summaryRes, balancesRes] = await Promise.all([
     supabase.rpc("dashboard_summary"),
     supabase.rpc("investor_balances"),

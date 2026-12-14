@@ -250,6 +250,8 @@ export interface DashboardSummary {
   cars_available: number;
   cars_reserved: number;
   cars_sold: number;
+  money_in_stock: number;
+  sold_this_month: number;
   ps_available: number;
   ps_sold: number;
   ps_income: number;
@@ -258,6 +260,16 @@ export interface DashboardSummary {
   expenses_paid: number;
   receivables: number;
   payables: number;
+  due_expenses: { id: string; name: string; amount: number; due_on: string }[];
+}
+
+export interface CompanyItemsSummary {
+  commissions_total: number;
+  ps_income: number;
+  receivables_open: number;
+  payables_open: number;
+  expenses_unpaid: number;
+  expenses_paid: number;
 }
 
 export type RPDirection = "receivable" | "payable";
