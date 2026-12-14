@@ -13,6 +13,12 @@ Stack: Next.js 16 App Router + TypeScript, Supabase (Postgres, Auth, RLS, Storag
 - UI work: follow `docs/design/` (start with `project-profile.yaml` and `README.md`). Build a screen with `/ui <screen>`, audit one with `/ui-review <route>`.
 - Keep replies short: what changed, result, next step.
 
+## Workflow: every feature and bug (required, however small)
+1. **Identify first:** the `planner` agent finds everything involved (for a bug: the root cause) and writes `docs/plans/<id>.md`. No code edits before the plan exists.
+2. **Ask:** put the plan's open questions, and any doubt of your own, to the owner with `AskUserQuestion`. Don't guess. Build only after they are answered and the owner approves the plan.
+3. **Execute:** hand the plan's steps to the builder agents, one at a time. A new doubt mid-build = stop and ask.
+4. **Commit:** when the steps are done and tests pass, commit this change's files only (branch first if on `main`). No push unless asked.
+
 ## Golden rules
 1. Money is `numeric(14,2)` rupees. No JS float sums; do money maths in SQL.
 2. Every table: RLS on + `using (is_owner())` policy, in the same migration.
