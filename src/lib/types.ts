@@ -189,8 +189,36 @@ export interface Statement {
   status: "draft" | "approved";
   file_path: string | null;
   approved_at: string | null;
+  opening_total_capital: number | null;
+  closing_total_capital: number | null;
   created_at: string;
   deleted_at: string | null;
+}
+
+export interface StatementLine {
+  id: string;
+  statement_id: string;
+  date: string;
+  type: string;
+  car_id: string | null;
+  description: string | null;
+  amount: number;
+  created_at: string;
+}
+
+export interface InvestorReport {
+  party_name: string;
+  period_from: string;
+  period_to: string;
+  opening_total_capital: number;
+  deposited: number;
+  withdrawn: number;
+  profit: number;
+  loss: number;
+  closing_total_capital: number;
+  in_cars: number;
+  free_balance: number;
+  car_results: { reg_no: string; make: string; model: string; type: string; amount: number }[];
 }
 
 export interface InvestorBalance {
