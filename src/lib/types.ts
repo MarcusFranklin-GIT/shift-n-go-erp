@@ -144,6 +144,33 @@ export interface LedgerEntry {
   deleted_at: string | null;
 }
 
+export interface CarSaleShare {
+  id: string;
+  sale_id: string;
+  party_id: string;
+  amount: number;
+  version: number;
+  created_at: string;
+}
+
+export interface SalePreview {
+  cost: number;
+  result: number;
+  parties: SalePreviewParty[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface SalePreviewParty {
+  party_id: string;
+  party_name: string;
+  party_kind: string;
+  capital_in_car: number;
+  share: number;
+  new_total_capital: number | null;
+  new_free_balance: number | null;
+}
+
 export interface ConfidentialProfit {
   id: string;
   car_id: string | null;
