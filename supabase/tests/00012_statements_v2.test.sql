@@ -148,7 +148,7 @@ select is(
 );
 
 -- ============================================================
--- Edit sale in February: Ravi 30K, company 50K
+-- Edit sale later (today): Ravi 30K, company 50K
 -- ============================================================
 
 do $$
@@ -174,7 +174,7 @@ end $$;
 select is(
   (select closing_total_capital from statements where id = (select val from _test_ids where key = 'stmt_jan')),
   540000.00::numeric,
-  'Jan closing unchanged after Feb edit'
+  'Jan closing unchanged after later edit'
 );
 
 -- T13: Jan lines count still 2
@@ -185,7 +185,7 @@ select is(
 );
 
 -- ============================================================
--- T14-18: Create and approve February statement
+-- T14-18: Create and approve the statement for the edit month (W9)
 -- ============================================================
 
 do $$
@@ -194,37 +194,38 @@ declare
   stmt_id uuid;
 begin
   select val into ravi_id from _test_ids where key = 'ravi';
-  stmt_id := (select create_statement(ravi_id, '2025-02-01', '2025-02-28'));
+  stmt_id := (select create_statement(ravi_id, date_trunc('month', current_date)::date,
+    (date_trunc('month', current_date) + interval '1 month - 1 day')::date));
   insert into _test_ids values ('stmt_feb', stmt_id);
   perform approve_statement(stmt_id);
 end $$;
 
--- T14: Feb opening = corrected Jan total (500K deposit + 40K original - 40K reversal + 30K new = 530K)
+-- T14: next opening = Jan closing
 select is(
   (select opening_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
-  530000.00::numeric,
-  'Feb opening = 530000 (corrected Jan total)'
+  540000.00::numeric,
+  'Edit-month opening = 540000 (Jan closing)'
 );
 
--- T15: Feb lines sum = 0 (corrections settled in Jan via rec.date)
+-- T15: the adjustment is in the edit month
 select is(
   coalesce((select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')), 0::numeric),
-  0::numeric,
-  'Feb lines sum = 0 (corrections settled in Jan)'
+  -10000.00::numeric,
+  'Edit-month lines sum = -10000'
 );
 
--- T16: Feb closing = 530000
+-- T16: closing
 select is(
   (select closing_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
   530000.00::numeric,
-  'Feb closing = 530000'
+  'Edit-month closing = 530000'
 );
 
--- T17: Feb has 0 lines (edit reversals land on original entry date, not in Feb)
+-- T17: reversal row and new row
 select is(
   (select count(*)::int from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  0,
-  'Feb statement has 0 lines (corrections in Jan)'
+  2,
+  'Edit-month statement has the reversal and the new row'
 );
 
 -- T18: Net profit_share for Ravi = 30000 (40K - 40K + 30K)
@@ -260,21 +261,21 @@ select is(
   'investor_report Jan deposited = 500000'
 );
 
--- T21: Jan report profit = 30000 (net: 40K original - 40K reversal + 30K new)
+-- T21: Jan report profit is not rewritten by a later edit
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
     '2025-01-01', '2025-01-31'
   ))->>'profit')::numeric,
-  30000::numeric,
-  'investor_report Jan profit = 30000'
+  40000::numeric,
+  'investor_report Jan profit stays 40000'
 );
 
 -- T22: All-time closing = 530000
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
-    '2025-01-01', '2025-12-31'
+    '2025-01-01', current_date
   ))->>'closing_total_capital')::numeric,
   530000::numeric,
   'investor_report all-time closing = 530000'

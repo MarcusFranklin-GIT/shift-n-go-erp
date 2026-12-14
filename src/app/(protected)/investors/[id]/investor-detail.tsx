@@ -1,237 +1,122 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { Minus, Plus } from "lucide-react";
 import type { InvestorPosition, LedgerEntry, Party } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { ArrowLeft, Plus, Minus, AlertTriangle } from "lucide-react";
-import Link from "next/link";
-import { PageHeader, StatCard, Money, MoneyInput } from "@/components/app";
 import { formatDate } from "@/lib/format";
+import { ledgerLabel, ledgerNote } from "@/lib/ledger";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/app/alert";
+import { DataTable } from "@/components/app/data-table";
+import { Money } from "@/components/app/money";
+import { PageHeader } from "@/components/app/page-header";
+import { Section } from "@/components/app/section";
+import { StatCard } from "@/components/app/stat-card";
+import { MoneyMovementDrawer } from "../money-movement-drawer";
 
-const TYPE_LABELS: Record<string, string> = {
-  deposit: "Deposit",
-  withdrawal: "Withdrawal",
-  profit_share: "Profit share",
-  loss_share: "Loss share",
-  capital_in: "Capital in",
-  capital_return: "Capital return",
-  loss_absorbed: "Loss absorbed",
-  payout: "Payout",
-  reinvest: "Reinvest",
-};
+export type HistoryEntry = LedgerEntry & { cars: { reg_no: string | null } | null };
 
-interface Props {
-  party: Party;
-  position: InvestorPosition | null;
-  ledgerEntries: LedgerEntry[];
-}
-
-export function InvestorDetail({ party, position, ledgerEntries }: Props) {
-  const [depositOpen, setDepositOpen] = useState(false);
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const router = useRouter();
-  const pos = position;
-
-  function handleDone() {
-    setDepositOpen(false);
-    setWithdrawOpen(false);
-    router.refresh();
-  }
-
-  const freeBalance = pos ? Number(pos.free_balance) : 0;
-  const canWithdraw = freeBalance > 0;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href="/investors" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={20} />
-        </Link>
-        <PageHeader
-          title={party.name}
-          action={
-            <div className="flex gap-2">
-              <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
-                <DialogTrigger render={<Button size="sm" variant="outline" />}>
-                  <Plus size={16} className="mr-1" />
-                  Deposit
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add investment</DialogTitle>
-                  </DialogHeader>
-                  <TransactionForm
-                    partyId={party.id}
-                    type="deposit"
-                    onDone={handleDone}
-                  />
-                </DialogContent>
-              </Dialog>
-              <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
-                <DialogTrigger disabled={!canWithdraw} render={<Button size="sm" variant="outline" />}>
-                  <Minus size={16} className="mr-1" />
-                  Withdraw
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Withdraw</DialogTitle>
-                  </DialogHeader>
-                  <TransactionForm
-                    partyId={party.id}
-                    type="withdrawal"
-                    maxAmount={freeBalance}
-                    onDone={handleDone}
-                  />
-                </DialogContent>
-              </Dialog>
-            </div>
-          }
-          className="flex-1"
-        />
-      </div>
-
-      {party.phone && (
-        <p className="text-sm text-muted-foreground -mt-4">{party.phone}</p>
-      )}
-
-      {/* Balance card */}
-      {pos && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Total capital" value={<Money amount={Number(pos.total_capital)} />} />
-          <StatCard label="In cars" value={<Money amount={Number(pos.in_cars)} />} />
-          <StatCard
-            label="Free balance"
-            value={
-              <span className="flex items-center gap-1">
-                <Money amount={freeBalance} />
-                {freeBalance < 0 && <AlertTriangle size={14} className="text-warning" />}
-              </span>
-            }
-          />
-          <StatCard label="Net value" value={<Money amount={Number(pos.net_value)} />} />
-        </div>
-      )}
-
-      {pos && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Deposited" value={<Money amount={Number(pos.deposited)} />} />
-          <StatCard label="Withdrawn" value={<Money amount={Number(pos.withdrawn)} />} />
-          <StatCard label="Profit" value={<Money amount={Number(pos.profit)} />} />
-          <StatCard label="Loss" value={<Money amount={Number(pos.loss)} />} />
-        </div>
-      )}
-
-      {freeBalance < 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
-          <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" />
-          <span>Free balance is negative. This investor cannot invest or withdraw until it recovers.</span>
-        </div>
-      )}
-
-      {/* Ledger history */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">History</h2>
-        {ledgerEntries.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4 text-center">No transactions yet.</p>
-        ) : (
-          <div className="flex flex-col divide-y rounded-lg border bg-card">
-            {ledgerEntries.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium">{TYPE_LABELS[entry.type] ?? entry.type}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDate(entry.date)}
-                    {entry.ref && entry.ref !== entry.type && ` · ${entry.ref}`}
-                  </p>
-                </div>
-                <Money amount={Number(entry.amount)} sign className="text-sm font-medium" />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TransactionForm({
-  partyId,
-  type,
-  maxAmount,
-  onDone,
+export function InvestorDetail({
+  party,
+  position,
+  ledgerEntries,
 }: {
-  partyId: string;
-  type: "deposit" | "withdrawal";
-  maxAmount?: number;
-  onDone: () => void;
+  party: Party;
+  position: InvestorPosition;
+  ledgerEntries: HistoryEntry[];
 }) {
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"deposit" | "withdrawal">("deposit");
+  const [session, setSession] = useState(0);
+  const free = Number(position.free_balance);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-
-    const supabase = createClient();
-    const rpcName = type === "deposit" ? "record_investor_deposit" : "record_investor_withdrawal";
-    const { error: rpcError } = await supabase.rpc(rpcName, {
-      p_party_id: partyId,
-      p_amount: parseFloat(amount),
-      p_date: new Date().toISOString().slice(0, 10),
-      p_note: note || null,
-    });
-
-    setLoading(false);
-    if (rpcError) {
-      setError(rpcError.message);
-    } else {
-      onDone();
-    }
+  function openForm(next: "deposit" | "withdrawal") {
+    setKind(next);
+    setSession(session + 1);
+    setOpen(true);
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={party.name}
+        description={party.phone}
+        backHref="/investors"
+        backLabel="Investors"
+        className="pb-0"
+        actions={
+          <>
+            <Button variant="outline" className="h-11" onClick={() => openForm("deposit")}>
+              <Plus />
+              Deposit
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={free <= 0}
+              onClick={() => openForm("withdrawal")}
+            >
+              <Minus />
+              Withdraw
+            </Button>
+          </>
+        }
+      />
+
+      {free < 0 && (
+        <Alert tone="warning" title="Free balance is negative">
+          This investor cannot invest or withdraw until it is back above zero.
+        </Alert>
       )}
-      <div className="flex flex-col gap-2">
-        <Label>Amount</Label>
-        <MoneyInput
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total capital" value={<Money amount={position.total_capital} />} />
+        <StatCard label="In cars" value={<Money amount={position.in_cars} />} />
+        <StatCard
+          label="Free balance"
+          tone={free < 0 ? "warning" : undefined}
+          value={<Money amount={free} />}
         />
-        {type === "withdrawal" && maxAmount !== undefined && (
-          <p className="text-xs text-muted-foreground">
-            Available: <Money amount={maxAmount} className="text-xs" />
-          </p>
-        )}
+        <StatCard label="Net value" value={<Money amount={position.net_value} />} />
+        <StatCard label="Deposited" value={<Money amount={position.deposited} />} />
+        <StatCard label="Withdrawn" value={<Money amount={position.withdrawn} />} />
+        <StatCard label="Profit" value={<Money amount={position.profit} />} />
+        <StatCard label="Loss" value={<Money amount={position.loss} />} />
       </div>
-      <div className="flex flex-col gap-2">
-        <Label>Note</Label>
-        <Input value={note} onChange={(e) => setNote(e.target.value)} className="text-[16px]" />
-      </div>
-      <Button type="submit" disabled={loading} className="min-h-[44px]">
-        {loading
-          ? "Saving…"
-          : type === "deposit"
-            ? "Record deposit"
-            : "Record withdrawal"}
-      </Button>
-    </form>
+
+      <Section title="History">
+        <DataTable
+          label="History"
+          rows={ledgerEntries}
+          getRowKey={(entry) => entry.id}
+          emptyMessage="No transactions yet."
+          columns={[
+            { key: "type", header: "Type", cell: (e) => ledgerLabel(e.type, e.amount) },
+            {
+              key: "note",
+              header: "Car or note",
+              mobile: "subtitle",
+              cell: (e) => e.cars?.reg_no ?? ledgerNote(e.ref),
+            },
+            { key: "date", header: "Date", cell: (e) => formatDate(e.date) },
+            {
+              key: "amount",
+              header: "Amount",
+              align: "right",
+              mobile: "value",
+              cell: (e) => <Money amount={e.amount} sign />,
+            },
+          ]}
+        />
+      </Section>
+
+      <MoneyMovementDrawer
+        key={session}
+        open={open}
+        onOpenChange={setOpen}
+        kind={kind}
+        investors={[{ party_id: party.id, party_name: party.name, free_balance: free }]}
+      />
+    </div>
   );
 }

@@ -58,13 +58,20 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W9. Sale edited after the statement was approved**
 - W2 sold in January; Ravi's January statement (profit 40,000) is approved.
 - In February the dealer edits the split to Ravi 30,000 / company 50,000.
-- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000).
+- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000), **also dated the edit day**.
 - January statement stays exactly as approved. February statement shows "Adjustment, KA-01: −10,000". Ravi total capital 5,30,000.
 
 **W10. Company-only items (no investor effect)**
 - Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
 - Commission 10,000 on a loan → company only.
 - Confidential profit 25,000 on KA-01 → company capital +25,000 on the Confidential page only; not on the KA-01 page, not on Ravi's statement, not on Home.
+
+**W11. Edit checks ignore the sale being replaced**
+- The edit preview and the edit itself work out balances as if this sale's earlier ledger rows did not exist.
+- Meena deposits 1,00,000 into a car with company 3,00,000. Sold 2,80,000 (loss 1,20,000): Meena 60,000, company 60,000 → total capital 40,000.
+- Edit the split to Meena 80,000 / company 40,000 → **allowed**: 1,00,000 − 80,000 = total capital **20,000**, free 20,000, no warning (not 40,000 − 80,000).
+- Arun deposits 1,00,000 into a car with company 1,00,000. Sold 2,40,000, all 40,000 to Arun. Arun withdraws 1,40,000.
+- Edit the price to 2,00,000 (break-even) → **BLOCKED**: Arun's total capital would be −40,000, even though Arun has no new share.
 
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.

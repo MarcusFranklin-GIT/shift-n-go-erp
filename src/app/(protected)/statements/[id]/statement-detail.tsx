@@ -1,188 +1,130 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import type { Statement, StatementLine, LedgerEntry, Party } from "@/lib/types";
+import { Printer } from "lucide-react";
+import type { Party, Statement } from "@/lib/types";
 import { formatDate } from "@/lib/format";
+import { ledgerLabel } from "@/lib/ledger";
+import { fromPaise, toPaise } from "@/lib/paise";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { PageHeader, Money } from "@/components/app";
-import { ArrowLeft, Printer } from "lucide-react";
+import { DataTable } from "@/components/app/data-table";
+import { Money } from "@/components/app/money";
+import { PageHeader } from "@/components/app/page-header";
+import { StatCard } from "@/components/app/stat-card";
+import { SurfaceCard } from "@/components/app/surface-card";
+import { ApproveButton } from "../approve-button";
+import { StatementStatus } from "../status-badge";
 
-const TYPE_LABELS: Record<string, string> = {
-  deposit: "Deposit",
-  withdrawal: "Withdrawal",
-  profit_share: "Profit Share",
-  loss_share: "Loss Share",
-  loss_absorbed: "Loss Absorbed",
-  capital_in: "Capital In",
-  capital_return: "Capital Return",
-  payout: "Payout",
-  reinvest: "Reinvest",
-};
-
-interface Row {
+export interface StatementDetailRow {
   id: string;
   date: string;
   type: string;
-  description: string | null;
   amount: number;
+  note: string | null;
 }
 
 export function StatementDetail({
   statement,
   party,
-  frozenLines,
-  ledgerEntries,
+  rows,
+  opening,
+  closing,
 }: {
   statement: Statement;
   party: Party;
-  frozenLines: StatementLine[];
-  ledgerEntries: LedgerEntry[];
+  rows: StatementDetailRow[];
+  opening: number;
+  closing: number;
 }) {
-  const router = useRouter();
-  const isApproved = statement.status === "approved";
-
-  const rows: Row[] = isApproved
-    ? frozenLines.map((l) => ({
-        id: l.id,
-        date: l.date,
-        type: l.type,
-        description: l.description,
-        amount: Number(l.amount),
-      }))
-    : ledgerEntries.map((e) => ({
-        id: e.id,
-        date: e.date,
-        type: e.type,
-        description: e.ref,
-        amount: Number(e.amount),
-      }));
-
-  const openingCapital = isApproved ? Number(statement.opening_total_capital ?? 0) : 0;
-
-  const runningRows = rows.reduce<{ row: Row; balance: number }[]>((acc, row) => {
-    const prev = acc.length > 0 ? acc[acc.length - 1].balance : openingCapital;
-    acc.push({ row, balance: prev + row.amount });
+  // Per-row running balance for display, in whole paise; both end totals come from SQL.
+  const running = rows.reduce<(StatementDetailRow & { balance: string })[]>((acc, row) => {
+    const previous = toPaise(acc.at(-1)?.balance ?? opening);
+    acc.push({ ...row, balance: fromPaise(previous + toPaise(row.amount)) });
     return acc;
   }, []);
 
-  const closingBalance = isApproved
-    ? Number(statement.closing_total_capital ?? 0)
-    : (runningRows.length > 0 ? runningRows[runningRows.length - 1].balance : openingCapital);
-
-  async function handleApprove() {
-    const supabase = createClient();
-    await supabase.rpc("approve_statement", { p_statement_id: statement.id });
-    router.refresh();
-  }
-
   return (
-    <div className="space-y-6 print:space-y-4">
-      <div className="flex items-center gap-3 print:hidden">
-        <Link href="/statements" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={20} />
-        </Link>
-        <PageHeader
-          title={`Statement — ${party.name}`}
-          action={
-            <div className="flex gap-2">
-              {!isApproved && (
-                <Button size="sm" onClick={handleApprove}>
-                  Approve
-                </Button>
-              )}
-              <Button size="sm" variant="outline" onClick={() => window.print()}>
-                <Printer size={16} className="mr-1" />
-                Print
-              </Button>
-            </div>
-          }
-          className="flex-1"
-        />
-      </div>
-
-      <div className="border rounded-lg p-6 print:border-none print:p-0">
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-xl font-bold print:text-2xl">Investor Statement</h1>
-            <p className="text-lg font-semibold mt-1">{party.name}</p>
-            {party.phone && (
-              <p className="text-sm text-muted-foreground">{party.phone}</p>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={`Statement for ${party.name}`}
+        backHref="/statements"
+        backLabel="Statements"
+        className="pb-0 print:hidden"
+        actions={
+          <>
+            {statement.status === "draft" && (
+              <ApproveButton
+                statementId={statement.id}
+                investor={party.name}
+                from={statement.period_from}
+                to={statement.period_to}
+                closing={closing}
+              />
             )}
+            <Button variant="outline" className="h-11" onClick={() => window.print()}>
+              <Printer />
+              Print
+            </Button>
+          </>
+        }
+      />
+
+      <SurfaceCard className="flex flex-col gap-4 print:border-none print:p-0">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold">Investor statement</h2>
+            <p className="font-medium">{party.name}</p>
+            {party.phone && <p className="text-sm text-muted-foreground">{party.phone}</p>}
           </div>
-          <div className="text-right">
-            <Badge variant={isApproved ? "default" : "secondary"}>
-              {statement.status}
-            </Badge>
-            <p className="text-sm mt-1">
+          <div className="flex flex-col items-end gap-1 text-sm">
+            <StatementStatus status={statement.status} />
+            <p>
               {formatDate(statement.period_from)} – {formatDate(statement.period_to)}
             </p>
             {statement.approved_at && (
               <p className="text-xs text-muted-foreground">
-                Approved: {formatDate(statement.approved_at)}
+                Approved {formatDate(statement.approved_at)}
               </p>
             )}
           </div>
         </div>
 
-        {isApproved && (
-          <div className="mt-4 flex justify-between rounded-md border p-3 text-sm">
-            <div>
-              <span className="text-muted-foreground">Opening balance</span>
-              <p className="font-medium"><Money amount={openingCapital} /></p>
-            </div>
-            <div className="text-right">
-              <span className="text-muted-foreground">Closing balance</span>
-              <p className="font-medium"><Money amount={closingBalance} /></p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-4">
-          {rows.length === 0 ? (
-            <p className="text-muted-foreground py-4 text-center text-sm">
-              No transactions in this period.
-            </p>
-          ) : (
-            <div className="flex flex-col divide-y rounded-lg border bg-card print:border-none">
-              <div className="flex items-center px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/50">
-                <span className="flex-1">Date</span>
-                <span className="w-28">Type</span>
-                <span className="w-24 text-right">Amount</span>
-                <span className="w-28 text-right">Balance</span>
-              </div>
-              {runningRows.map(({ row, balance }) => (
-                <div key={row.id} className="flex items-center px-4 py-3 text-sm">
-                  <span className="flex-1 text-muted-foreground">{formatDate(row.date)}</span>
-                  <span className="w-28">
-                    {TYPE_LABELS[row.type] ?? row.type}
-                    {row.description && (
-                      <span className="block text-xs text-muted-foreground truncate max-w-[120px]">
-                        {row.description}
-                      </span>
-                    )}
-                  </span>
-                  <span className="w-24 text-right">
-                    <Money amount={row.amount} sign className={row.amount < 0 ? "text-destructive" : ""} />
-                  </span>
-                  <span className="w-28 text-right font-medium">
-                    <Money amount={balance} />
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="grid grid-cols-2 gap-3">
+          <StatCard label="Opening balance" value={<Money amount={opening} />} />
+          <StatCard label="Closing balance" value={<Money amount={closing} />} />
         </div>
 
-        <div className="mt-4 flex justify-end">
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">Closing Balance</p>
-            <p className="text-xl font-bold"><Money amount={closingBalance} /></p>
-          </div>
-        </div>
-      </div>
+        <DataTable
+          label="Transactions"
+          // Paper is narrower than `lg`, so force the table when printing.
+          className="print:[&>div]:block print:[&>ul]:hidden"
+          rows={running}
+          getRowKey={(row) => row.id}
+          emptyMessage="No transactions in this period."
+          columns={[
+            { key: "date", header: "Date", cell: (row) => formatDate(row.date) },
+            {
+              key: "type",
+              header: "Type",
+              mobile: "subtitle",
+              cell: (row) => ledgerLabel(row.type, row.amount),
+            },
+            { key: "note", header: "Car or note", cell: (row) => row.note ?? "—" },
+            {
+              key: "amount",
+              header: "Amount",
+              align: "right",
+              mobile: "value",
+              cell: (row) => <Money amount={row.amount} sign />,
+            },
+            {
+              key: "balance",
+              header: "Balance",
+              align: "right",
+              cell: (row) => <Money amount={row.balance} />,
+            },
+          ]}
+        />
+      </SurfaceCard>
     </div>
   );
 }

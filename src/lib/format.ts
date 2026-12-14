@@ -46,8 +46,34 @@ export function parseINR(input: string): number {
 
 export function formatDate(date: string): string {
   return new Date(date).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
+}
+
+// Plain digits, Indian grouping (4,00,000) or thousands grouping (400,000); up to 2 decimals.
+const RUPEE_INPUT = /^(\d+|\d{1,2}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/;
+
+/**
+ * Typed amount -> numeric string for an RPC ("4,00,000" -> "400000"), or null when invalid.
+ * Never goes through a float. Zero is allowed; negatives only with `allowNegative`.
+ */
+export function toRupeeString(
+  input: string,
+  { allowNegative = false }: { allowNegative?: boolean } = {},
+): string | null {
+  let text = input.trim();
+  const negative = text.startsWith("-");
+  if (negative) {
+    if (!allowNegative) return null;
+    text = text.slice(1);
+  }
+  text = text.replace(/^₹\s*/, "");
+  if (!RUPEE_INPUT.test(text)) return null;
+  const value = text.replace(/,/g, "").replace(/^0+(?=\d)/, "");
+  // numeric(14,2) holds at most 12 digits before the point.
+  if (value.split(".")[0].length > 12) return null;
+  return negative && /[1-9]/.test(value) ? `-${value}` : value;
 }

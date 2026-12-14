@@ -1,210 +1,164 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import type { PsCar, PsCarStatus } from "@/lib/types";
+import { Alert } from "@/components/app/alert";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { DataTable } from "@/components/app/data-table";
+import { Drawer } from "@/components/app/drawer";
+import { FormActions } from "@/components/app/form-actions";
+import { MoneyField, TextField } from "@/components/app/form-field";
+import { Money } from "@/components/app/money";
+import { PageHeader } from "@/components/app/page-header";
+import { StatCard } from "@/components/app/stat-card";
+import { ToneBadge } from "@/components/app/tone-badge";
+import { useAction } from "@/components/app/use-action";
+import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { AMOUNT_ERROR, positiveRupees, rupeeDiff } from "@/lib/amount";
+import { formatINR } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import type { Tone } from "@/lib/tones";
+import type { PsCar, PsCarStatus } from "@/lib/types";
 
-const STATUS_COLORS: Record<PsCarStatus, string> = {
-  Available: "default",
-  Reserved: "secondary",
-  Sold: "destructive",
-  Unavailable: "outline",
+const STATUS_TONES: Record<PsCarStatus, Tone> = {
+  Available: "success",
+  Reserved: "warning",
+  Sold: "neutral",
+  Unavailable: "danger",
 };
 
-export function ParkSellList({ initialData, totalIncome }: { initialData: PsCar[]; totalIncome: number }) {
-  const [addOpen, setAddOpen] = useState(false);
-  const [editItem, setEditItem] = useState<PsCar | null>(null);
-  const [saleItem, setSaleItem] = useState<PsCar | null>(null);
-  const router = useRouter();
+export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome: number }) {
+  const form = useDialog<PsCar>();
+  const sale = useDialog<PsCar>();
+  const cancelling = useDialog<PsCar>();
+  const status = useAction();
+  const cancel = useAction();
 
-  function handleNew() {
-    setEditItem(null);
-    setAddOpen(true);
+  function setStatus(car: PsCar, next: PsCarStatus) {
+    return status.run(() =>
+      createClient()
+        .from("ps_cars")
+        .update({ status: next, updated_at: new Date().toISOString() })
+        .eq("id", car.id)
+        .eq("status", car.status),
+    );
   }
 
-  function handleEdit(item: PsCar) {
-    setEditItem(item);
-    setAddOpen(true);
-  }
-
-  function handleClose() {
-    setAddOpen(false);
-    setEditItem(null);
-    setSaleItem(null);
-    router.refresh();
-  }
-
-  async function handleStatusChange(car: PsCar, newStatus: PsCarStatus) {
-    const supabase = createClient();
-    await supabase
-      .from("ps_cars")
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq("id", car.id);
-    router.refresh();
-  }
-
-  async function handleCancelSale(car: PsCar) {
-    const supabase = createClient();
-    await supabase.rpc("cancel_ps_sale", { p_car_id: car.id });
-    router.refresh();
-  }
+  const statusButton = (car: PsCar, next: PsCarStatus, label: string) => (
+    <Button variant="outline" className="h-11 lg:h-8" disabled={status.pending} onClick={() => setStatus(car, next)}>
+      {label}
+    </Button>
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Park & Sell</h1>
-          <p className="text-sm text-muted-foreground">
-            {initialData.length} car{initialData.length !== 1 && "s"} ·{" "}
-            Income from sold: <Money amount={totalIncome} className="text-sm" />
-          </p>
-        </div>
-        <Dialog open={addOpen} onOpenChange={setAddOpen}>
-          <DialogTrigger render={<Button onClick={handleNew} />}>Add Car</DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editItem ? "Edit Car" : "New Car"}</DialogTitle>
-            </DialogHeader>
-            <CarForm item={editItem} onDone={handleClose} />
-          </DialogContent>
-        </Dialog>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title="Park & sell"
+        description={`${cars.length} ${cars.length === 1 ? "car" : "cars"}`}
+        className="pb-0"
+        actions={
+          <Button className="h-11 px-4" onClick={() => form.show()}>
+            Add car
+          </Button>
+        }
+      />
+      <StatCard label="Income from sold cars" value={<Money amount={totalIncome} />} />
+      {status.error && <Alert tone="danger">{status.error}</Alert>}
 
-      <Dialog open={!!saleItem} onOpenChange={(o) => !o && setSaleItem(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Record Sale</DialogTitle>
-          </DialogHeader>
-          {saleItem && <SaleForm car={saleItem} onDone={handleClose} />}
-        </DialogContent>
-      </Dialog>
+      <DataTable
+        label="Park and sell cars"
+        rows={cars}
+        getRowKey={(c) => c.id}
+        emptyMessage="No cars listed yet. Add a car you are selling for someone else."
+        columns={[
+          { key: "owner", header: "Owner", cell: (c) => c.owner_name },
+          { key: "phone", header: "Phone", mobile: "subtitle", cell: (c) => c.owner_phone ?? "—" },
+          { key: "ownerPrice", header: "Owner price", align: "right", cell: (c) => <Money amount={c.owner_price} /> },
+          {
+            key: "listed",
+            header: "Listed price",
+            align: "right",
+            mobile: "value",
+            cell: (c) => <Money amount={c.listed_price} />,
+          },
+          {
+            key: "status",
+            header: "Status",
+            mobile: "badge",
+            cell: (c) => <ToneBadge tone={STATUS_TONES[c.status]}>{c.status}</ToneBadge>,
+          },
+          {
+            key: "final",
+            header: "Final price",
+            align: "right",
+            cell: (c) => (c.final_price ? <Money amount={c.final_price} /> : "—"),
+          },
+          {
+            key: "income",
+            header: "Income",
+            align: "right",
+            cell: (c) =>
+              c.status === "Sold" && c.final_price ? (
+                <Money amount={rupeeDiff(c.final_price, c.owner_price)} sign />
+              ) : (
+                "—"
+              ),
+          },
+        ]}
+        rowActions={(car) => (
+          <>
+            {(car.status === "Available" || car.status === "Reserved") && (
+              <Button className="h-11 lg:h-8" onClick={() => sale.show(car)}>
+                Sell
+              </Button>
+            )}
+            {car.status === "Available" && (
+              <>
+                {statusButton(car, "Reserved", "Reserve")}
+                {statusButton(car, "Unavailable", "Mark unavailable")}
+              </>
+            )}
+            {car.status === "Reserved" && statusButton(car, "Available", "Unreserve")}
+            {car.status === "Unavailable" && statusButton(car, "Available", "Relist")}
+            {car.status === "Sold" ? (
+              <Button variant="destructive" className="h-11 lg:h-8" onClick={() => cancelling.show(car)}>
+                Cancel sale
+              </Button>
+            ) : (
+              <Button variant="outline" className="h-11 lg:h-8" onClick={() => form.show(car)}>
+                Edit
+              </Button>
+            )}
+          </>
+        )}
+      />
 
-      {initialData.length === 0 ? (
-        <p className="text-muted-foreground">No cars listed yet.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Owner</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead className="text-right">Owner Price</TableHead>
-              <TableHead className="text-right">Listed Price</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Final Price</TableHead>
-              <TableHead className="text-right">Income</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {initialData.map((car) => (
-              <TableRow key={car.id}>
-                <TableCell className="font-medium">{car.owner_name}</TableCell>
-                <TableCell>{car.owner_phone ?? "—"}</TableCell>
-                <TableCell className="text-right">
-                  <Money amount={Number(car.owner_price)} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Money amount={Number(car.listed_price)} />
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={STATUS_COLORS[car.status] as "default" | "secondary" | "destructive" | "outline"}
-                  >
-                    {car.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  {car.final_price ? <Money amount={Number(car.final_price)} /> : "—"}
-                </TableCell>
-                <TableCell className="text-right">
-                  {car.status === "Sold" && car.final_price
-                    ? <Money amount={Number(car.final_price) - Number(car.owner_price)} />
-                    : "—"}
-                </TableCell>
-                <TableCell>
-                  <div className="flex gap-1">
-                    {car.status === "Available" && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleStatusChange(car, "Reserved")}
-                        >
-                          Reserve
-                        </Button>
-                        <Button size="sm" onClick={() => setSaleItem(car)}>
-                          Sell
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleStatusChange(car, "Unavailable")}
-                        >
-                          Unavailable
-                        </Button>
-                      </>
-                    )}
-                    {car.status === "Reserved" && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleStatusChange(car, "Available")}
-                        >
-                          Unreserve
-                        </Button>
-                        <Button size="sm" onClick={() => setSaleItem(car)}>
-                          Sell
-                        </Button>
-                      </>
-                    )}
-                    {car.status === "Sold" && (
-                      <Button variant="outline" size="sm" onClick={() => handleCancelSale(car)}>
-                        Cancel Sale
-                      </Button>
-                    )}
-                    {car.status === "Unavailable" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleStatusChange(car, "Available")}
-                      >
-                        Relist
-                      </Button>
-                    )}
-                    {car.status !== "Sold" && (
-                      <Button variant="ghost" size="sm" onClick={() => handleEdit(car)}>
-                        Edit
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <Drawer open={form.open} onOpenChange={form.onOpenChange} title={form.item ? "Edit car" : "Add car"}>
+        <CarForm key={form.item?.id ?? "new"} item={form.item} onDone={form.close} />
+      </Drawer>
+
+      <Drawer
+        open={sale.open}
+        onOpenChange={sale.onOpenChange}
+        title="Record sale"
+        description={sale.item && `${sale.item.owner_name} · owner price ${formatINR(sale.item.owner_price)}`}
+      >
+        {sale.item && <SaleForm key={sale.item.id} car={sale.item} onDone={sale.close} />}
+      </Drawer>
+
+      <ConfirmDialog
+        open={cancelling.open}
+        onOpenChange={cancelling.onOpenChange}
+        tone="danger"
+        title="Cancel sale?"
+        description={
+          cancelling.item?.final_price &&
+          `${cancelling.item.owner_name}'s car, sold for ${formatINR(cancelling.item.final_price)}, goes back to Available. Income of ${formatINR(rupeeDiff(cancelling.item.final_price, cancelling.item.owner_price))} is removed.`
+        }
+        confirmLabel="Cancel sale"
+        cancelLabel="Keep sale"
+        onConfirm={() => cancel.run(() => createClient().rpc("cancel_ps_sale", { p_car_id: cancelling.item!.id }))}
+      />
     </div>
   );
 }
@@ -214,95 +168,111 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
   const [ownerPhone, setOwnerPhone] = useState(item?.owner_phone ?? "");
   const [ownerPrice, setOwnerPrice] = useState(item ? String(item.owner_price) : "");
   const [listedPrice, setListedPrice] = useState(item ? String(item.listed_price) : "");
-  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; owner?: string; listed?: string }>({});
+  const { run, pending, error } = useAction({ onSuccess: onDone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    const supabase = createClient();
+    const name = ownerName.trim();
+    const owner = positiveRupees(ownerPrice);
+    const listed = positiveRupees(listedPrice);
+    setErrors({
+      name: name ? undefined : "Enter the owner's name.",
+      owner: owner ? undefined : AMOUNT_ERROR,
+      listed: listed ? undefined : AMOUNT_ERROR,
+    });
+    if (!name || !owner || !listed) return;
 
     const row = {
-      owner_name: ownerName,
-      owner_phone: ownerPhone || null,
-      owner_price: parseFloat(ownerPrice),
-      listed_price: parseFloat(listedPrice),
+      owner_name: name,
+      owner_phone: ownerPhone.trim() || null,
+      owner_price: owner,
+      listed_price: listed,
     };
-
-    if (item) {
-      await supabase
-        .from("ps_cars")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("ps_cars").insert(row);
-    }
-
-    setLoading(false);
-    onDone();
+    const table = createClient().from("ps_cars");
+    await run(() =>
+      item
+        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
+        : table.insert(row),
+    );
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <Label>Owner Name</Label>
-        <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label>Owner Phone</Label>
-        <Input value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label>Owner price</Label>
-        <MoneyInput value={ownerPrice} onChange={(e) => setOwnerPrice(e.target.value)} required />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label>Listed price</Label>
-        <MoneyInput value={listedPrice} onChange={(e) => setListedPrice(e.target.value)} required />
-      </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? "Saving…" : item ? "Update" : "Add Car"}
-      </Button>
+      {error && <Alert tone="danger">{error}</Alert>}
+      <TextField
+        label="Owner name"
+        value={ownerName}
+        error={errors.name}
+        onChange={(e) => setOwnerName(e.target.value)}
+        required
+      />
+      <TextField label="Owner phone" type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
+      <MoneyField
+        label="Owner price"
+        value={ownerPrice}
+        error={errors.owner}
+        onChange={(e) => setOwnerPrice(e.target.value)}
+        required
+      />
+      <MoneyField
+        label="Listed price"
+        value={listedPrice}
+        error={errors.listed}
+        onChange={(e) => setListedPrice(e.target.value)}
+        required
+      />
+      <FormActions submitLabel={item ? "Save changes" : "Add car"} pending={pending} onCancel={onDone} />
     </form>
   );
 }
 
 function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
   const [finalPrice, setFinalPrice] = useState(String(car.listed_price));
-  const [loading, setLoading] = useState(false);
+  const [priceError, setPriceError] = useState<string>();
+  const confirm = useDialog<string>();
+  const { run } = useAction({ onSuccess: onDone });
 
-  async function handleSubmit(e: React.FormEvent) {
+  const price = positiveRupees(finalPrice);
+  const income = price ? rupeeDiff(price, car.owner_price) : null;
+
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    const supabase = createClient();
-
-    await supabase.rpc("record_ps_sale", {
-      p_car_id: car.id,
-      p_final_price: parseFloat(finalPrice),
-    });
-
-    setLoading(false);
-    onDone();
+    setPriceError(price ? undefined : AMOUNT_ERROR);
+    if (price) confirm.show(price);
   }
-
-  const income = parseFloat(finalPrice) - Number(car.owner_price);
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Owner: {car.owner_name} · Owner price: <Money amount={Number(car.owner_price)} />
-      </p>
-      <div className="flex flex-col gap-2">
-        <Label>Final sale price</Label>
-        <MoneyInput value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} required />
-      </div>
-      {!isNaN(income) && (
-        <p className="text-sm">
-          Income: <Money amount={income} sign className={income >= 0 ? "text-green-600" : "text-red-600"} />
-        </p>
+      <MoneyField
+        label="Final sale price"
+        value={finalPrice}
+        error={priceError}
+        hint="The sale is dated today."
+        onChange={(e) => setFinalPrice(e.target.value)}
+        required
+      />
+      {income !== null && (
+        <Alert tone={income < 0 ? "warning" : "info"}>
+          Income: <Money amount={income} />
+          {income < 0 && ". The final price is below the owner's price."}
+        </Alert>
       )}
-      <Button type="submit" disabled={loading}>
-        {loading ? "Recording…" : "Confirm Sale"}
-      </Button>
+      <FormActions submitLabel="Review sale" onCancel={onDone} />
+
+      <ConfirmDialog
+        open={confirm.open}
+        onOpenChange={confirm.onOpenChange}
+        title="Record sale?"
+        description={
+          confirm.item &&
+          `${car.owner_name}'s car sold for ${formatINR(confirm.item)} today. Owner price ${formatINR(car.owner_price)}, income ${formatINR(rupeeDiff(confirm.item, car.owner_price))}.`
+        }
+        confirmLabel="Record sale"
+        onConfirm={() =>
+          run(() => createClient().rpc("record_ps_sale", { p_car_id: car.id, p_final_price: confirm.item }))
+        }
+      />
     </form>
   );
 }

@@ -5,7 +5,10 @@ import type { OfficeExpense, OfficeExpenseTemplate, CompanyItemsSummary } from "
 export default async function ExpensesPage() {
   const supabase = await createClient();
 
-  const [{ data: expenses }, { data: templates }, summaryRes] = await Promise.all([
+  // Creates this month's reminders first, so the list and totals include them.
+  const generated = await supabase.rpc("generate_due_office_expenses");
+
+  const [expensesRes, templatesRes, summaryRes] = await Promise.all([
     supabase
       .from("office_expenses")
       .select("*")
@@ -21,13 +24,19 @@ export default async function ExpensesPage() {
     supabase.rpc("company_items_summary"),
   ]);
 
-  const summary = (summaryRes.data ?? {}) as CompanyItemsSummary;
+  if (expensesRes.error || templatesRes.error || summaryRes.error) {
+    throw new Error("Could not load office expenses");
+  }
+
+  const summary = summaryRes.data as CompanyItemsSummary;
 
   return (
     <ExpensesList
-      initialExpenses={expenses ?? []}
-      initialTemplates={templates ?? []}
-      totalUnpaid={Number(summary.expenses_unpaid ?? 0)}
+      expenses={expensesRes.data ?? []}
+      templates={templatesRes.data ?? []}
+      totalUnpaid={summary.expenses_unpaid}
+      totalPaid={summary.expenses_paid}
+      remindersFailed={!!generated.error}
     />
   );
 }

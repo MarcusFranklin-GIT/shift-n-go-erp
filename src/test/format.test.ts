@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatINR, formatINRCompact, parseINR } from "@/lib/format";
+import { formatINR, formatINRCompact, parseINR, toRupeeString } from "@/lib/format";
 
 describe("formatINR", () => {
   it("formats with Indian grouping and paisa", () => {
@@ -104,5 +104,33 @@ describe("parseINR", () => {
 
   it("parses negative", () => {
     expect(parseINR("-₹50,000")).toBe(-50000);
+  });
+});
+
+describe("toRupeeString", () => {
+  it("accepts Indian, thousands and plain input", () => {
+    expect(toRupeeString("4,00,000")).toBe("400000");
+    expect(toRupeeString("₹ 1,23,45,678.50")).toBe("12345678.50");
+    expect(toRupeeString("400,000")).toBe("400000");
+    expect(toRupeeString(" 345000 ")).toBe("345000");
+    expect(toRupeeString("007")).toBe("7");
+    expect(toRupeeString("0")).toBe("0");
+  });
+
+  it("rejects instead of truncating or returning zero", () => {
+    for (const bad of ["", "abc", "12abc", "4,00", "4,0000", "1,,000", "1.234", "1.2.3", ".5", "1e5", "4 00 000"]) {
+      expect(toRupeeString(bad), bad).toBeNull();
+    }
+  });
+
+  it("rejects amounts too large for numeric(14,2)", () => {
+    expect(toRupeeString("999999999999.99")).toBe("999999999999.99");
+    expect(toRupeeString("1000000000000")).toBeNull();
+  });
+
+  it("rejects negatives unless allowed", () => {
+    expect(toRupeeString("-500")).toBeNull();
+    expect(toRupeeString("-₹5,000", { allowNegative: true })).toBe("-5000");
+    expect(toRupeeString("-0", { allowNegative: true })).toBe("0");
   });
 });

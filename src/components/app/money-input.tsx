@@ -17,7 +17,8 @@ export function MoneyInput({ currency = "₹", className, ...props }: MoneyInput
       <Input
         type="text"
         inputMode="decimal"
-        className={cn("pl-7 tabular-nums text-[16px]", className)}
+        autoComplete="off"
+        className={cn("h-11 pl-7 text-base tabular-nums md:text-base", className)}
         {...props}
       />
     </div>

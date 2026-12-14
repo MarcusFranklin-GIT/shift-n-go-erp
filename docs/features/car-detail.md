@@ -1,0 +1,28 @@
+# Car detail (capital and expenses)
+**Route:** `/cars/[id]`
+**Files:** `src/app/(protected)/cars/[id]/{page,car-detail,contributions-section,expenses-section,money-entry}`
+Sale section: [car-sale.md](car-sale.md).
+
+## Today
+- Tiles: purchase price, listed price, total cost, purchase date; status chip.
+- "Capital in this car" per party.
+- Contributions and expenses: add, edit and remove in drawers (remove asks first and names the amount). Hidden once sold.
+- Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
+
+## Data
+`cars`, `car_contributions`, `car_expenses`, `car_sales`, `car_sale_shares`, `ledger_entries` (excluding `confidential`), `car_capital_summary()`, `preview_car_sale()` (total cost), `investors_with_free_balance()`, `add_/update_/remove_car_contribution()`, `add_/update_/remove_car_expense()`.
+
+## Rules
+- Car cost = purchase price funding + expenses.
+- Investor money in (contribution or expense) needs enough free balance.
+- Nothing changes on a sold car (triggers); purchase price never changes.
+- Never show confidential profit here.
+
+## Known issues
+- Adding, editing or removing a contribution can leave funding different from the purchase price; business rule to confirm.
+- `remove_car_expense` does not recompute `cars.kind` (database).
+- No tabs (Funding / Expenses / Sale / Documents) as fix-plan section 5 describes; no editing of car details.
+
+## Change log
+- 2026-12-14: written from the code (read, not run).
+- 2026-12-14: edit/remove for contributions and expenses; total cost from SQL; drawers, commas, IST dates.

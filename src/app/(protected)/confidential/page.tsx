@@ -16,13 +16,17 @@ export default async function ConfidentialPage() {
     supabase.rpc("company_earnings_private"),
   ]);
 
-  const earnings = (earningsRes.data ?? {}) as { total_confidential: number; count: number };
+  if (profitsRes.error || carsRes.error || earningsRes.error) {
+    throw new Error("Could not load confidential earnings");
+  }
+
+  const earnings = earningsRes.data as { total_confidential: number; count: number };
 
   return (
     <ConfidentialList
-      initialData={(profitsRes.data ?? []) as ConfidentialProfit[]}
+      profits={(profitsRes.data ?? []) as ConfidentialProfit[]}
       cars={carsRes.data ?? []}
-      total={Number(earnings.total_confidential ?? 0)}
+      total={earnings.total_confidential}
     />
   );
 }

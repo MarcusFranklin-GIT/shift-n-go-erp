@@ -1,381 +1,156 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Alert } from "@/components/app/alert";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { DataTable } from "@/components/app/data-table";
+import { Drawer } from "@/components/app/drawer";
+import { Money } from "@/components/app/money";
+import { PageHeader } from "@/components/app/page-header";
+import { Section } from "@/components/app/section";
+import { StatCard } from "@/components/app/stat-card";
+import { ToneBadge } from "@/components/app/tone-badge";
+import { useAction } from "@/components/app/use-action";
+import { useDialog } from "@/components/app/use-dialog";
+import { Button } from "@/components/ui/button";
+import { todayIST } from "@/lib/date";
+import { formatDate, formatINR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
-import { formatDate } from "@/lib/format";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Separator } from "@/components/ui/separator";
+import { ExpenseForm } from "./expense-form";
+import { TemplateManager } from "./template-manager";
 
 export function ExpensesList({
-  initialExpenses,
-  initialTemplates,
+  expenses,
+  templates,
   totalUnpaid,
+  totalPaid,
+  remindersFailed,
 }: {
-  initialExpenses: OfficeExpense[];
-  initialTemplates: OfficeExpenseTemplate[];
+  expenses: OfficeExpense[];
+  templates: OfficeExpenseTemplate[];
   totalUnpaid: number;
+  totalPaid: number;
+  remindersFailed: boolean;
 }) {
-  const [expenseOpen, setExpenseOpen] = useState(false);
-  const [templateOpen, setTemplateOpen] = useState(false);
-  const [editExpense, setEditExpense] = useState<OfficeExpense | null>(null);
-  const router = useRouter();
+  const form = useDialog<OfficeExpense>();
+  const manager = useDialog();
+  const toggling = useDialog<OfficeExpense>();
+  const { run } = useAction();
+  const today = todayIST();
+  const overdue = (e: OfficeExpense) => !e.paid && e.due_on < today;
 
-  const unpaid = initialExpenses.filter((e) => !e.paid);
-  const paid = initialExpenses.filter((e) => e.paid);
-
-  function closeExpense() {
-    setExpenseOpen(false);
-    setEditExpense(null);
-    router.refresh();
-  }
-
-  function closeTemplate() {
-    setTemplateOpen(false);
-    router.refresh();
-  }
-
-  async function markPaid(id: string) {
-    const supabase = createClient();
-    await supabase
-      .from("office_expenses")
-      .update({ paid: true, paid_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() })
-      .eq("id", id);
-    router.refresh();
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Office Expenses</h1>
-          {unpaid.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              Unpaid: <Money amount={totalUnpaid} className="text-sm" /> ({unpaid.length} items)
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
-            <DialogTrigger render={<Button variant="outline" />}>
-              Manage Templates
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Expense Templates</DialogTitle>
-              </DialogHeader>
-              <TemplateManager templates={initialTemplates} onDone={closeTemplate} />
-            </DialogContent>
-          </Dialog>
-          <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}>
-            <DialogTrigger
-              render={
-                <Button
-                  onClick={() => {
-                    setEditExpense(null);
-                    setExpenseOpen(true);
-                  }}
-                />
-              }
-            >
-              Add Expense
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editExpense ? "Edit Expense" : "New Expense"}</DialogTitle>
-              </DialogHeader>
-              <ExpenseForm
-                item={editExpense}
-                templates={initialTemplates}
-                onDone={closeExpense}
-              />
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
-
-      {unpaid.length > 0 && (
-        <>
-          <h2 className="text-lg font-medium">Unpaid</h2>
-          <ExpenseTable
-            items={unpaid}
-            onMarkPaid={markPaid}
-            onEdit={(e) => {
-              setEditExpense(e);
-              setExpenseOpen(true);
-            }}
-          />
-        </>
-      )}
-
-      {paid.length > 0 && (
-        <>
-          <Separator />
-          <h2 className="text-lg font-medium">Paid</h2>
-          <ExpenseTable items={paid} />
-        </>
-      )}
-
-      {initialExpenses.length === 0 && (
-        <p className="text-muted-foreground">No expenses yet.</p>
-      )}
-    </div>
-  );
-}
-
-function ExpenseTable({
-  items,
-  onMarkPaid,
-  onEdit,
-}: {
-  items: OfficeExpense[];
-  onMarkPaid?: (id: string) => void;
-  onEdit?: (item: OfficeExpense) => void;
-}) {
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Due</TableHead>
-          <TableHead>Name</TableHead>
-          <TableHead className="text-right">Amount</TableHead>
-          <TableHead>Status</TableHead>
-          {(onMarkPaid || onEdit) && <TableHead />}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((e) => (
-          <TableRow key={e.id}>
-            <TableCell>{formatDate(e.due_on)}</TableCell>
-            <TableCell>{e.name}</TableCell>
-            <TableCell className="text-right"><Money amount={Number(e.amount)} /></TableCell>
-            <TableCell>
-              {e.paid ? (
-                <Badge variant="secondary">Paid {e.paid_on ? formatDate(e.paid_on) : ""}</Badge>
-              ) : (
-                <Badge variant="destructive">Unpaid</Badge>
-              )}
-            </TableCell>
-            {(onMarkPaid || onEdit) && (
-              <TableCell className="flex gap-1">
-                {onMarkPaid && (
-                  <Button variant="outline" size="sm" onClick={() => onMarkPaid(e.id)}>
-                    Mark Paid
-                  </Button>
-                )}
-                {onEdit && (
-                  <Button variant="ghost" size="sm" onClick={() => onEdit(e)}>
-                    Edit
-                  </Button>
-                )}
-              </TableCell>
-            )}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
-function ExpenseForm({
-  item,
-  templates,
-  onDone,
-}: {
-  item: OfficeExpense | null;
-  templates: OfficeExpenseTemplate[];
-  onDone: () => void;
-}) {
-  const [name, setName] = useState(item?.name ?? "");
-  const [amount, setAmount] = useState(item ? String(item.amount) : "");
-  const [dueOn, setDueOn] = useState(item?.due_on ?? new Date().toISOString().slice(0, 10));
-  const [templateId, setTemplateId] = useState(item?.template_id ?? "none");
-  const [loading, setLoading] = useState(false);
-
-  function applyTemplate(id: string) {
-    setTemplateId(id);
-    if (id !== "none") {
-      const t = templates.find((t) => t.id === id);
-      if (t) {
-        setName(t.name);
-        setAmount(String(t.amount));
-      }
-    }
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    const supabase = createClient();
-
-    const row = {
-      name,
-      amount: parseFloat(amount),
-      due_on: dueOn,
-      template_id: templateId === "none" ? null : templateId,
-    };
-
-    if (item) {
-      await supabase
+  function togglePaid(expense: OfficeExpense) {
+    return run(() =>
+      createClient()
         .from("office_expenses")
-        .update({ ...row, updated_at: new Date().toISOString() })
-        .eq("id", item.id);
-    } else {
-      await supabase.from("office_expenses").insert(row);
-    }
-
-    setLoading(false);
-    onDone();
+        .update({
+          paid: !expense.paid,
+          paid_on: expense.paid ? null : todayIST(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", expense.id)
+        .eq("paid", expense.paid),
+    );
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {templates.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <Label>Template</Label>
-          <Select value={templateId ?? "none"} onValueChange={(v) => v && applyTemplate(v)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              {templates.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name} — <Money amount={Number(t.amount)} />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-      <div className="flex flex-col gap-2">
-        <Label>Name</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label>Amount</Label>
-        <MoneyInput value={amount} onChange={(e) => setAmount(e.target.value)} required />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label>Due On</Label>
-        <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
-      </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? "Saving…" : item ? "Update" : "Add"}
-      </Button>
-    </form>
+  const table = (title: string, paid: boolean) => (
+    <Section title={title}>
+      <DataTable
+        label={`${title} expenses`}
+        // Unpaid: oldest due first.
+        rows={paid ? expenses.filter((e) => e.paid) : expenses.filter((e) => !e.paid).reverse()}
+        getRowKey={(e) => e.id}
+        rowTone={(e) => (overdue(e) ? "warning" : "neutral")}
+        emptyMessage={paid ? "Nothing paid yet." : "No unpaid expenses."}
+        columns={[
+          { key: "name", header: "Name", mobile: "title", cell: (e) => e.name },
+          { key: "due", header: "Due", mobile: "subtitle", cell: (e) => formatDate(e.due_on) },
+          { key: "amount", header: "Amount", align: "right", mobile: "value", cell: (e) => <Money amount={e.amount} /> },
+          {
+            key: "status",
+            header: "Status",
+            mobile: "badge",
+            cell: (e) =>
+              e.paid ? (
+                <ToneBadge tone="success">Paid {e.paid_on ? formatDate(e.paid_on) : ""}</ToneBadge>
+              ) : (
+                <ToneBadge tone={overdue(e) ? "warning" : "info"}>{overdue(e) ? "Overdue" : "Unpaid"}</ToneBadge>
+              ),
+          },
+        ]}
+        rowActions={(e) => (
+          <>
+            <Button variant="outline" className="h-11 lg:h-8" onClick={() => toggling.show(e)}>
+              {e.paid ? "Mark unpaid" : "Mark paid"}
+            </Button>
+            <Button variant="outline" className="h-11 lg:h-8" onClick={() => form.show(e)}>
+              Edit
+            </Button>
+          </>
+        )}
+      />
+    </Section>
   );
-}
-
-function TemplateManager({
-  templates,
-  onDone,
-}: {
-  templates: OfficeExpenseTemplate[];
-  onDone: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [dayOfMonth, setDayOfMonth] = useState("1");
-  const [loading, setLoading] = useState(false);
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    const supabase = createClient();
-    await supabase.from("office_expense_templates").insert({
-      name,
-      amount: parseFloat(amount),
-      day_of_month: parseInt(dayOfMonth),
-    });
-    setName("");
-    setAmount("");
-    setDayOfMonth("1");
-    setLoading(false);
-    onDone();
-  }
-
-  async function toggleActive(id: string, active: boolean) {
-    const supabase = createClient();
-    await supabase
-      .from("office_expense_templates")
-      .update({ active: !active, updated_at: new Date().toISOString() })
-      .eq("id", id);
-    onDone();
-  }
 
   return (
-    <div className="space-y-4">
-      {templates.length > 0 && (
-        <div className="space-y-2">
-          {templates.map((t) => (
-            <div key={t.id} className="flex items-center justify-between text-sm">
-              <span className={t.active ? "" : "line-through text-muted-foreground"}>
-                {t.name} — <Money amount={Number(t.amount)} /> (day {t.day_of_month})
-              </span>
-              <Button variant="ghost" size="sm" onClick={() => toggleActive(t.id, t.active)}>
-                {t.active ? "Disable" : "Enable"}
-              </Button>
-            </div>
-          ))}
-        </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Office expenses"
+        className="pb-0"
+        actions={
+          <>
+            <Button variant="outline" className="h-11 px-4" onClick={() => manager.show()}>
+              Monthly templates
+            </Button>
+            <Button className="h-11 px-4" onClick={() => form.show()}>
+              Add expense
+            </Button>
+          </>
+        }
+      />
+      {remindersFailed && (
+        <Alert tone="warning">
+          This month&apos;s expense reminders could not be created. Reload the page to try again.
+        </Alert>
       )}
-      <Separator />
-      <form onSubmit={handleAdd} className="flex flex-col gap-3">
-        <Label className="text-sm font-medium">Add Template</Label>
-        <Input placeholder="Name (e.g. Rent)" value={name} onChange={(e) => setName(e.target.value)} required />
-        <div className="flex gap-2">
-          <Input
-            type="number"
-            step="0.01"
-            min="0.01"
-            placeholder="Amount"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-          />
-          <Input
-            type="number"
-            min="1"
-            max="31"
-            placeholder="Day"
-            value={dayOfMonth}
-            onChange={(e) => setDayOfMonth(e.target.value)}
-            required
-            className="w-20"
-          />
-        </div>
-        <Button type="submit" size="sm" disabled={loading}>
-          {loading ? "Adding…" : "Add Template"}
-        </Button>
-      </form>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Unpaid" value={<Money amount={totalUnpaid} />} />
+        <StatCard label="Paid" value={<Money amount={totalPaid} />} />
+      </div>
+
+      {table("Unpaid", false)}
+      {table("Paid", true)}
+
+      <Drawer open={form.open} onOpenChange={form.onOpenChange} title={form.item ? "Edit expense" : "Add expense"}>
+        <ExpenseForm
+          key={form.item?.id ?? "new"}
+          item={form.item}
+          expenses={expenses}
+          templates={templates}
+          onDone={form.close}
+        />
+      </Drawer>
+
+      <Drawer
+        open={manager.open}
+        onOpenChange={manager.onOpenChange}
+        title="Monthly templates"
+        description="Each active template creates one unpaid expense a month. Changes apply to expenses not yet created."
+      >
+        <TemplateManager templates={templates} />
+      </Drawer>
+
+      <ConfirmDialog
+        open={toggling.open}
+        onOpenChange={toggling.onOpenChange}
+        title={toggling.item?.paid ? "Mark expense as unpaid?" : "Mark expense as paid?"}
+        description={
+          toggling.item &&
+          `${toggling.item.name}, ${formatINR(toggling.item.amount)}, ${toggling.item.paid ? "goes back to unpaid" : "is recorded as paid today"}.`
+        }
+        confirmLabel={toggling.item?.paid ? "Mark unpaid" : "Mark paid"}
+        onConfirm={() => togglePaid(toggling.item!)}
+      />
     </div>
   );
 }

@@ -14,12 +14,9 @@ export default async function CommissionsPage() {
     supabase.rpc("company_items_summary"),
   ]);
 
-  const summary = (summaryRes.data ?? {}) as CompanyItemsSummary;
+  if (dataRes.error || summaryRes.error) throw new Error("Could not load commissions");
 
-  return (
-    <CommissionsList
-      initialData={dataRes.data ?? []}
-      total={Number(summary.commissions_total ?? 0)}
-    />
-  );
+  const summary = summaryRes.data as CompanyItemsSummary;
+
+  return <CommissionsList commissions={dataRes.data ?? []} total={summary.commissions_total} />;
 }
