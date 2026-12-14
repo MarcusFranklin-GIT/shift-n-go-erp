@@ -261,7 +261,7 @@ select ok(
 );
 
 -- Test 22: record with Meena 1,20,000 raises
-select throws_ok(
+select throws_like(
   format(
     'select public.record_car_sale(
        (select id from cars where reg_no = ''MH-12''),
@@ -272,8 +272,7 @@ select throws_ok(
        ))',
     (select id from parties where name = 'Meena')
   ),
-  null,
-  'total capital would go below zero',
+  '%total capital would go below zero%',
   'W6: record blocked — Meena total capital would go negative'
 );
 

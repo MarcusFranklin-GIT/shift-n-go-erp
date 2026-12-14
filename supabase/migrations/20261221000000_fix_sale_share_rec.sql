@@ -211,3 +211,199 @@ begin
   update cars set status = 'Sold', updated_at = now() where id = p_car_id;
 end;
 $$;
+
+-- ============================================================
+-- Fix: investor_report — ce.party_id → ce.paid_by_party_id
+-- ============================================================
+create or replace function public.investor_report(
+  p_party_id    uuid,
+  p_period_from date,
+  p_period_to   date
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_name          text;
+  v_opening       numeric(14,2);
+  v_deposited     numeric(14,2);
+  v_withdrawn     numeric(14,2);
+  v_profit        numeric(14,2);
+  v_loss          numeric(14,2);
+  v_closing       numeric(14,2);
+  v_in_cars       numeric(14,2);
+  v_free          numeric(14,2);
+  v_car_results   jsonb;
+begin
+  if not public.is_owner() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  select p.name into strict v_name
+    from parties p where p.id = p_party_id and p.deleted_at is null and p.kind = 'investor';
+
+  select coalesce(sum(le.amount), 0) into v_opening
+    from ledger_entries le
+    where le.party_id = p_party_id and le.deleted_at is null
+      and le.date < p_period_from;
+
+  select
+    coalesce(sum(case when le.type in ('deposit', 'capital_in') then le.amount else 0 end), 0),
+    coalesce(sum(case when le.type in ('withdrawal', 'payout') then le.amount else 0 end), 0),
+    coalesce(sum(case when le.type = 'profit_share' then le.amount else 0 end), 0),
+    coalesce(sum(case when le.type in ('loss_share', 'loss_absorbed') then le.amount else 0 end), 0)
+    into v_deposited, v_withdrawn, v_profit, v_loss
+    from ledger_entries le
+    where le.party_id = p_party_id and le.deleted_at is null
+      and le.date >= p_period_from and le.date <= p_period_to;
+
+  v_closing := v_opening + v_deposited + v_withdrawn + v_profit + v_loss;
+
+  select coalesce(sum(sub.amt), 0) into v_in_cars
+    from (
+      select cc.amount as amt
+        from car_contributions cc
+        join cars c on c.id = cc.car_id
+        where cc.party_id = p_party_id
+          and cc.deleted_at is null and c.deleted_at is null
+          and not exists (
+            select 1 from car_sales cs
+              where cs.car_id = c.id and cs.deleted_at is null
+                and cs.sold_on <= p_period_to
+          )
+      union all
+      select ce.amount as amt
+        from car_expenses ce
+        join cars c on c.id = ce.car_id
+        where ce.paid_by_party_id = p_party_id
+          and ce.deleted_at is null and c.deleted_at is null
+          and not exists (
+            select 1 from car_sales cs
+              where cs.car_id = c.id and cs.deleted_at is null
+                and cs.sold_on <= p_period_to
+          )
+    ) sub;
+
+  v_free := v_closing - v_in_cars;
+
+  select coalesce(jsonb_agg(row_to_json(cr)), '[]'::jsonb)
+    into v_car_results
+    from (
+      select c.reg_no, c.make, c.model,
+             le.type, sum(le.amount) as amount
+        from ledger_entries le
+        join cars c on c.id = le.car_id
+        where le.party_id = p_party_id and le.deleted_at is null
+          and le.date >= p_period_from and le.date <= p_period_to
+          and le.type in ('profit_share', 'loss_share', 'loss_absorbed')
+        group by c.reg_no, c.make, c.model, le.type
+        order by c.reg_no
+    ) cr;
+
+  return jsonb_build_object(
+    'party_name', v_name,
+    'period_from', p_period_from,
+    'period_to', p_period_to,
+    'opening_total_capital', v_opening,
+    'deposited', v_deposited,
+    'withdrawn', abs(v_withdrawn),
+    'profit', v_profit,
+    'loss', abs(v_loss),
+    'closing_total_capital', v_closing,
+    'in_cars', v_in_cars,
+    'free_balance', v_free,
+    'car_results', v_car_results
+  );
+end;
+$$;
+
+-- ============================================================
+-- Fix: dashboard_summary and company_items_summary need is_owner()
+-- ============================================================
+create or replace function public.dashboard_summary()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_owner() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'cars_available',  (select count(*) from cars where status = 'Available' and deleted_at is null),
+    'cars_reserved',   (select count(*) from cars where status = 'Reserved' and deleted_at is null),
+    'cars_sold',       (select count(*) from cars where status = 'Sold' and deleted_at is null),
+    'money_in_stock',  (select coalesce(sum(cc.amount), 0)
+                        from car_contributions cc
+                        join cars c on c.id = cc.car_id
+                        where c.status in ('Available', 'Reserved') and c.deleted_at is null and cc.deleted_at is null)
+                       +
+                       (select coalesce(sum(ce.amount), 0)
+                        from car_expenses ce
+                        join cars c on c.id = ce.car_id
+                        where c.status in ('Available', 'Reserved') and c.deleted_at is null and ce.deleted_at is null),
+    'sold_this_month', (select count(*)
+                        from car_sales cs
+                        where cs.deleted_at is null
+                          and cs.sold_on >= date_trunc('month', current_date)::date),
+    'ps_available',    (select count(*) from ps_cars where status = 'Available' and deleted_at is null),
+    'ps_sold',         (select count(*) from ps_cars where status = 'Sold' and deleted_at is null),
+    'ps_income',       (select coalesce(sum(final_price - owner_price), 0) from ps_cars where status = 'Sold' and deleted_at is null),
+    'commissions_total', (select coalesce(sum(amount), 0) from commissions where deleted_at is null),
+    'expenses_unpaid', (select coalesce(sum(amount), 0) from office_expenses where paid = false and deleted_at is null),
+    'expenses_paid',   (select coalesce(sum(amount), 0) from office_expenses where paid = true and deleted_at is null),
+    'receivables',     (select coalesce(sum(amount), 0) from receivables_payables where direction = 'receivable' and settled = false and deleted_at is null),
+    'payables',        (select coalesce(sum(amount), 0) from receivables_payables where direction = 'payable' and settled = false and deleted_at is null),
+    'due_expenses',    (select coalesce(jsonb_agg(jsonb_build_object(
+                          'id', oe.id,
+                          'name', oe.name,
+                          'amount', oe.amount,
+                          'due_on', oe.due_on
+                        )), '[]'::jsonb)
+                        from office_expenses oe
+                        where oe.paid = false and oe.deleted_at is null
+                          and oe.due_on <= current_date + interval '7 days'
+                        )
+  );
+end;
+$$;
+
+create or replace function public.company_items_summary()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_owner() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'commissions_total',
+      (select coalesce(sum(amount), 0) from commissions where deleted_at is null),
+    'ps_income',
+      (select coalesce(sum(final_price - owner_price), 0)
+       from ps_cars where status = 'Sold' and deleted_at is null),
+    'receivables_open',
+      (select coalesce(sum(amount), 0)
+       from receivables_payables where direction = 'receivable' and settled = false and deleted_at is null),
+    'payables_open',
+      (select coalesce(sum(amount), 0)
+       from receivables_payables where direction = 'payable' and settled = false and deleted_at is null),
+    'expenses_unpaid',
+      (select coalesce(sum(amount), 0)
+       from office_expenses where paid = false and deleted_at is null),
+    'expenses_paid',
+      (select coalesce(sum(amount), 0)
+       from office_expenses where paid = true and deleted_at is null)
+  );
+end;
+$$;

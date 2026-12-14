@@ -60,15 +60,15 @@ set local role anon;
 set local request.jwt.claims = '{}';
 
 select throws_ok(
-  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, 'buyer'::text, '2024-06-01'::date)$$,
+  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   '42501', null,
   'anon: record_car_sale raises'
 );
 
 select throws_ok(
-  $$select public.recompute_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid)$$,
+  $$select public.edit_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   '42501', null,
-  'anon: recompute_car_sale raises'
+  'anon: edit_car_sale raises'
 );
 
 select throws_ok(
@@ -144,15 +144,15 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999"}';
 
 select throws_ok(
-  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, 'buyer'::text, '2024-06-01'::date)$$,
+  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   'not allowed',
   'non-owner: record_car_sale raises'
 );
 
 select throws_ok(
-  $$select public.recompute_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid)$$,
+  $$select public.edit_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   'not allowed',
-  'non-owner: recompute_car_sale raises'
+  'non-owner: edit_car_sale raises'
 );
 
 select throws_ok(
