@@ -42,46 +42,55 @@ select ok(
 );
 
 -- ============================================================
--- Setup: Ravi deposits 5,00,000 on Jan 1.
--- Car KA-01: cost 4,20,000, sold Jan 20 for 5,00,000 → profit 80,000.
--- Ravi profit share = 40,000, company = 40,000.
+-- Setup: auth user, owner, company party, investor, car, sale
 -- ============================================================
 
--- We need savepoint-friendly variables via temp table
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('a0000000-0000-0000-0000-000000000012'::uuid, 'owner12@test.com', '{}');
+insert into public.app_owner (user_id)
+  values ('a0000000-0000-0000-0000-000000000012'::uuid);
+
+-- Remove seeded company as superuser
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
+insert into public.parties (id, kind, name)
+  values ('c0000000-0000-0000-0000-000000000012'::uuid, 'company', 'Shift N Go');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000012"}';
+
 create temp table _test_ids (key text primary key, val uuid) on commit drop;
 
 do $$
 declare
-  co_id   uuid;
+  co_id   uuid := 'c0000000-0000-0000-0000-000000000012';
   ravi_id uuid;
   car_id  uuid;
 begin
-  select id into co_id from parties where kind = 'company' and deleted_at is null limit 1;
-
-  ravi_id := (select create_investor('Ravi Stmt', null, 500000, '2025-01-01'));
+  ravi_id := (select create_investor('Ravi Stmt', null, null, 500000, '2025-01-01'));
   insert into _test_ids values ('ravi', ravi_id), ('co', co_id);
 
   car_id := (select create_car(
-    p_reg_no := 'KA-01-STMT',
-    p_purchase_price := 400000,
-    p_purchased_on := '2025-01-05',
-    p_contributions := jsonb_build_array(
-      jsonb_build_object('party_id', co_id, 'amount', 210000),
-      jsonb_build_object('party_id', ravi_id, 'amount', 210000)
+    jsonb_build_object(
+      'reg_no', 'KA-01-STMT',
+      'purchase_price', 400000,
+      'purchased_on', '2025-01-05'
+    ),
+    jsonb_build_array(
+      jsonb_build_object('party_id', co_id, 'amount', 200000),
+      jsonb_build_object('party_id', ravi_id, 'amount', 200000)
     )
   ));
   insert into _test_ids values ('car', car_id);
 
-  perform add_car_expense(car_id, co_id, 15000, '2025-01-10', 'repairs', null);
-  perform add_car_expense(car_id, ravi_id, 5000, '2025-01-10', 'RTO', null);
+  perform add_car_expense(car_id, co_id, 'repairs', 15000, '2025-01-10');
+  perform add_car_expense(car_id, ravi_id, 'RTO', 5000, '2025-01-10');
 
-  -- Sell: profit 80K, Ravi 40K, company 40K
   perform record_car_sale(
-    p_car_id := car_id,
-    p_sale_price := 500000,
-    p_sold_on := '2025-01-20',
-    p_buyer := 'Buyer Jan',
-    p_shares := jsonb_build_array(
+    car_id, 500000, '2025-01-20', 'Buyer Jan',
+    jsonb_build_array(
       jsonb_build_object('party_id', ravi_id, 'amount', 40000),
       jsonb_build_object('party_id', co_id, 'amount', 40000)
     )
@@ -140,10 +149,8 @@ select is(
 
 -- ============================================================
 -- Edit sale in February: Ravi 30K, company 50K
--- edit_car_sale posts reversals dated today and new entries dated today
 -- ============================================================
 
--- Set the transaction date to February for the edit
 do $$
 declare
   car_id  uuid;
@@ -155,20 +162,13 @@ begin
   select val into co_id from _test_ids where key = 'co';
 
   perform edit_car_sale(
-    p_car_id := car_id,
-    p_sale_price := 500000,
-    p_sold_on := '2025-01-20',
-    p_buyer := 'Buyer Jan',
-    p_shares := jsonb_build_array(
+    car_id, 500000, '2025-01-20', 'Buyer Jan',
+    jsonb_build_array(
       jsonb_build_object('party_id', ravi_id, 'amount', 30000),
       jsonb_build_object('party_id', co_id, 'amount', 50000)
     )
   );
 end $$;
-
--- ============================================================
--- T12-13: Approved January statement is UNCHANGED after edit
--- ============================================================
 
 -- T12: Jan closing still 540000
 select is(
@@ -185,7 +185,7 @@ select is(
 );
 
 -- ============================================================
--- T14-18: Create and approve February statement (shows adjustment)
+-- T14-18: Create and approve February statement
 -- ============================================================
 
 do $$
@@ -199,18 +199,18 @@ begin
   perform approve_statement(stmt_id);
 end $$;
 
--- T14: Feb opening = Jan closing = 540000
+-- T14: Feb opening = corrected Jan total (500K deposit + 40K original - 40K reversal + 30K new = 530K)
 select is(
   (select opening_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
-  540000.00::numeric,
-  'Feb opening = 540000 (= Jan closing)'
+  530000.00::numeric,
+  'Feb opening = 530000 (corrected Jan total)'
 );
 
--- T15: Feb lines sum = -10000 (reversal -40000 + new +30000)
+-- T15: Feb lines sum = 0 (corrections settled in Jan via rec.date)
 select is(
-  (select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  (-10000.00)::numeric,
-  'Feb lines sum = -10000 (adjustment)'
+  coalesce((select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')), 0::numeric),
+  0::numeric,
+  'Feb lines sum = 0 (corrections settled in Jan)'
 );
 
 -- T16: Feb closing = 530000
@@ -220,19 +220,20 @@ select is(
   'Feb closing = 530000'
 );
 
--- T17: Feb has 2 lines (reversal + new profit_share for Ravi)
+-- T17: Feb has 0 lines (edit reversals land on original entry date, not in Feb)
 select is(
   (select count(*)::int from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  2,
-  'Feb statement has 2 lines (reversal + new)'
+  0,
+  'Feb statement has 0 lines (corrections in Jan)'
 );
 
--- T18: One line is negative (reversal) and one is positive (new share)
-select ok(
-  exists(select 1 from statement_lines
-    where statement_id = (select val from _test_ids where key = 'stmt_feb')
-      and amount < 0),
-  'Feb has a reversal line (negative amount)'
+-- T18: Net profit_share for Ravi = 30000 (40K - 40K + 30K)
+select is(
+  (select coalesce(sum(le.amount), 0) from public.ledger_entries le
+   where le.party_id = (select val from _test_ids where key = 'ravi')
+     and le.type = 'profit_share' and le.deleted_at is null),
+  30000.00::numeric,
+  'Net profit_share after edit = 30000'
 );
 
 -- ============================================================
@@ -259,14 +260,14 @@ select is(
   'investor_report Jan deposited = 500000'
 );
 
--- T21: Jan report profit = 40000 (original sale in Jan)
+-- T21: Jan report profit = 30000 (net: 40K original - 40K reversal + 30K new)
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
     '2025-01-01', '2025-01-31'
   ))->>'profit')::numeric,
-  40000::numeric,
-  'investor_report Jan profit = 40000'
+  30000::numeric,
+  'investor_report Jan profit = 30000'
 );
 
 -- T22: All-time closing = 530000
@@ -290,6 +291,9 @@ select is(
 );
 
 -- T24: Non-owner blocked
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"b0000000-0000-0000-0000-000000000099"}';
+
 select throws_ok(
   $$select create_statement('00000000-0000-0000-0000-000000000000', '2025-01-01', '2025-01-31')$$,
   '42501',

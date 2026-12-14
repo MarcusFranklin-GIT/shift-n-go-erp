@@ -9,10 +9,14 @@ select plan(39);
 -- Setup: create test data as the postgres superuser
 -- ============================================================
 
--- Ensure a company party exists
+-- Remove seeded company so we can insert with known test UUID
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
+-- Company party with known test UUID
 insert into public.parties (id, kind, name)
-  values ('aaaaaaaa-0000-0000-0000-000000000001', 'company', 'Shift N GO')
-  on conflict do nothing;
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'company', 'Shift N GO');
 
 -- Ensure an investor party exists
 insert into public.parties (id, kind, name, phone)
@@ -39,6 +43,11 @@ insert into public.statements (id, party_id, period_from, period_to, status)
   values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002', '2024-01-01', '2024-01-31', 'draft')
   on conflict do nothing;
 
+-- Create auth user first (FK on app_owner requires it)
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('11111111-1111-1111-1111-111111111111'::uuid, 'owner_f1@test.com', '{}')
+  on conflict do nothing;
+
 -- Set the owner for tests
 insert into public.app_owner (id, user_id)
   values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111')
@@ -51,15 +60,15 @@ set local role anon;
 set local request.jwt.claims = '{}';
 
 select throws_ok(
-  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, 'buyer'::text, '2024-06-01'::date)$$,
+  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   '42501', null,
   'anon: record_car_sale raises'
 );
 
 select throws_ok(
-  $$select public.recompute_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid)$$,
+  $$select public.edit_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   '42501', null,
-  'anon: recompute_car_sale raises'
+  'anon: edit_car_sale raises'
 );
 
 select throws_ok(
@@ -135,15 +144,15 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999"}';
 
 select throws_ok(
-  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, 'buyer'::text, '2024-06-01'::date)$$,
+  $$select public.record_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   'not allowed',
   'non-owner: record_car_sale raises'
 );
 
 select throws_ok(
-  $$select public.recompute_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid)$$,
+  $$select public.edit_car_sale('bbbbbbbb-0000-0000-0000-000000000001'::uuid, 500000::numeric, '2024-06-01'::date, 'buyer'::text, '[]'::jsonb)$$,
   'not allowed',
-  'non-owner: recompute_car_sale raises'
+  'non-owner: edit_car_sale raises'
 );
 
 select throws_ok(
@@ -318,7 +327,7 @@ select is(
    where n.nspname = 'public'
      and p.prosecdef = true
      and p.proname not like '\_%'
-     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable')
+     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable', 'is_owner')
      and p.prosrc not like '%is\_owner()%'),
   0,
   'catalog: all public security definer functions (except _ helpers and triggers) call is_owner()'
@@ -331,7 +340,7 @@ select is(
    where n.nspname = 'public'
      and p.prosecdef = true
      and p.proname not like '\_%'
-     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable')
+     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable', 'is_owner')
      and has_function_privilege('anon', p.oid, 'execute')),
   0,
   'catalog: anon has no execute on any public security definer function'

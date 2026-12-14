@@ -9,13 +9,18 @@ insert into auth.users (id, email, raw_user_meta_data)
 insert into public.app_owner (user_id)
   values ('a0000000-0000-0000-0000-000000000010'::uuid);
 
+-- Remove seeded company as superuser (transaction will rollback)
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
+-- Company party with known test UUID
+insert into public.parties (id, kind, name)
+  values ('c0000000-0000-0000-0000-000000000010'::uuid, 'company', 'Shift N Go');
+
 -- Set role to authenticated owner
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000010"}';
-
--- Company party
-insert into public.parties (id, kind, name)
-  values ('c0000000-0000-0000-0000-000000000010'::uuid, 'company', 'Shift N Go');
 
 -- ============================================================
 -- Create investors with deposits (uses F3 functions)
@@ -77,7 +82,7 @@ select is(
 -- Test 8: W1 — block over free balance
 -- Ravi tries 3,50,000 on new car → blocked
 -- ============================================================
-select throws_ok(
+select throws_like(
   format(
     'select public.create_car(
        ''{"reg_no":"KA-02","purchase_price":350000,"purchased_on":"2025-01-20"}''::jsonb,
@@ -86,15 +91,14 @@ select throws_ok(
        ))',
     (select id from parties where name = 'Ravi')
   ),
-  null,
-  'Ravi has only',
+  'Ravi has only%',
   'W1: Ravi blocked at 3,50,000 (only 3,00,000 free)'
 );
 
 -- ============================================================
 -- Test 9: funding must sum to purchase price
 -- ============================================================
-select throws_ok(
+select throws_like(
   format(
     'select public.create_car(
        ''{"reg_no":"KA-03","purchase_price":300000,"purchased_on":"2025-01-20"}''::jsonb,
@@ -102,8 +106,7 @@ select throws_ok(
          jsonb_build_object(''party_id'', ''c0000000-0000-0000-0000-000000000010'', ''amount'', 100000)
        ))'
   ),
-  null,
-  'funding',
+  'funding%',
   'funding that does not sum to purchase price is blocked'
 );
 
@@ -162,7 +165,7 @@ select ok(
 -- ============================================================
 -- Test 15: add_car_contribution with free-balance check
 -- ============================================================
-select throws_ok(
+select throws_like(
   format(
     'select public.add_car_contribution(
        (select id from cars where reg_no = ''KA-04''),
@@ -170,8 +173,7 @@ select throws_ok(
        400000)',
     (select id from parties where name = 'Ravi')
   ),
-  null,
-  'Ravi has only',
+  'Ravi has only%',
   'add_car_contribution blocks investor over free balance'
 );
 
@@ -230,19 +232,18 @@ update cars set status = 'Sold', updated_at = now()
   where reg_no = 'KA-04';
 reset "app.in_sale_fn";
 
-select throws_ok(
+select throws_like(
   format(
     'select public.add_car_contribution(
        (select id from cars where reg_no = ''KA-04''),
        ''c0000000-0000-0000-0000-000000000010'',
        50000)'
   ),
-  null,
-  'sold car',
+  '%sold%',
   'add_car_contribution blocked on sold car'
 );
 
-select throws_ok(
+select throws_like(
   format(
     'select public.add_car_expense(
        (select id from cars where reg_no = ''KA-04''),
@@ -250,16 +251,14 @@ select throws_ok(
        ''Polish'',
        5000)'
   ),
-  null,
-  'sold car',
+  '%sold%',
   'add_car_expense blocked on sold car'
 );
 
 -- Test 22: protect_car_fields trigger blocks changing purchase_price
-select throws_ok(
+select throws_like(
   'update cars set purchase_price = 999999 where reg_no = ''KA-01''',
-  null,
-  'purchase_price cannot be changed',
+  'purchase_price cannot be changed%',
   'trigger blocks changing purchase_price'
 );
 

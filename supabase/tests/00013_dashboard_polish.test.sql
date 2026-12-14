@@ -15,6 +15,16 @@ select ok(
   'dashboard_summary function exists (extended)'
 );
 
+-- Set up owner auth context
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('a0000000-0000-0000-0000-000000000013'::uuid, 'owner13@test.com', '{}')
+  on conflict do nothing;
+insert into public.app_owner (user_id)
+  values ('a0000000-0000-0000-0000-000000000013'::uuid)
+  on conflict do nothing;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-000000000013"}';
+
 -- T4: dashboard_summary includes new keys
 do $$
 declare
@@ -46,23 +56,21 @@ end $$;
 select pass('dashboard_summary does not expose confidential data');
 
 -- T6-8: generate_due_office_expenses
+-- Insert template as owner via RLS (owner_only policy allows all)
 do $$
 declare
   v_tmpl_id uuid;
   v_count int;
 begin
-  -- Create a template
   insert into office_expense_templates (name, amount, day_of_month)
     values ('Test Rent', 25000, 1)
     returning id into v_tmpl_id;
 
-  -- Generate: should create 1 expense
   v_count := (select generate_due_office_expenses());
   if v_count <> 1 then
     raise exception 'T6 FAIL: expected 1 expense generated, got %', v_count;
   end if;
 
-  -- Idempotent: second call should create 0
   v_count := (select generate_due_office_expenses());
   if v_count <> 0 then
     raise exception 'T7 FAIL: expected 0 (idempotent), got %', v_count;
@@ -91,6 +99,9 @@ end $$;
 select pass('company_items_summary includes generated expense total');
 
 -- T10: Non-owner blocked
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"b0000000-0000-0000-0000-000000000099"}';
+
 select throws_ok(
   $$select generate_due_office_expenses()$$,
   '42501',
