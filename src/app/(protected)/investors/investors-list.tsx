@@ -14,14 +14,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/app";
 
 export function InvestorsList({ initialData }: { initialData: Party[] }) {
   const [open, setOpen] = useState(false);
@@ -46,51 +40,48 @@ export function InvestorsList({ initialData }: { initialData: Party[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Investors</h1>
-          <p className="text-sm text-muted-foreground">
-            {initialData.length} investor{initialData.length !== 1 && "s"}
-          </p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button onClick={handleNew} />}>Add Investor</DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editItem ? "Edit Investor" : "New Investor"}</DialogTitle>
-            </DialogHeader>
-            <InvestorForm item={editItem} onDone={handleClose} />
-          </DialogContent>
-        </Dialog>
-      </div>
+      <PageHeader
+        title="Investors"
+        action={
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button size="sm" onClick={handleNew} />}>
+              <Plus size={16} className="mr-1" />
+              Add investor
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editItem ? "Edit investor" : "New investor"}</DialogTitle>
+              </DialogHeader>
+              <InvestorForm item={editItem} onDone={handleClose} />
+            </DialogContent>
+          </Dialog>
+        }
+      />
 
       {initialData.length === 0 ? (
-        <p className="text-muted-foreground">No investors yet.</p>
+        <div className="rounded-lg border bg-card p-8 text-center">
+          <p className="text-muted-foreground">No investors yet. Add your first investor to get started.</p>
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Notes</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {initialData.map((inv) => (
-              <TableRow key={inv.id}>
-                <TableCell className="font-medium">{inv.name}</TableCell>
-                <TableCell>{inv.phone ?? "—"}</TableCell>
-                <TableCell>{inv.notes ?? "—"}</TableCell>
-                <TableCell>
-                  <Button variant="ghost" size="sm" onClick={() => handleEdit(inv)}>
-                    Edit
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div className="flex flex-col gap-2">
+          {initialData.map((inv) => (
+            <button
+              key={inv.id}
+              onClick={() => handleEdit(inv)}
+              className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 text-left hover:border-primary/30 transition-colors"
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-sm">{inv.name}</p>
+                {inv.phone && (
+                  <p className="text-xs text-muted-foreground">{inv.phone}</p>
+                )}
+              </div>
+              {inv.notes && (
+                <span className="text-xs text-muted-foreground truncate max-w-[150px]">{inv.notes}</span>
+              )}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -131,18 +122,18 @@ function InvestorForm({ item, onDone }: { item: Party | null; onDone: () => void
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label>Name</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+        <Input value={name} onChange={(e) => setName(e.target.value)} required className="text-[16px]" />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Phone</Label>
-        <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="text-[16px]" />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Notes</Label>
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} className="text-[16px]" />
       </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? "Saving…" : item ? "Update" : "Add Investor"}
+      <Button type="submit" disabled={loading} className="min-h-[44px]">
+        {loading ? "Saving…" : item ? "Update" : "Add investor"}
       </Button>
     </form>
   );
