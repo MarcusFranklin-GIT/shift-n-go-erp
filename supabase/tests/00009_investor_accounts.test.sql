@@ -2,7 +2,7 @@
 -- Based on worked examples W1, W7, W8 from docs/fix-plan.md
 
 begin;
-select plan(20);
+select plan(19);
 
 -- ============================================================
 -- Setup: create test data as superuser, set owner

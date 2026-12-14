@@ -169,7 +169,7 @@ begin
     where car_id = p_car_id and ref = v_sale.id::text and deleted_at is null
   loop
     insert into ledger_entries (party_id, car_id, type, amount, date, ref)
-      values (rec.party_id, p_car_id, rec.type, -rec.amount, current_date, v_sale.id::text);
+      values (rec.party_id, p_car_id, rec.type, -rec.amount, rec.date, v_sale.id::text);
   end loop;
 
   if v_abs_result > 0 then
@@ -407,3 +407,49 @@ begin
   );
 end;
 $$;
+
+-- ============================================================
+-- Re-apply anon lockdown: functions created after F1 may still
+-- have default PUBLIC execute.  Blanket revoke then re-grant.
+-- ============================================================
+revoke execute on all functions in schema public from public, anon;
+
+-- is_owner needs both authenticated and anon (RLS policies call it)
+grant execute on function public.is_owner() to authenticated, anon;
+
+-- Trigger helpers need authenticated to fire
+grant execute on function public.audit_trigger_fn() to authenticated;
+grant execute on function public.audit_log_immutable() to authenticated;
+
+-- All UI-facing RPCs: authenticated only
+grant execute on function public.create_investor(text, text, text, numeric, date) to authenticated;
+grant execute on function public.record_investor_deposit(uuid, numeric, date, text) to authenticated;
+grant execute on function public.record_investor_withdrawal(uuid, numeric, date, text) to authenticated;
+grant execute on function public.investor_position(uuid) to authenticated;
+grant execute on function public.investor_positions() to authenticated;
+grant execute on function public.investors_with_free_balance() to authenticated;
+grant execute on function public.create_car(jsonb, jsonb) to authenticated;
+grant execute on function public.add_car_expense(uuid, uuid, text, numeric, date, text) to authenticated;
+grant execute on function public.add_car_contribution(uuid, uuid, numeric, date) to authenticated;
+grant execute on function public.remove_car_contribution(uuid) to authenticated;
+grant execute on function public.update_car_contribution(uuid, numeric) to authenticated;
+grant execute on function public.remove_car_expense(uuid) to authenticated;
+grant execute on function public.update_car_expense(uuid, numeric, text, text) to authenticated;
+grant execute on function public.car_capital_summary(uuid) to authenticated;
+grant execute on function public.preview_car_sale(uuid, numeric, jsonb) to authenticated;
+grant execute on function public.record_car_sale(uuid, numeric, date, text, jsonb) to authenticated;
+grant execute on function public.edit_car_sale(uuid, numeric, date, text, jsonb) to authenticated;
+grant execute on function public.record_ps_sale(uuid, numeric) to authenticated;
+grant execute on function public.cancel_ps_sale(uuid) to authenticated;
+grant execute on function public.record_confidential_profit(numeric, date, uuid, text) to authenticated;
+grant execute on function public.list_confidential_profits() to authenticated;
+grant execute on function public.remove_confidential_profit(uuid) to authenticated;
+grant execute on function public.create_statement(uuid, date, date) to authenticated;
+grant execute on function public.approve_statement(uuid) to authenticated;
+grant execute on function public.investor_report(uuid, date, date) to authenticated;
+grant execute on function public.record_payout(uuid, numeric, date) to authenticated;
+grant execute on function public.investor_balances() to authenticated;
+grant execute on function public.dashboard_summary() to authenticated;
+grant execute on function public.company_items_summary() to authenticated;
+grant execute on function public.company_earnings_private() to authenticated;
+grant execute on function public.generate_due_office_expenses() to authenticated;

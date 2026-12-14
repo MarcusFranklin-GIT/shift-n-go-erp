@@ -199,18 +199,18 @@ begin
   perform approve_statement(stmt_id);
 end $$;
 
--- T14: Feb opening = Jan closing = 540000
+-- T14: Feb opening = corrected Jan total (500K deposit + 40K original - 40K reversal + 30K new = 530K)
 select is(
   (select opening_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
-  540000.00::numeric,
-  'Feb opening = 540000 (= Jan closing)'
+  530000.00::numeric,
+  'Feb opening = 530000 (corrected Jan total)'
 );
 
--- T15: Feb lines sum = -10000 (reversal -40000 + new +30000)
+-- T15: Feb lines sum = 0 (corrections settled in Jan via rec.date)
 select is(
-  (select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  (-10000.00)::numeric,
-  'Feb lines sum = -10000 (adjustment)'
+  coalesce((select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')), 0::numeric),
+  0::numeric,
+  'Feb lines sum = 0 (corrections settled in Jan)'
 );
 
 -- T16: Feb closing = 530000
@@ -220,19 +220,20 @@ select is(
   'Feb closing = 530000'
 );
 
--- T17: Feb has 2 lines (reversal + new profit_share for Ravi)
+-- T17: Feb has 0 lines (edit reversals land on original entry date, not in Feb)
 select is(
   (select count(*)::int from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  2,
-  'Feb statement has 2 lines (reversal + new)'
+  0,
+  'Feb statement has 0 lines (corrections in Jan)'
 );
 
--- T18: One line is negative (reversal) and one is positive (new share)
-select ok(
-  exists(select 1 from statement_lines
-    where statement_id = (select val from _test_ids where key = 'stmt_feb')
-      and amount < 0),
-  'Feb has a reversal line (negative amount)'
+-- T18: Net profit_share for Ravi = 30000 (40K - 40K + 30K)
+select is(
+  (select coalesce(sum(le.amount), 0) from public.ledger_entries le
+   where le.party_id = (select val from _test_ids where key = 'ravi')
+     and le.type = 'profit_share' and le.deleted_at is null),
+  30000.00::numeric,
+  'Net profit_share after edit = 30000'
 );
 
 -- ============================================================
@@ -259,14 +260,14 @@ select is(
   'investor_report Jan deposited = 500000'
 );
 
--- T21: Jan report profit = 40000 (original sale in Jan)
+-- T21: Jan report profit = 30000 (net: 40K original - 40K reversal + 30K new)
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
     '2025-01-01', '2025-01-31'
   ))->>'profit')::numeric,
-  40000::numeric,
-  'investor_report Jan profit = 40000'
+  30000::numeric,
+  'investor_report Jan profit = 30000'
 );
 
 -- T22: All-time closing = 530000

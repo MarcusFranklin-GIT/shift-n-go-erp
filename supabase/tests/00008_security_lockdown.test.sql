@@ -327,7 +327,7 @@ select is(
    where n.nspname = 'public'
      and p.prosecdef = true
      and p.proname not like '\_%'
-     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable')
+     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable', 'is_owner')
      and p.prosrc not like '%is\_owner()%'),
   0,
   'catalog: all public security definer functions (except _ helpers and triggers) call is_owner()'
@@ -340,7 +340,7 @@ select is(
    where n.nspname = 'public'
      and p.prosecdef = true
      and p.proname not like '\_%'
-     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable')
+     and p.proname not in ('audit_trigger_fn', 'audit_log_immutable', 'is_owner')
      and has_function_privilege('anon', p.oid, 'execute')),
   0,
   'catalog: anon has no execute on any public security definer function'
