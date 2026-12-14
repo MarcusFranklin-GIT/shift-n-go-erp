@@ -73,8 +73,6 @@ export interface Car {
   purchase_price: number;
   listed_price: number | null;
   status: CarStatus;
-  profit_pct_company: number;
-  loss_pct_company: number;
   purchased_on: string;
   created_at: string;
   deleted_at: string | null;

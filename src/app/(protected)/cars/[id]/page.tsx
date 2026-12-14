@@ -7,6 +7,7 @@ import type {
   CarExpense,
   CarSale,
   CapitalSummaryRow,
+  InvestorFreeBalance,
   LedgerEntry,
   Party,
 } from "@/lib/types";
@@ -15,7 +16,7 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const supabase = await createClient();
 
-  const [carRes, contribRes, expenseRes, summaryRes, partiesRes, saleRes, ledgerRes] =
+  const [carRes, contribRes, expenseRes, summaryRes, companyRes, investorsRes, saleRes, ledgerRes] =
     await Promise.all([
       supabase.from("cars").select("*").eq("id", id).is("deleted_at", null).single<Car>(),
       supabase
@@ -36,10 +37,10 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
       supabase
         .from("parties")
         .select("*")
+        .eq("kind", "company")
         .is("deleted_at", null)
-        .order("kind")
-        .order("name")
-        .returns<Party[]>(),
+        .single<Party>(),
+      supabase.rpc("investors_with_free_balance"),
       supabase
         .from("car_sales")
         .select("*")
@@ -64,7 +65,8 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
       contributions={contribRes.data ?? []}
       expenses={expenseRes.data ?? []}
       capitalSummary={(summaryRes.data ?? []) as CapitalSummaryRow[]}
-      parties={partiesRes.data ?? []}
+      company={companyRes.data!}
+      investors={(investorsRes.data ?? []) as InvestorFreeBalance[]}
       sale={saleRes.data ?? null}
       ledgerEntries={ledgerRes.data ?? []}
     />
