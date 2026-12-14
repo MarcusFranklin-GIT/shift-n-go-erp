@@ -1,0 +1,45 @@
+# Shift N GO ERP: design brief (fills in ui-contract.md section 27)
+# Everything in ui-contract §1–§26 applies unless this file or docs/design/README.md says otherwise.
+# Values marked "editable" are first picks, not decisions. Change them here, then in src/app/globals.css.
+
+product:            Owner-only ERP for a used-car dealership in India that tracks cars, investor funding, sales, profit splits and expenses.
+audience:           One owner/admin (for now), mostly on a phone at the showroom or on the move, then on a laptop for reports and statements.
+primary_job:        Record a car's money (purchase, funding, expenses, sale and split) correctly, and see at a glance where every rupee is.
+platforms:          RESPONSIVE WEB (mobile-first; installable PWA optional later)
+personality:        calm, precise, trustworthy
+density:            COMFORTABLE on phone; slightly more compact tables on laptop (lg and up)
+
+brand_color:        "#0F766E"   # deep teal (Tailwind teal-700). Editable. Must pass 4.5:1 with white text.
+neutral_family:     cool         # slate-like greys; matches teal
+status_colors:      success green, warning amber, danger red, info blue; profit shown in success, loss in danger, always with a +/− sign (never colour alone)
+type_family_ui:     Geist        # already loaded in src/app/layout.tsx. Editable.
+type_family_alt:    NONE         # Geist Mono only for codes (registration numbers, IDs), not labels
+numerals:           tabular-nums for every money and count column
+type_scale_ratio:   1.2
+radius_character:   SOFT         # --radius 0.5rem; smaller on inputs/badges, larger on sheets. Editable.
+elevation_style:    FLAT/BORDERED  # borders and surface tints; shadow only on popovers, sheets and dialogs
+motion_character:   MINIMAL      # 150–200ms fades/slides for sheets and toasts; nothing on page load
+
+icon_set:           lucide-react (already installed; no other icon library)
+icon_grid:          24
+icon_stroke:        2PX
+illustration_style: NONE
+chart_needs:        CATEGORICAL 2–6 (company vs investors, expense categories) + SEQUENTIAL (monthly profit). Always with a table alternative.
+haptics:            NO           # not applicable (web)
+sound:              NO           # not applicable
+shortcuts:          BASIC        # "/" focuses search, Esc closes sheets, Enter submits forms. No command palette.
+print_export:       PDF (investor statements, owner approves before sending) + CSV (lists and reports)
+sensitive_data:     PII + PAYMENTS  # investor names/phones/balances; confidential profit is owner-only, masked by default, never in investor views or the general dashboard
+onboarding_style:   BLANK-SLATE ONLY  # each empty list explains itself and offers the first action (e.g. "Add your first car"); no tours
+
+stack:              Next.js 16 App Router + React 19 + TypeScript / Tailwind CSS v4 (CSS variables in src/app/globals.css) / shadcn/ui (base-nova style, Base UI primitives) + lucide-react; Supabase backend
+theme_modes:        BOTH (light default; dark follows the system, with a toggle)
+locales:            en-IN only, RTL NO. Currency INR with Indian digit grouping (₹12,34,567.00). Dates in Asia/Calcutta, shown as 14 Dec 2026.
+accessibility_bar:  WCAG 2.2 AA
+
+not_applicable:     # sections to skip; see docs/design/README.md
+  - ui-contract §9 haptics and sound
+  - ui-contract §13.4 command palette, §17.3 product tours
+  - ui-contract §20 and ux-reference §18 i18n/RTL beyond en-IN formatting
+  - ux-reference §8.2–8.6 native platform conventions, §15 AI interfaces
+  - sign-up, OTP and multi-session management (single owner login only)

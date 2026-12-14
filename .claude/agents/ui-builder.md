@@ -14,6 +14,7 @@ Implement exactly the step you are given. Reuse existing components in `componen
 - Never total money in the browser; read totals from SQL views.
 - zod validation; profit% + investor% must equal 100.
 - Mobile-first, plain shadcn components, no new UI libraries.
+- Follow `docs/design/project-profile.yaml` and `docs/design/README.md`; tokens only, build empty/loading/error/loaded states, sentence case.
 - Verify: `pnpm lint --quiet && pnpm typecheck 2>&1 | tail -n 20`.
 
 Reply in at most 10 lines: files changed, check result.
