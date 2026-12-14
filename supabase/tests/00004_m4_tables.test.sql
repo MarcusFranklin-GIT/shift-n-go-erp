@@ -35,8 +35,8 @@ select ok(
   'car_contributions has RLS enabled'
 );
 select ok(
-  exists(select 1 from pg_policies where tablename = 'car_contributions' and policyname = 'owner_only'),
-  'car_contributions has owner_only policy'
+  exists(select 1 from pg_policies where tablename = 'car_contributions' and policyname in ('owner_only', 'owner_select_only')),
+  'car_contributions has owner policy'
 );
 select ok(
   exists(select 1 from information_schema.triggers where event_object_table = 'car_contributions' and trigger_name = 'audit_car_contributions'),
@@ -49,8 +49,8 @@ select ok(
   'car_expenses has RLS enabled'
 );
 select ok(
-  exists(select 1 from pg_policies where tablename = 'car_expenses' and policyname = 'owner_only'),
-  'car_expenses has owner_only policy'
+  exists(select 1 from pg_policies where tablename = 'car_expenses' and policyname in ('owner_only', 'owner_select_only')),
+  'car_expenses has owner policy'
 );
 select ok(
   exists(select 1 from information_schema.triggers where event_object_table = 'car_expenses' and trigger_name = 'audit_car_expenses'),

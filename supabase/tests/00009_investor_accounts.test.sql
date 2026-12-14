@@ -7,6 +7,9 @@ select plan(20);
 -- ============================================================
 -- Setup: create test data as superuser, set owner
 -- ============================================================
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('11111111-1111-1111-1111-111111111111'::uuid, 'owner_f3@test.com', '{}')
+  on conflict do nothing;
 insert into public.app_owner (id, user_id)
   values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111')
   on conflict do nothing;

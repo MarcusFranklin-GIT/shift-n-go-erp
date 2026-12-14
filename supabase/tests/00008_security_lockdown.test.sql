@@ -39,6 +39,11 @@ insert into public.statements (id, party_id, period_from, period_to, status)
   values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002', '2024-01-01', '2024-01-31', 'draft')
   on conflict do nothing;
 
+-- Create auth user first (FK on app_owner requires it)
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('11111111-1111-1111-1111-111111111111'::uuid, 'owner_f1@test.com', '{}')
+  on conflict do nothing;
+
 -- Set the owner for tests
 insert into public.app_owner (id, user_id)
   values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111')

@@ -9,13 +9,18 @@ insert into auth.users (id, email, raw_user_meta_data)
 insert into public.app_owner (user_id)
   values ('a0000000-0000-0000-0000-000000000010'::uuid);
 
+-- Remove seeded company as superuser (transaction will rollback)
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
+
+-- Company party with known test UUID
+insert into public.parties (id, kind, name)
+  values ('c0000000-0000-0000-0000-000000000010'::uuid, 'company', 'Shift N Go');
+
 -- Set role to authenticated owner
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000010"}';
-
--- Company party
-insert into public.parties (id, kind, name)
-  values ('c0000000-0000-0000-0000-000000000010'::uuid, 'company', 'Shift N Go');
 
 -- ============================================================
 -- Create investors with deposits (uses F3 functions)

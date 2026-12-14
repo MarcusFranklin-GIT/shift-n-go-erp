@@ -9,12 +9,17 @@ insert into auth.users (id, email, raw_user_meta_data)
 insert into public.app_owner (user_id)
   values ('a0000000-0000-0000-0000-000000000011'::uuid);
 
-set local role authenticated;
-set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000011"}';
+-- Remove seeded company as superuser (transaction will rollback)
+delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
+delete from public.parties where kind = 'company' and deleted_at is null;
 
--- Company
+-- Company with known test UUID
 insert into public.parties (id, kind, name)
   values ('c0000000-0000-0000-0000-000000000011'::uuid, 'company', 'Shift N Go');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000011"}';
 
 -- Ravi: 5,00,000 deposit
 select ok(

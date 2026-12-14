@@ -7,8 +7,8 @@ select ok(
   'statements has RLS enabled'
 );
 select ok(
-  exists(select 1 from pg_policies where tablename = 'statements' and policyname = 'owner_only'),
-  'statements has owner_only policy'
+  exists(select 1 from pg_policies where tablename = 'statements' and policyname in ('owner_only', 'owner_select_only')),
+  'statements has owner policy'
 );
 select ok(
   exists(select 1 from information_schema.triggers where event_object_table = 'statements' and trigger_name = 'audit_statements'),
@@ -33,13 +33,22 @@ select ok(
   'dashboard_summary function exists'
 );
 
+-- Set up owner auth context for functional tests
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('a0000000-0000-0000-0000-00000000cc07'::uuid, 'owner_m7@test.com', '{}')
+  on conflict do nothing;
+insert into public.app_owner (user_id)
+  values ('a0000000-0000-0000-0000-00000000cc07'::uuid)
+  on conflict do nothing;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000cc07"}';
+
 -- Dashboard summary does NOT include confidential data
 do $$
 declare
   v_summary jsonb;
 begin
   v_summary := (select dashboard_summary());
-  -- Verify no confidential key exists
   if v_summary ? 'confidential' then
     raise exception 'dashboard_summary must not include confidential data';
   end if;
@@ -48,25 +57,20 @@ end $$;
 select pass('dashboard_summary does not expose confidential data');
 
 -- Payout creates negative ledger entry
+-- Use create_investor (F3 function) to properly set up investor with deposit
 do $$
 declare
-  co uuid;
-  inv_id uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  inv_id uuid;
 begin
-  select id into co from parties where kind = 'company' and deleted_at is null;
-
-  insert into parties (id, kind, name) values (inv_id, 'investor', 'Test Investor');
-
-  -- Give investor a balance via a fake capital_return entry
-  insert into ledger_entries (party_id, type, amount, date, ref)
-    values (inv_id, 'capital_return', 100000, '2024-06-01', 'test');
+  inv_id := public.create_investor('Test Investor M7', null, null, 100000, '2024-06-01');
+  perform set_config('test.m7_inv_id', inv_id::text, true);
 
   perform record_payout(inv_id, 50000, '2024-07-01');
 end $$;
 
 select is(
   (select sum(amount) from ledger_entries
-   where party_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and deleted_at is null),
+   where party_id = current_setting('test.m7_inv_id')::uuid and deleted_at is null),
   50000.00::numeric,
   'payout reduces investor balance correctly'
 );
@@ -75,15 +79,15 @@ select is(
 do $$
 declare
   stmt_id uuid;
+  inv_id uuid := current_setting('test.m7_inv_id')::uuid;
 begin
-  insert into statements (id, party_id, period_from, period_to, status)
-    values (gen_random_uuid(), 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2024-01-01', '2024-06-30', 'draft')
-    returning id into stmt_id;
+  stmt_id := public.create_statement(inv_id, '2024-01-01', '2024-06-30');
   perform approve_statement(stmt_id);
+  perform set_config('test.m7_stmt_id', stmt_id::text, true);
 end $$;
 
 select is(
-  (select status from statements where deleted_at is null limit 1),
+  (select status from statements where id = current_setting('test.m7_stmt_id')::uuid),
   'approved',
   'approve_statement sets status to approved'
 );

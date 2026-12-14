@@ -63,6 +63,16 @@ select ok(
 );
 
 -- 7. Recording creates a ledger entry with type 'confidential'
+-- Need owner context since security lockdown (F1) added is_owner() checks
+insert into auth.users (id, email, raw_user_meta_data)
+  values ('a0000000-0000-0000-0000-00000000cc06'::uuid, 'owner_m6@test.com', '{}')
+  on conflict do nothing;
+insert into public.app_owner (user_id)
+  values ('a0000000-0000-0000-0000-00000000cc06'::uuid)
+  on conflict do nothing;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000cc06"}';
+
 do $$
 declare
   v_id uuid;
