@@ -50,6 +50,7 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
         .from("ledger_entries")
         .select("*")
         .eq("car_id", id)
+        .neq("type", "confidential")
         .is("deleted_at", null)
         .order("type")
         .returns<LedgerEntry[]>(),
