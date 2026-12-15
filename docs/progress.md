@@ -17,3 +17,4 @@ One short entry per session, newest last. Written by `/handoff`.
 - 2026-12-15 · Company capital Cash and Bank (`docs/plans/capital-cash-bank.md`): steps 1-7 (tests, migrations, UI, docs) written, not committed; screens not checked in a browser; `supabase test db` and lint/typecheck still to run.
 - 2026-12-14 · Company capital (`docs/plans/capital.md`): migration, pgTAP C1-C10, `/capital` UI and docs written, not committed. Next: verify lint, typecheck, `supabase test db`, manual C1/C7/C8; apply CLAUDE.md golden rule 3 wording.
 - 2026-12-15 · Edit car sale fix (`docs/plans/bug-edit-car-sale.md`): migration and UI (entry date, prefilled shares, current-share Distribution) written, not committed; not checked in a browser.
+- 2026-12-15 · Tests no longer need an empty DB (`docs/plans/bug-tests-need-empty-db.md`): clean-slate block in all 18 pgTAP files, sample seed script, seeded CI job; 494 pass on empty and seeded DB locally, CI job not yet run; not committed.
