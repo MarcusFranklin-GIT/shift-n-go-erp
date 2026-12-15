@@ -9,18 +9,21 @@ export default async function ReceivablesPayablesPage() {
       .from("receivables_payables")
       .select("*")
       .is("deleted_at", null)
-      .order("created_at", { ascending: false })
+      .order("settled")
+      .order("due_on", { nullsFirst: false })
       .returns<ReceivablePayable[]>(),
     supabase.rpc("company_items_summary"),
   ]);
 
-  const summary = (summaryRes.data ?? {}) as CompanyItemsSummary;
+  if (dataRes.error || summaryRes.error) throw new Error("Could not load receivables and payables");
+
+  const summary = summaryRes.data as CompanyItemsSummary;
 
   return (
     <RPList
-      initialData={dataRes.data ?? []}
-      totalReceivable={Number(summary.receivables_open ?? 0)}
-      totalPayable={Number(summary.payables_open ?? 0)}
+      entries={dataRes.data ?? []}
+      totalReceivable={summary.receivables_open}
+      totalPayable={summary.payables_open}
     />
   );
 }

@@ -1,0 +1,272 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import type { InvestorFreeBalance } from "@/lib/types";
+import { formatINR, toRupeeString } from "@/lib/format";
+import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
+import { todayIST } from "@/lib/date";
+import { Button } from "@/components/ui/button";
+import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
+import { Alert } from "@/components/app/alert";
+import { FormActions } from "@/components/app/form-actions";
+import { FormDrawer } from "@/components/app/form-drawer";
+import { DateField, MoneyField, TextField } from "@/components/app/form-field";
+import { Section } from "@/components/app/section";
+import { SelectField } from "@/components/app/select-field";
+import { SurfaceCard } from "@/components/app/surface-card";
+import { useAction } from "@/components/app/use-action";
+
+export interface AddCarData {
+  company: { id: string; name: string };
+  investors: InvestorFreeBalance[];
+}
+
+interface InvestorRow {
+  key: number;
+  partyId: string;
+  amount: string;
+}
+
+/** The one add-car form: a drawer on the cars list, a plain page at /cars/new. */
+export function AddCarForm({
+  company,
+  investors,
+  drawer,
+}: AddCarData & { drawer?: { open: boolean; onOpenChange: (open: boolean) => void } }) {
+  const router = useRouter();
+  const [regNo, setRegNo] = useState("");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [purchasePrice, setPurchasePrice] = useState("");
+  const [listedPrice, setListedPrice] = useState("");
+  const [purchasedOn, setPurchasedOn] = useState(() => todayIST());
+  const [rows, setRows] = useState<InvestorRow[]>([]);
+  // null = follow the remainder.
+  const [companyTyped, setCompanyTyped] = useState<string | null>(null);
+  const [companySplit, setCompanySplit] = useState(EMPTY_SPLIT);
+  const [submitted, setSubmitted] = useState(false);
+  // Stays true while navigating to the new car, so it cannot be created twice.
+  const [created, setCreated] = useState(false);
+  const { run, pending, error } = useAction({ refresh: false });
+
+  const price = typedPaise(purchasePrice);
+  const invested = rows.reduce((sum, row) => sum + typedPaise(row.amount), 0);
+  const companyAmount =
+    companyTyped ?? (price - invested > 0 ? fromPaise(price - invested) : "");
+  const funded = invested + typedPaise(companyAmount);
+  const remaining = price - funded;
+
+  const used = new Set(rows.map((row) => row.partyId));
+  const unused = investors.filter((inv) => !used.has(inv.party_id));
+
+  const errors = {
+    price: amountError(purchasePrice),
+    listed: amountError(listedPrice, false),
+    company: companyTyped?.trim() ? amountError(companyTyped, false) : undefined,
+    year: year && !/^(19|20)\d{2}$/.test(year) ? "Enter a 4-digit year" : undefined,
+    date: purchasedOn ? undefined : "Choose a date",
+  };
+  const rowsValid = rows.every((row) => !amountError(row.amount, false));
+  const companyPays = typedPaise(companyAmount) > 0;
+  const splitValid = !companyPays || !splitError(companySplit, companyAmount);
+  const valid = splitValid && rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
+  const show = (message: string | undefined) => (submitted ? message : undefined);
+
+  function updateRow(key: number, patch: Partial<InvestorRow>) {
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  async function submit() {
+    setSubmitted(true);
+    if (!valid || created) return;
+    const funding = [{ partyId: company.id, amount: companyAmount }, ...rows]
+      .filter((row) => typedPaise(row.amount) > 0)
+      .map((row) => {
+        const { cash, bank } = splitValues(companySplit);
+        return {
+          party_id: row.partyId,
+          amount: toRupeeString(row.amount),
+          ...(row.partyId === company.id && cash !== null && { cash, bank }),
+        };
+      });
+
+    let carId = "";
+    const message = await run(async () => {
+      const result = await createClient().rpc("create_car", {
+        p_car: {
+          reg_no: regNo.trim() || null,
+          make: make.trim() || null,
+          model: model.trim() || null,
+          year: year ? Number(year) : null,
+          purchase_price: toRupeeString(purchasePrice),
+          listed_price: listedPrice.trim() ? toRupeeString(listedPrice) : null,
+          purchased_on: purchasedOn,
+        },
+        p_funding: funding,
+      });
+      carId = result.data as string;
+      return result;
+    });
+    if (message === null) {
+      setCreated(true);
+      router.push(`/cars/${carId}`);
+    }
+  }
+
+  const fields = (
+    <>
+      <Section title="Car details">
+        <div className="grid grid-cols-2 gap-4">
+          <TextField label="Registration no." value={regNo} onChange={(e) => setRegNo(e.target.value)} />
+          <TextField
+            label="Year"
+            inputMode="numeric"
+            value={year}
+            error={show(errors.year)}
+            onChange={(e) => setYear(e.target.value)}
+          />
+          <TextField label="Make" value={make} onChange={(e) => setMake(e.target.value)} />
+          <TextField label="Model" value={model} onChange={(e) => setModel(e.target.value)} />
+          <MoneyField
+            label="Purchase price"
+            value={purchasePrice}
+            error={show(errors.price)}
+            onChange={(e) => setPurchasePrice(e.target.value)}
+          />
+          <MoneyField
+            label="Listed price"
+            value={listedPrice}
+            error={show(errors.listed)}
+            onChange={(e) => setListedPrice(e.target.value)}
+          />
+        </div>
+        <DateField
+          label="Purchased on"
+          value={purchasedOn}
+          error={show(errors.date)}
+          onChange={(e) => setPurchasedOn(e.target.value)}
+        />
+      </Section>
+
+      <Section title="Funding">
+        <MoneyField
+          label={`${company.name} (company) amount`}
+          hint={companyTyped === null ? "Filled with what investors do not cover" : undefined}
+          error={show(errors.company)}
+          value={companyAmount}
+          onChange={(e) => setCompanyTyped(e.target.value)}
+        />
+        {companyTyped !== null && (
+          <Button type="button" variant="outline" className="h-11" onClick={() => setCompanyTyped(null)}>
+            Fill the remainder
+          </Button>
+        )}
+        {companyPays && (
+          <CashBankSplit total={companyAmount} value={companySplit} onChange={setCompanySplit} />
+        )}
+
+        {rows.map((row, index) => (
+          <SurfaceCard key={row.key} className="flex flex-col gap-3">
+            <SelectField
+              label={`Investor ${index + 1}`}
+              value={row.partyId}
+              onValueChange={(partyId) => updateRow(row.key, { partyId })}
+              options={investors
+                .filter((inv) => inv.party_id === row.partyId || !used.has(inv.party_id))
+                .map((inv) => ({
+                  value: inv.party_id,
+                  label: `${inv.party_name} (${formatINR(inv.free_balance, false)} free)`,
+                }))}
+            />
+            <MoneyField
+              label={`Investor ${index + 1} amount`}
+              value={row.amount}
+              error={show(amountError(row.amount, false))}
+              onChange={(e) => updateRow(row.key, { amount: e.target.value })}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11"
+              onClick={() => setRows(rows.filter((r) => r.key !== row.key))}
+            >
+              <Trash2 />
+              Remove investor {index + 1}
+            </Button>
+          </SurfaceCard>
+        ))}
+
+        {unused.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() =>
+              setRows([
+                ...rows,
+                {
+                  key: rows.reduce((max, r) => Math.max(max, r.key), 0) + 1,
+                  partyId: unused[0].party_id,
+                  amount: "",
+                },
+              ])
+            }
+          >
+            <Plus />
+            Add investor
+          </Button>
+        )}
+
+        {price > 0 && (
+          <Alert tone={remaining === 0 ? "success" : submitted ? "danger" : "warning"}>
+            {remaining === 0
+              ? `Funding matches the purchase price (${formatPaise(funded)})`
+              : remaining > 0
+                ? `${formatPaise(remaining)} still to fund`
+                : `${formatPaise(-remaining)} over the purchase price`}
+          </Alert>
+        )}
+      </Section>
+    </>
+  );
+
+  if (drawer) {
+    return (
+      <FormDrawer
+        {...drawer}
+        title="Add car"
+        submitLabel="Create car"
+        pendingLabel="Creating…"
+        pending={pending || created}
+        error={error}
+        onSubmit={submit}
+      >
+        {fields}
+      </FormDrawer>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      className="flex flex-col gap-6"
+    >
+      {fields}
+      {error && <Alert tone="danger">{error}</Alert>}
+      <FormActions
+        submitLabel="Create car"
+        pendingLabel="Creating…"
+        pending={pending || created}
+        onCancel={() => router.push("/cars")}
+      />
+    </form>
+  );
+}

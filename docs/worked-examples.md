@@ -61,7 +61,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - In February the dealer edits the split to Ravi 30,000 / company 50,000.
 - The sale date is inside Ravi's approved period, so the default entry date is **today** (IST).
 - Ledger: reversing rows (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000), all dated the entry date.
-- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000, and closes at 5,30,000. No "Adjustment" label.
+- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000 (the reversal is labelled "Adjustment" on screen), and closes at 5,30,000.
 - Payouts from the 5,00,000 sale: Ravi 2,35,000, company 2,65,000.
 
 **W10. Company-only items (no investor effect)**
@@ -90,6 +90,9 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W15. No future dates** (today = the date in India)
 - Record or edit with a sale date after today: BLOCKED "Sale date cannot be in the future." Entry date after today: BLOCKED "Entry date cannot be in the future." Today itself is allowed.
 - At 2025-02-28 19:00 UTC, today in India is 2025-03-01.
+- Edit checks: a party left out of the shares takes 0 and is still checked. Arun deposits 1,00,000 into a car with company 1,00,000. Sold 2,40,000, all 40,000 to Arun. Arun withdraws 1,40,000. Edit the price to 2,00,000 (break-even) → **BLOCKED**: Arun's total capital would be −40,000, even though Arun has no new share.
+- A loss edit: Meena deposits 1,00,000 into a car with company 3,00,000. Sold 2,80,000 (loss 1,20,000): Meena 60,000, company 60,000 → total capital 40,000. Edit to Meena 80,000 / company 40,000 → **allowed**: total capital 20,000, free 20,000, no warning.
+
 
 ## Company capital
 

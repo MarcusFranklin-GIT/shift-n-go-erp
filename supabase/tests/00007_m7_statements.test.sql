@@ -21,8 +21,8 @@ select ok(
   'approve_statement function exists'
 );
 select ok(
-  exists(select 1 from pg_proc where proname = 'record_payout'),
-  'record_payout function exists'
+  not exists(select 1 from pg_proc where proname = 'record_payout'),
+  'record_payout function is dropped'
 );
 select ok(
   exists(select 1 from pg_proc where proname = 'investor_balances'),
@@ -56,7 +56,7 @@ end $$;
 
 select pass('dashboard_summary does not expose confidential data');
 
--- Payout creates negative ledger entry
+-- Withdrawal (payout) creates negative ledger entry
 -- Use create_investor (F3 function) to properly set up investor with deposit
 do $$
 declare
@@ -65,7 +65,7 @@ begin
   inv_id := public.create_investor('Test Investor M7', null, null, 100000, '2024-06-01');
   perform set_config('test.m7_inv_id', inv_id::text, true);
 
-  perform record_payout(inv_id, 50000, '2024-07-01');
+  perform record_investor_withdrawal(inv_id, 50000, '2024-07-01', null);
 end $$;
 
 select is(

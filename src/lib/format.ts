@@ -44,25 +44,44 @@ export function parseINR(input: string): number {
   return Number.isNaN(n) ? 0 : n;
 }
 
-/** Strict typed amount: null unless it is a non-negative rupee value with at most 2 decimals. */
-export function parseAmount(input: string): number | null {
-  const cleaned = input.replace(/[₹,\s]/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const n = Number(cleaned);
-  return n <= 999999999999.99 ? n : null;
-}
-
 export function formatDate(date: string): string {
   return new Date(date).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 }
 
-/** Today in India as YYYY-MM-DD (for date inputs and DB dates). */
-export function todayIST(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+// Plain digits, Indian grouping (4,00,000) or thousands grouping (400,000); up to 2 decimals.
+const RUPEE_INPUT = /^(\d+|\d{1,2}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/;
+
+/**
+ * Typed amount -> numeric string for an RPC ("4,00,000" -> "400000"), or null when invalid.
+ * Never goes through a float. Zero is allowed; negatives only with `allowNegative`.
+ */
+export function toRupeeString(
+  input: string,
+  { allowNegative = false }: { allowNegative?: boolean } = {},
+): string | null {
+  let text = input.trim();
+  const negative = text.startsWith("-");
+  if (negative) {
+    if (!allowNegative) return null;
+    text = text.slice(1);
+  }
+  text = text.replace(/^₹\s*/, "");
+  if (!RUPEE_INPUT.test(text)) return null;
+  const value = text.replace(/,/g, "").replace(/^0+(?=\d)/, "");
+  // numeric(14,2) holds at most 12 digits before the point.
+  if (value.split(".")[0].length > 12) return null;
+  return negative && /[1-9]/.test(value) ? `-${value}` : value;
+}
+
+/** `toRupeeString` as a number, for sums in whole paise; null when invalid. */
+export function parseAmount(input: string): number | null {
+  const value = toRupeeString(input);
+  return value === null ? null : Number(value);
 }
 
 export function formatDateTime(value: string): string {
@@ -75,3 +94,5 @@ export function formatDateTime(value: string): string {
     minute: "2-digit",
   });
 }
+
+export { todayIST } from "./date";

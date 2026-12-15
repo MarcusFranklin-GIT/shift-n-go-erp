@@ -14,12 +14,9 @@ export default async function ParkSellPage() {
     supabase.rpc("company_items_summary"),
   ]);
 
-  const summary = (summaryRes.data ?? {}) as CompanyItemsSummary;
+  if (dataRes.error || summaryRes.error) throw new Error("Could not load park and sell cars");
 
-  return (
-    <ParkSellList
-      initialData={dataRes.data ?? []}
-      totalIncome={Number(summary.ps_income ?? 0)}
-    />
-  );
+  const summary = summaryRes.data as CompanyItemsSummary;
+
+  return <ParkSellList cars={dataRes.data ?? []} totalIncome={summary.ps_income} />;
 }

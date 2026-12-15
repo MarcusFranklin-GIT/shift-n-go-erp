@@ -1,22 +1,14 @@
-import { createClient } from "@/lib/supabase/server";
-import { NewCarForm } from "./new-car-form";
-import type { InvestorFreeBalance } from "@/lib/types";
+import { PageHeader } from "@/components/app/page-header";
+import { AddCarForm } from "../add-car-form";
+import { loadAddCarData } from "../load-add-car";
 
 export default async function NewCarPage() {
-  const supabase = await createClient();
+  const data = await loadAddCarData();
 
-  const [companyRes, investorsRes] = await Promise.all([
-    supabase
-      .from("parties")
-      .select("id, name")
-      .eq("kind", "company")
-      .is("deleted_at", null)
-      .single<{ id: string; name: string }>(),
-    supabase.rpc("investors_with_free_balance"),
-  ]);
-
-  const company = companyRes.data!;
-  const investors = (investorsRes.data ?? []) as InvestorFreeBalance[];
-
-  return <NewCarForm company={company} investors={investors} />;
+  return (
+    <div className="max-w-lg">
+      <PageHeader title="Add car" backHref="/cars" backLabel="Cars" />
+      <AddCarForm {...data} />
+    </div>
+  );
 }

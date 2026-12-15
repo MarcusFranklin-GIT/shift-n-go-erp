@@ -111,9 +111,9 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$select public.record_payout('aaaaaaaa-0000-0000-0000-000000000002'::uuid, 1000::numeric, '2024-01-01'::date)$$,
+  $$select public.record_investor_withdrawal('aaaaaaaa-0000-0000-0000-000000000002'::uuid, 1000::numeric, '2024-01-01'::date, null::text)$$,
   '42501', null,
-  'anon: record_payout raises'
+  'anon: record_investor_withdrawal raises'
 );
 
 select throws_ok(
@@ -195,9 +195,9 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$select public.record_payout('aaaaaaaa-0000-0000-0000-000000000002'::uuid, 1000::numeric, '2024-01-01'::date)$$,
+  $$select public.record_investor_withdrawal('aaaaaaaa-0000-0000-0000-000000000002'::uuid, 1000::numeric, '2024-01-01'::date, null::text)$$,
   'not allowed',
-  'non-owner: record_payout raises'
+  'non-owner: record_investor_withdrawal raises'
 );
 
 select throws_ok(

@@ -1,23 +1,40 @@
+import Link from "next/link";
+import type { Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
+import { SurfaceCard } from "./surface-card";
 
 interface StatCardProps {
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
+  tone?: Tone;
+  href?: string;
   className?: string;
 }
 
-export function StatCard({ label, value, sub, className }: StatCardProps) {
-  return (
-    <div
+export function StatCard({ label, value, sub, tone, href, className }: StatCardProps) {
+  const card = (
+    <SurfaceCard
+      tone={tone}
       className={cn(
-        "rounded-lg border bg-card p-4 flex flex-col gap-1",
+        "flex flex-col gap-1",
+        href && "h-full transition-colors group-hover:border-ring",
         className,
       )}
     >
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className="text-xl font-semibold tabular-nums">{value}</span>
       {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
-    </div>
+    </SurfaceCard>
+  );
+
+  if (!href) return card;
+  return (
+    <Link
+      href={href}
+      className="group block rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {card}
+    </Link>
   );
 }

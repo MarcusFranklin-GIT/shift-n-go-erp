@@ -1,7 +1,7 @@
 # Plan: bug-edit-car-sale
 
 **Goal:** sale edits follow rule 5 and W9: reversing rows then new rows on an owner-selectable **entry date**; edit checks and the edit preview no longer count the old shares; no future dates.
-**Done when:** `00016_edit_car_sale` and the rewritten `00012` pass with the whole suite; W6 re-split is no longer blocked; the edit dialog prefills the shares and the entry date; feature docs updated.
+**Done when:** `00017_edit_car_sale` and the rewritten `00012` pass with the whole suite; W6 re-split is no longer blocked; the edit dialog prefills the shares and the entry date; feature docs updated.
 
 ## Owner decisions (final, they replace the earlier recommendations Q1-Q6)
 1. Edit sale has a user-selectable **entry date**, used for reversal rows, new ledger rows **and** company capital entries. Default = the sale date in the form.
@@ -20,7 +20,7 @@
 6. UI: `cars/[id]/page.tsx` never loads `car_sale_shares`; `SaleForm` shares start `{}`; "Distribution" lists every ledger row.
 
 ## Signatures (builders: use these exactly)
-New migration `supabase/migrations/20261224000000_fix_edit_car_sale.sql`.
+New migration `supabase/migrations/20261225000000_fix_edit_car_sale.sql`.
 
 ```sql
 -- today in India; invoker, stable
@@ -72,7 +72,7 @@ Screens: `/cars/[id]` sale section, `/statements`, `/capital`. Tables: `car_sale
 
 ## Steps
 1. **Done:** worked examples (`docs/worked-examples.md`, `docs/fix-plan.md` section 7: rule 5, W9, W11-W15, C4).
-2. **Done:** failing `supabase/tests/00016_edit_car_sale.test.sql`; `00012` T14-T23 rewritten.
+2. **Done:** failing `supabase/tests/00017_edit_car_sale.test.sql`; `00012` T14-T23 rewritten.
 3. **db-builder:** the migration above. Check: tests green (without resetting the owner's database; apply with `supabase migration up`).
 4. **ui-builder:** `cars/[id]/page.tsx` loads `car_sale_shares` for the active sale at `sale.version`; `car-detail.tsx` passes `initialShares` to `SaleForm` (company still fills the remainder), adds the Entry date input and `max` dates; "Distribution" shows current shares only. Check: `pnpm typecheck`, `pnpm lint`; the edit dialog opens with the old shares and Confirm is enabled without retyping.
 5. **small-edit:** `docs/features/car-sale.md` (remove fixed issues, add behaviour and change log), `capital.md` (car sale row date: sale date, edits: entry date), `statement-detail.md`, `docs/progress.md`; "dated today" in `.claude/skills/profit-engine` is stale.

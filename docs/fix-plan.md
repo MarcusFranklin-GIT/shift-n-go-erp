@@ -50,7 +50,7 @@ Stack (confirmed by the code): **Next.js 16 App Router + React 19 + TypeScript**
 
 Key tables today: `app_owner`, `audit_log`, `parties` (company row + investors), `cars` (has `profit_pct_company`, `loss_pct_company`), `car_contributions`, `car_expenses`, `car_sales`, `ledger_entries`, `private.confidential_profits`, `statements`, `ps_cars`, `commissions`, `office_expense_templates`, `office_expenses`, `receivables_payables`.
 
-Key SQL functions today: `is_owner()`, `car_capital_summary()`, `_distribute_sale()`, `record_car_sale()`, `recompute_car_sale()`, `record_ps_sale()`, `cancel_ps_sale()`, `record_confidential_profit()`, `list_confidential_profits()`, `remove_confidential_profit()`, `approve_statement()`, `record_payout()`, `investor_balances()`, `dashboard_summary()`.
+Key SQL functions today: `is_owner()`, `car_capital_summary()`, `_distribute_sale()`, `record_car_sale()`, `recompute_car_sale()`, `record_ps_sale()`, `cancel_ps_sale()`, `record_confidential_profit()`, `list_confidential_profits()`, `remove_confidential_profit()`, `approve_statement()`, `investor_balances()`, `dashboard_summary()`.
 
 **Assume the hosted database holds test data only.** If you find real business data, stop and ask the owner before any migration that drops or rewrites it.
 
@@ -191,7 +191,7 @@ New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.
   - Ledger types: add `deposit`, `withdrawal`. Keep `profit_share`, `loss_share`. Stop using `capital_in`, `capital_return`, `reinvest`, `loss_absorbed`, `payout`, `confidential` for new rows (keep them in the check constraint for old rows, or clean old test data in the migration after confirming it is test data).
   - `create_investor(name, phone, notes, initial_amount, date)` → party + `deposit` entry.
   - `record_investor_deposit(party_id, amount, date, note)`.
-  - `record_investor_withdrawal(party_id, amount, date, note)`: locks the party row (`select ... for update`), requires amount ≤ free balance. Replaces `record_payout` (keep `record_payout` as a thin wrapper or drop it and update `statements-list.tsx`).
+  - `record_investor_withdrawal(party_id, amount, date, note)`: locks the party row (`select ... for update`), requires amount ≤ free balance. Replaces the old payout function, which is dropped.
   - `investor_position(party_id)` and `investor_positions()` returning deposited, withdrawn, profit, loss, total_capital, in_cars, free_balance, net_value. Replaces `investor_balances()`.
   - `investors_with_free_balance()` for the car dropdown (free_balance > 0).
 - **UI:** investor list and detail page per section 5.
@@ -217,7 +217,7 @@ New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.
   - New table `car_sale_shares (id, sale_id, party_id, amount numeric(14,2) check (amount >= 0), version int)` with RLS select-only.
   - `preview_car_sale(car_id, sale_price, shares jsonb)` → cost, result, per-party share, each investor's new total capital and free balance, `warnings[]`, `errors[]`. No writes.
   - `record_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: same checks as preview, raises on any error. Posts one `profit_share` (+) or `loss_share` (−) ledger row per party with a non-zero share. Sets status Sold.
-  - `edit_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: posts reversing rows for the current version, then new rows, dated the entry date (3.3); bumps `version`. Same checks.
+  - `edit_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb, ..., entry_date)`: for each party whose signed share changes, posts a reversing row (its current net), then the new row, dated the entry date (3.3); bumps `version`. Same checks.
   - Drop `_distribute_sale` and `recompute_car_sale`.
   - Checks: shares only for the company and parties with money in the car; each ≥ 0 and ≤ |result|; sum = |result| exactly; result = 0 means no shares; company-only car gets everything automatically; after posting, **no investor total capital < 0** (else raise with the investor name and the most they can take). Lock the involved party rows.
 - **UI:** Sale tab per section 5, with the last field auto-filling, live preview from `preview_car_sale`, red block messages, amber warnings for negative free balance.
@@ -291,7 +291,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - In February the dealer edits the split to Ravi 30,000 / company 50,000.
 - The sale date is inside Ravi's approved period, so the default entry date is **today** (IST).
 - Ledger: reversing rows (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000), all dated the entry date.
-- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000, and closes at 5,30,000. No "Adjustment" label.
+- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000, and closes at 5,30,000 (the reversal is labelled "Adjustment" on screen).
 - Payouts from the 5,00,000 sale: Ravi 2,35,000, company 2,65,000.
 
 **W10. Company-only items (no investor effect)**

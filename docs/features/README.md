@@ -38,6 +38,4 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues
-- Form labels are not linked to inputs (`<Label>` without `htmlFor`) outside the login form.
-- Any default date still built with `toISOString()` (UTC) shows yesterday before 05:30 IST; use `todayIST()`.
-- `e2e/full-flow.spec.ts` uses labels and button names the UI does not have (for example "Registration number" vs "Registration no."), and CI does not run it.
+- CI does not run `e2e/full-flow.spec.ts`.

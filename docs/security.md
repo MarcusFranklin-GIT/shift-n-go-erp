@@ -1,6 +1,6 @@
 # Security notes
 
-> The 2026-12-14 review findings were addressed in milestone F1. Still **not built**: owner MFA and the private PDF Storage bucket. Old `record_payout()` is still callable (see `features/statements.md`).
+> The 2026-12-14 review findings were addressed in milestone F1. Still **not built**: owner MFA and the private PDF Storage bucket. The old `record_payout()` is dropped (`20261224000000`).
 
 The database itself refuses anyone who is not the owner, so a bug in the website cannot leak data.
 

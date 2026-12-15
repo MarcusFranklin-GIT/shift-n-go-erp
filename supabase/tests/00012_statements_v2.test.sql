@@ -155,7 +155,7 @@ select is(
 );
 
 -- ============================================================
--- Edit sale in February: Ravi 30K, company 50K
+-- Edit sale later (today): Ravi 30K, company 50K
 -- ============================================================
 
 do $$
@@ -184,7 +184,7 @@ set constraints all deferred;
 select is(
   (select closing_total_capital from statements where id = (select val from _test_ids where key = 'stmt_jan')),
   540000.00::numeric,
-  'Jan closing unchanged after Feb edit'
+  'Jan closing unchanged after later edit'
 );
 
 -- T13: Jan lines count still 2

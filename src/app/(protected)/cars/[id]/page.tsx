@@ -17,9 +17,16 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const supabase = await createClient();
 
-  const [carRes, contribRes, expenseRes, summaryRes, companyRes, investorsRes, saleRes] =
+  const carRes = await supabase
+    .from("cars")
+    .select("*")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle<Car>();
+  if (!carRes.data) notFound();
+
+  const [contribRes, expenseRes, summaryRes, costRes, companyRes, investorsRes, saleRes] =
     await Promise.all([
-      supabase.from("cars").select("*").eq("id", id).is("deleted_at", null).single<Car>(),
       supabase
         .from("car_contributions")
         .select("*")
@@ -35,6 +42,8 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
         .order("date", { ascending: false })
         .returns<CarExpense[]>(),
       supabase.rpc("car_capital_summary", { p_car_id: id }),
+      // Only `cost` is used: it is the SQL total of all money in the car.
+      supabase.rpc("preview_car_sale", { p_car_id: id, p_sale_price: 1 }),
       supabase
         .from("parties")
         .select("*")
@@ -50,22 +59,27 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
         .maybeSingle<CarSale>(),
     ]);
 
-  if (!carRes.data) notFound();
+  const sale = saleRes.data ?? null;
+  const sharesRes = sale
+    ? await supabase
+        .from("car_sale_shares")
+        .select("*")
+        .eq("sale_id", sale.id)
+        .eq("version", sale.version)
+        .returns<CarSaleShare[]>()
+    : null;
 
-  // The current shares of the sale, and its profit or loss from SQL (for the sign).
-  const sale = saleRes.data;
-  const [sharesRes, resultRes] = sale
-    ? await Promise.all([
-        supabase
-          .from("car_sale_shares")
-          .select("*")
-          .eq("sale_id", sale.id)
-          .eq("version", sale.version)
-          .returns<CarSaleShare[]>(),
-        supabase.rpc("preview_car_sale", { p_car_id: id, p_sale_price: sale.sale_price, p_shares: [] }),
-      ])
-    : [null, null];
-  const loadError = sharesRes?.error?.message ?? resultRes?.error?.message ?? null;
+  const error = [
+    contribRes,
+    expenseRes,
+    summaryRes,
+    costRes,
+    companyRes,
+    investorsRes,
+    saleRes,
+    sharesRes,
+  ].find((res) => res?.error)?.error;
+  if (error) throw new Error(error.message);
 
   return (
     <CarDetail
@@ -73,12 +87,11 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
       contributions={contribRes.data ?? []}
       expenses={expenseRes.data ?? []}
       capitalSummary={(summaryRes.data ?? []) as CapitalSummaryRow[]}
+      totalCost={(costRes.data as SalePreview).cost}
       company={companyRes.data!}
       investors={(investorsRes.data ?? []) as InvestorFreeBalance[]}
-      sale={sale ?? null}
+      sale={sale}
       saleShares={sharesRes?.data ?? []}
-      saleResult={Number((resultRes?.data as SalePreview | null)?.result ?? 0)}
-      saleLoadError={loadError}
     />
   );
 }

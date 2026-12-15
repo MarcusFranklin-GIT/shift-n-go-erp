@@ -1,174 +1,183 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import type { CompanyCapitalAccounts, DashboardSummary, InvestorBalance } from "@/lib/types";
-import { formatDate, todayIST } from "@/lib/format";
-import { PageHeader, StatCard, Money } from "@/components/app";
+import { Alert } from "@/components/app/alert";
+import { Drawer } from "@/components/app/drawer";
+import { EmptyState } from "@/components/app/empty-state";
+import { ListCard } from "@/components/app/list-card";
+import { Money } from "@/components/app/money";
+import { PageHeader } from "@/components/app/page-header";
+import { Section } from "@/components/app/section";
+import { StatCard } from "@/components/app/stat-card";
+import { useDialog } from "@/components/app/use-dialog";
 import { SplitConfirmForm } from "@/components/cash-bank-split";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { todayIST } from "@/lib/date";
+import { formatDate } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import type { CompanyCapitalAccounts, DashboardSummary, InvestorPosition } from "@/lib/types";
+import { useRouter } from "next/navigation";
+
+type DueExpense = DashboardSummary["due_expenses"][number];
 
 export function DashboardView({
-  summary,
-  investorBalances,
   capital,
+  summary: s,
+  investors,
+  remindersFailed,
 }: {
+  /** null when it could not be loaded. */
   capital: CompanyCapitalAccounts | null;
   summary: DashboardSummary;
-  investorBalances: InvestorBalance[];
+  investors: InvestorPosition[];
+  remindersFailed: boolean;
 }) {
+  const paying = useDialog<DueExpense>();
   const router = useRouter();
-  const [paying, setPaying] = useState<DashboardSummary["due_expenses"][number] | null>(null);
-  const s = summary;
-  const dueExpenses = s.due_expenses ?? [];
+  const today = todayIST();
+  const dueExpenses = [...(s.due_expenses ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on));
 
-  function markedPaid() {
-    setPaying(null);
-    router.refresh();
-  }
+  const money = (amount: number) => <Money amount={amount} decimals={false} />;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Home" />
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Home" className="pb-0" />
 
-      <Link href="/capital" className="block rounded-lg transition-colors hover:bg-accent/50">
+      {remindersFailed && (
+        <Alert tone="warning">
+          This month&apos;s expense reminders could not be created. Reload the page to try again.
+        </Alert>
+      )}
+
+      <StatCard
+        href="/capital"
+        label="Company capital"
+        value={capital === null ? "—" : <Money amount={capital.total} />}
+        sub={
+          capital === null ? (
+            "Could not load. Open to try again."
+          ) : (
+            <>
+              <span className="block">
+                Cash <Money amount={capital.cash} />
+              </span>
+              <span className="block">
+                Bank <Money amount={capital.bank} />
+              </span>
+              <span className="block">View the capital log</span>
+            </>
+          )
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Company capital"
-          value={capital === null ? "—" : <Money amount={capital.total} />}
+          href="/cars"
+          label="Cars in stock"
+          value={`${s.cars_available} available`}
           sub={
-            capital === null ? (
-              "Could not load. Open to try again."
-            ) : (
-              <>
-                <span className="block">
-                  Cash <Money amount={capital.cash} />
-                </span>
-                <span className="block">
-                  Bank <Money amount={capital.bank} />
-                </span>
-                <span className="block">View the capital log</span>
-              </>
-            )
+            <>
+              {s.cars_reserved} reserved · {money(s.money_in_stock)} invested
+            </>
           }
         />
-      </Link>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard href="/cars" label="Sold this month" value={s.sold_this_month} sub={`${s.cars_sold} sold in total`} />
         <StatCard
-          label="Cars in stock"
-          value={`${Number(s.cars_available)} avail · ${Number(s.cars_reserved)} res`}
-          sub={<><Money amount={Number(s.money_in_stock)} decimals={false} /> invested</>}
+          href="/park-sell"
+          label="Park & sell income"
+          value={money(s.ps_income)}
+          sub={`${s.ps_available} available · ${s.ps_sold} sold`}
         />
+        <StatCard href="/commissions" label="Commissions" value={money(s.commissions_total)} />
         <StatCard
-          label="Sold this month"
-          value={String(Number(s.sold_this_month))}
-          sub={`${Number(s.cars_sold)} total sold`}
-        />
-        <StatCard
-          label="Park & Sell"
-          value={`${Number(s.ps_available)} avail · ${Number(s.ps_sold)} sold`}
-          sub={<>Income: <Money amount={Number(s.ps_income)} decimals={false} /></>}
-        />
-        <StatCard
-          label="Commissions"
-          value={<Money amount={Number(s.commissions_total)} decimals={false} />}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
+          href="/expenses"
           label="Expenses unpaid"
-          value={<Money amount={Number(s.expenses_unpaid)} decimals={false} />}
+          value={money(s.expenses_unpaid)}
+          tone={Number(s.expenses_unpaid) > 0 ? "warning" : "neutral"}
         />
-        <StatCard
-          label="Expenses paid"
-          value={<Money amount={Number(s.expenses_paid)} decimals={false} />}
-        />
-        <StatCard
-          label="Receivables"
-          value={<Money amount={Number(s.receivables)} decimals={false} />}
-        />
-        <StatCard
-          label="Payables"
-          value={<Money amount={Number(s.payables)} decimals={false} />}
-        />
+        <StatCard href="/expenses" label="Expenses paid" value={money(s.expenses_paid)} />
+        <StatCard href="/receivables-payables" label="To receive" value={money(s.receivables)} />
+        <StatCard href="/receivables-payables" label="To pay" value={money(s.payables)} />
       </div>
 
       {dueExpenses.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Due expenses — Paid?</h2>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {dueExpenses.map((exp) => (
-              <div
-                key={exp.id}
-                className="flex items-center justify-between rounded-lg border bg-card px-4 py-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{exp.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    <Money amount={Number(exp.amount)} decimals={false} className="text-xs" />
-                    {" · due "}
-                    {formatDate(exp.due_on)}
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setPaying(exp)}>
-                  Paid
-                </Button>
-              </div>
+        <Section title="Due expenses">
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {dueExpenses.map((expense) => (
+              <li key={expense.id}>
+                <ListCard
+                  title={expense.name}
+                  subtitle={`${expense.due_on < today ? "Overdue since" : "Due"} ${formatDate(expense.due_on)}`}
+                  value={<Money amount={expense.amount} />}
+                  tone={expense.due_on < today ? "warning" : "neutral"}
+                  actions={
+                    <Button variant="outline" className="h-11" onClick={() => paying.show(expense)}>
+                      Mark paid
+                    </Button>
+                  }
+                />
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Section>
       )}
 
-      <Dialog open={!!paying} onOpenChange={(o) => !o && setPaying(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Mark {paying?.name} paid</DialogTitle>
-          </DialogHeader>
-          {paying && (
-            <SplitConfirmForm
-              total={String(paying.amount)}
-              action="Mark paid"
-              onDone={markedPaid}
-              write={({ cash, bank }) =>
-                createClient()
-                  .from("office_expenses")
-                  .update({
-                    paid: true,
-                    paid_on: todayIST(),
-                    cash_amount: cash,
-                    bank_amount: bank,
-                    updated_at: new Date().toISOString(),
-                  })
-                  .eq("id", paying.id)
-              }
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <div className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">Investor balances</h2>
-        {investorBalances.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">No investors yet.</p>
-        ) : (
-          <div className="flex flex-col divide-y rounded-lg border bg-card">
-            {investorBalances.map((inv) => (
-              <Link
-                key={inv.party_id}
-                href={`/investors/${inv.party_id}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-accent/50 transition-colors"
-              >
-                <span className="text-sm font-medium">{inv.party_name}</span>
-                <Money amount={Number(inv.balance)} className="text-sm" />
+      <Section title="Investor total capital">
+        {investors.length === 0 ? (
+          <EmptyState
+            message="No investors yet."
+            action={
+              <Link href="/investors" className={buttonVariants({ className: "h-11 px-4" })}>
+                Add an investor
               </Link>
+            }
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {investors.map((investor) => (
+              <li key={investor.party_id}>
+                <ListCard
+                  href={`/investors/${investor.party_id}`}
+                  title={investor.party_name}
+                  value={<Money amount={investor.total_capital} />}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </Section>
+
+      <Drawer
+        open={paying.open}
+        onOpenChange={paying.onOpenChange}
+        title="Mark expense as paid"
+        description={paying.item && `${paying.item.name}, recorded as paid today.`}
+      >
+        {paying.item && (
+          <SplitConfirmForm
+            key={paying.item.id}
+            total={String(paying.item.amount)}
+            action="Mark paid"
+            onDone={() => {
+              paying.close();
+              router.refresh();
+            }}
+            write={({ cash, bank }) =>
+              createClient()
+                .from("office_expenses")
+                .update({
+                  paid: true,
+                  paid_on: todayIST(),
+                  cash_amount: cash,
+                  bank_amount: bank,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", paying.item!.id)
+                .eq("paid", false)
+            }
+          />
+        )}
+      </Drawer>
     </div>
   );
 }

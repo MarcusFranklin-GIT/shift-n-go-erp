@@ -1,23 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import { DashboardView } from "./dashboard-view";
-import type { CompanyCapitalAccounts, DashboardSummary, InvestorBalance } from "@/lib/types";
+import type { CompanyCapitalAccounts, DashboardSummary, InvestorPosition } from "@/lib/types";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  await supabase.rpc("generate_due_office_expenses");
+  const generated = await supabase.rpc("generate_due_office_expenses");
 
-  const [summaryRes, balancesRes, capitalRes] = await Promise.all([
+  const [summaryRes, positionsRes, capitalRes] = await Promise.all([
     supabase.rpc("dashboard_summary"),
-    supabase.rpc("investor_balances"),
+    supabase.rpc("investor_positions"),
     supabase.rpc("company_capital_accounts"),
   ]);
+
+  if (summaryRes.error || positionsRes.error) throw new Error("Could not load the dashboard");
 
   return (
     <DashboardView
       capital={((capitalRes.data ?? []) as CompanyCapitalAccounts[])[0] ?? null}
-      summary={(summaryRes.data ?? {}) as DashboardSummary}
-      investorBalances={(balancesRes.data ?? []) as InvestorBalance[]}
+      summary={summaryRes.data as DashboardSummary}
+      investors={(positionsRes.data ?? []) as InvestorPosition[]}
+      remindersFailed={!!generated.error}
     />
   );
 }

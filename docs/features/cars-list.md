@@ -1,12 +1,12 @@
 # Cars list
 **Route:** `/cars`
-**Files:** `src/app/(protected)/cars/{page,cars-list}.tsx`
+**Files:** `src/app/(protected)/cars/{page,cars-list,add-car-form,load-add-car}`
 
 ## Today
-Card grid of non-deleted cars, newest first: year/make/model, reg no, status chip, Company or Investor, purchase price. "Add car" button. Empty state.
+Non-deleted cars, newest first (cards on phone, table on laptop): car, reg no, funded by, status, purchase price. "Add car" opens the add-car drawer. Empty, loading and error states.
 
 ## Data
-Select from `cars`.
+`cars`; for the drawer the company party and `investors_with_free_balance()`; `create_car()`.
 
 ## Rules
 - `cars.kind` comes from the funding at creation (`company_owned` or `investor_funded`).
@@ -18,3 +18,4 @@ Select from `cars`.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
+- 2026-12-14: shared components; Add car opens in a drawer.

@@ -1,11 +1,13 @@
 # Login and app shell
 **Routes:** `/login`, `/auth/callback`, `/` (redirects to `/dashboard`), `/more`
-**Files:** `src/app/login/*`, `src/app/auth/callback/route.ts`, `src/middleware.ts`, `src/lib/supabase/*`, `src/app/(protected)/{layout,sidebar-nav,sign-out-button}.tsx`, `src/app/(protected)/more/page.tsx`, `src/components/app/bottom-nav.tsx`
+**Files:** `src/app/login/*`, `src/app/auth/callback/route.ts`, `src/middleware.ts`, `src/lib/supabase/*`, `src/app/(protected)/{layout,sign-out-button}.tsx`, `src/app/(protected)/more/page.tsx`, `src/components/app/{app-shell,sidebar,bottom-nav}.tsx`, `src/lib/nav.ts`
 
 ## Today
 - Email and password sign in. No sign up.
-- Middleware sends signed-out users to `/login`; the protected layout also requires a row in `app_owner`.
-- Phone: bottom bar Home, Cars, Investors, Money (goes to Commissions), More. Laptop (lg+): sidebar with all screens.
+- Middleware sends signed-out users to `/login`; the protected layout also requires a row in `app_owner`. A signed-in non-owner lands on `/login?error=not_owner` with a message and Sign out.
+- `/auth/callback` only redirects to a path on this site.
+- Signed-in screens share a loading skeleton and an error state with retry.
+- Phone: sticky header with Sign out; bottom bar Home, Cars, Investors, Commissions, More (More is highlighted on the screens it lists). `/more` lists the screens without a bottom tab. Laptop (lg+): sticky sidebar with all screens.
 - [Capital](capital.md) (`/capital`) is in the sidebar and on More.
 
 ## Data
@@ -13,13 +15,14 @@
 
 ## Rules
 - Only the owner gets in; the database enforces it, not just the layout.
-- A new screen is added to `sidebar-nav.tsx` and, if not a bottom tab, to `more/page.tsx`.
+- A new screen is added once, in `src/lib/nav.ts` (`showInBottomNav` picks bottom tab or `/more`).
 
 ## Known issues
-- `/auth/callback` redirects to `origin + next` without checking `next`.
-- A signed-in non-owner loops: layout sends to `/login`, middleware sends back to `/`.
 - MFA is described in `docs/security.md` but not built.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
-- 2026-12-14: Capital added to the sidebar and More.
+- 2026-12-14: one nav config and `AppShell`; "Money" tab renamed to Commissions.
+- 2026-12-14: shared loading and error states for protected screens (`(protected)/{loading,error}.tsx`); `/more` uses `ListCard`.
+- 2026-12-14: fixed non-owner redirect loop and open redirect in `/auth/callback`.
+- 2026-12-15: Capital added to navigation.

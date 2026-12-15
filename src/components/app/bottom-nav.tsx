@@ -2,38 +2,38 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Car, Users, Wallet, MoreHorizontal } from "lucide-react";
+import { isActivePath, moreItems, moreNavItem, navItems } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-const tabs = [
-  { href: "/dashboard", label: "Home", icon: Home },
-  { href: "/cars", label: "Cars", icon: Car },
-  { href: "/investors", label: "Investors", icon: Users },
-  { href: "/commissions", label: "Money", icon: Wallet },
-  { href: "/more", label: "More", icon: MoreHorizontal },
-] as const;
+const tabs = [...navItems.filter((item) => item.showInBottomNav), moreNavItem];
 
 export function BottomNav() {
   const pathname = usePathname();
+  const inMore = moreItems.some((item) => isActivePath(pathname, item.href));
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80 lg:hidden">
-      <div className="flex items-stretch justify-around">
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-background/80 lg:hidden print:hidden"
+    >
+      <div className="flex items-stretch">
         {tabs.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(href + "/");
+          const active =
+            isActivePath(pathname, href) || (href === moreNavItem.href && inMore);
           return (
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-2 px-3 min-w-[64px] min-h-[48px] text-xs transition-colors",
+                "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50",
                 active
-                  ? "text-primary font-medium"
+                  ? "font-medium text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon size={20} strokeWidth={active ? 2.5 : 2} />
-              <span>{label}</span>
+              <Icon size={20} strokeWidth={active ? 2.5 : 2} aria-hidden />
+              <span className="max-w-full truncate">{label}</span>
             </Link>
           );
         })}

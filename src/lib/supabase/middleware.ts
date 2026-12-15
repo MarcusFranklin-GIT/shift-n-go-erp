@@ -31,6 +31,13 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // A redirect must keep any session cookies refreshed above.
+  function redirectWithCookies(url: URL) {
+    const response = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  }
+
   const isPublic = PUBLIC_ROUTES.some((r) =>
     request.nextUrl.pathname.startsWith(r)
   );
@@ -38,13 +45,18 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
-  if (user && request.nextUrl.pathname === "/login") {
+  if (
+    user &&
+    request.nextUrl.pathname === "/login" &&
+    !request.nextUrl.searchParams.has("error")
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
-    return NextResponse.redirect(url);
+    url.search = "";
+    return redirectWithCookies(url);
   }
 
   return supabaseResponse;

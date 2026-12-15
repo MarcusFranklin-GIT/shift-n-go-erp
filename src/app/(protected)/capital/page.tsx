@@ -17,7 +17,7 @@ function asDate(value: string): string {
 
 export default async function CapitalPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const page = Math.max(1, Math.trunc(Number(one(sp.page))) || 1);
+  const page = Math.min(100_000, Math.max(1, Math.trunc(Number(one(sp.page))) || 1));
   const category = Object.hasOwn(CAPITAL_CATEGORIES, one(sp.category)) ? one(sp.category) : "";
   const from = asDate(one(sp.from));
   const to = asDate(one(sp.to));

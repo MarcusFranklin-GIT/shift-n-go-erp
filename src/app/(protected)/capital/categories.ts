@@ -7,7 +7,7 @@ export const CAPITAL_CATEGORIES: Record<CapitalCategory, string> = {
   car_expense: "Car expense",
   car_sale_return: "Car sale return",
   commission: "Commission",
-  park_sell: "Park & Sell",
+  park_sell: "Park & sell",
   receivable: "Receivable",
   payable: "Payable",
   office_expense: "Office expense",

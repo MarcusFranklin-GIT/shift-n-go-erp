@@ -87,6 +87,8 @@ export interface CarContribution {
   car_id: string;
   party_id: string;
   amount: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
   date: string;
   created_at: string;
   deleted_at: string | null;
@@ -98,6 +100,8 @@ export interface CarExpense {
   paid_by_party_id: string;
   category: string;
   amount: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
   date: string;
   note: string | null;
   created_at: string;
