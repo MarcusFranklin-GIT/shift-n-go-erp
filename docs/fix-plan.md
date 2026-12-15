@@ -87,6 +87,7 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
 - After the sale, each investor's capital in that car stops being "in cars" and is free again, plus their profit (or minus their loss). They can reinvest it.
 - A **sale preview** shows the split and each investor's new total capital and free balance before the dealer confirms.
 - A sale can be **edited** later (price or split). The app posts reversing entries and new entries in one transaction, with the same checks. A loss that would make any investor's total capital negative is blocked.
+- Edit entries carry an **entry date** the owner can pick (default: the sale date; today if that is not allowed). It must be after the latest approved statement period of every investor whose share changes. Sale date and entry date are never after today (IST). See W9, W11 to W15.
 
 ### 3.4 Kept from before
 - **Park & Sell**: someone else's car. Not stock, not an investment. Income = final price − owner's price, recorded only when Sold. Statuses Available / Reserved / Sold / Unavailable. Can be shown on the future showroom.
@@ -113,7 +114,7 @@ Severity: **Critical** = data leak or anyone can change money. **High** = wrong 
 | R2 | Critical | `app_owner` policy is `for all using (user_id = auth.uid())` (`20241201000000_app_owner.sql`). With no `with check`, the `using` clause also allows **insert**, so any signed-in user can insert their own row and become owner. | Drop that policy. Add `for select using (user_id = auth.uid())` only. No insert/update/delete policies; revoke those privileges from `anon, authenticated`. The owner row is added once by hand (SQL editor or seed). Confirm **sign-ups are off on the hosted project** (local `supabase/config.jsonc` has `enable_signup: false`, but that does not change the hosted project). | F1 |
 | R3 | High | Money moved into a car is **not taken out of the investor's balance**. `car_contributions` are inserted straight from the browser (`cars/[id]/car-detail.tsx` ~line 481) with no ledger effect and no balance check, and the sale then posts `capital_return`, so balances double count. The `reinvest` type is never used. | New account model (section 3.1): ledger holds only deposits, withdrawals, profit and loss; "amount in cars" is derived from contributions + expenses on unsold cars. Contributions and expenses go through SQL functions that check free balance with a row lock. No more `capital_return` / `capital_in` / `reinvest` for new data. | F3, F4 |
 | R4 | High | Loss cap is per car (an investor's loss is capped at their capital in that car, `_distribute_sale`). | **Superseded.** New rule: dealer types the loss split; block if any investor's **total capital** would go negative. | F5 |
-| R5 | High | No automatic recompute after editing a sold car's contributions or expenses; `recompute_car_sale` exists but the UI only calls it by hand, and it can push a balance negative. Ledger rows are soft-deleted, which rewrites history. | Lock contributions, expenses and purchase price once a car is sold (trigger). All sale changes go through `edit_car_sale`, which posts **reversing entries dated on the edit day** plus new entries, and re-runs every check. Never update or delete ledger rows. Drop `recompute_car_sale`. | F5 |
+| R5 | High | No automatic recompute after editing a sold car's contributions or expenses; `recompute_car_sale` exists but the UI only calls it by hand, and it can push a balance negative. Ledger rows are soft-deleted, which rewrites history. | Lock contributions, expenses and purchase price once a car is sold (trigger). All sale changes go through `edit_car_sale`, which posts **reversing entries** plus new entries (dated as in 3.3), and re-runs every check. Never update or delete ledger rows. Drop `recompute_car_sale`. | F5 |
 | R6 | High | Approved statements are **not frozen**: `statements/[id]/page.tsx` reads live `ledger_entries` for the period, so an approved statement changes when the ledger changes. | On approve, copy the lines and totals into `statement_lines` (and opening/closing totals on `statements`). Approved statements render only from the snapshot. Later changes appear as "adjustment" lines on the next statement. | F6 |
 | R7 | High | Confidential profit shows on the **car page**: `record_confidential_profit` writes a `confidential` row (with `car_id`) into `public.ledger_entries`, and `cars/[id]/page.tsx` lists all ledger rows for the car. | Stop writing confidential profit to `public.ledger_entries`. Keep it only in `private.confidential_profits`. Company capital/earnings totals that include it come from an owner-only function used only on the confidential page. Existing `confidential` ledger rows: reverse or exclude. pgTAP test: no public view/function used by car, investor, statement or dashboard pages returns confidential amounts. | F1 |
 | R8 | Medium | CI was red: `supabase/tests/00005_m5_profit_engine.test.sql` said `plan(30)` but ran 27 tests. | **Done** on `main` (commit f985cc7, plan set to 27). The file is rewritten in F5 anyway. | F0 (done) |
@@ -216,7 +217,7 @@ New migrations go in new files named `supabase/migrations/2026MMDDHHMMSS_<name>.
   - New table `car_sale_shares (id, sale_id, party_id, amount numeric(14,2) check (amount >= 0), version int)` with RLS select-only.
   - `preview_car_sale(car_id, sale_price, shares jsonb)` → cost, result, per-party share, each investor's new total capital and free balance, `warnings[]`, `errors[]`. No writes.
   - `record_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: same checks as preview, raises on any error. Posts one `profit_share` (+) or `loss_share` (−) ledger row per party with a non-zero share. Sets status Sold.
-  - `edit_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: posts reversing rows dated today for the current version, then new rows; bumps `version`. Same checks.
+  - `edit_car_sale(car_id, sale_price, sold_on, buyer, shares jsonb)`: posts reversing rows for the current version, then new rows, dated the entry date (3.3); bumps `version`. Same checks.
   - Drop `_distribute_sale` and `recompute_car_sale`.
   - Checks: shares only for the company and parties with money in the car; each ≥ 0 and ≤ |result|; sum = |result| exactly; result = 0 means no shares; company-only car gets everything automatically; after posting, **no investor total capital < 0** (else raise with the investor name and the most they can take). Lock the involved party rows.
 - **UI:** Sale tab per section 5, with the last field auto-filling, live preview from `preview_car_sale`, red block messages, amber warnings for negative free balance.
@@ -288,13 +289,37 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W9. Sale edited after the statement was approved**
 - W2 sold in January; Ravi's January statement (profit 40,000) is approved.
 - In February the dealer edits the split to Ravi 30,000 / company 50,000.
-- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000).
-- January statement stays exactly as approved. February statement shows "Adjustment, KA-01: −10,000". Ravi total capital 5,30,000.
+- The sale date is inside Ravi's approved period, so the default entry date is **today** (IST).
+- Ledger: reversing rows (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000), all dated the entry date.
+- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000, and closes at 5,30,000. No "Adjustment" label.
+- Payouts from the 5,00,000 sale: Ravi 2,35,000, company 2,65,000.
 
 **W10. Company-only items (no investor effect)**
 - Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
 - Commission 10,000 on a loan → company only.
 - Confidential profit 25,000 on KA-01 → company capital +25,000, with no capital log row. It counts in the company capital total (Home, /capital); it is not shown separately there, on the KA-01 page or on Ravi's statement.
+
+**W11. Edit does not count the old shares**
+- After W6 (Meena 1,00,000 / company 50,000), edit to Meena 90,000 / company 60,000: allowed. Meena total capital 10,000. The preview on the sold car shows the same 10,000.
+- Payouts from the 2,50,000 sale: Meena 10,000, company 2,40,000.
+- After W2, an edit preview with Ravi 30,000 shows new total 5,30,000 (not 5,70,000) and free 5,30,000.
+
+**W12. Edit posts only what changed**
+- Each edit reverses the current net of a party whose share changes and posts the new share: back from 30,000 / 50,000 to 40,000 / 40,000 adds only Ravi −30,000 / +40,000 and company −50,000 / +40,000 (4 rows).
+- A party whose share does not change gets no rows. Saving with the same shares (only the buyer changed) adds no ledger or capital row; sale version +1.
+
+**W13. Entry date**
+- W2 sold 20 January, no approved statement. Edit to 30,000 / 50,000: default entry date 20 January (the sale date in the form); reversal, new rows and capital entries all dated 20 January.
+- Edit back to 40,000 / 40,000 with entry date 25 January chosen: all of them dated 25 January.
+
+**W14. Approved period**
+- After W9's January approval, entry date 25 or 31 January is BLOCKED: "Entry date 25 Jan 2025 is inside Ravi's approved statement (01 Jan 2025 to 31 Jan 2025). Pick another date."
+- An entry date before that period (31 December 2024) is BLOCKED too: "Entry date 31 Dec 2024 is before Ravi's approved statement (01 Jan 2025 to 31 Jan 2025). Pick a later date."
+- Only affected investors count (those whose share changes). Car TN-09 (W4), sold in March, Meena's March statement approved: moving 10,000 from Ravi to the company (Ravi 20,000, Meena 15,000, company 55,000) keeps the sale date as default. Payouts from 6,90,000: company 2,55,000, Ravi 3,20,000, Meena 1,15,000.
+
+**W15. No future dates** (today = the date in India)
+- Record or edit with a sale date after today: BLOCKED "Sale date cannot be in the future." Entry date after today: BLOCKED "Entry date cannot be in the future." Today itself is allowed.
+- At 2025-02-28 19:00 UTC, today in India is 2025-03-01.
 
 ### Company capital
 
@@ -303,7 +328,7 @@ Company capital = sum of the capital log + active confidential profits. It never
 - **C1** Capital 0. Deposit 10,00,000 (owner funds, "opening cash") gives 10,00,000. Log: `deposit +10,00,000`, balance after 10,00,000.
 - **C2** KA-01 bought for 4,00,000 (company 2,00,000, Ravi 2,00,000) gives 8,00,000 (`car_purchase -2,00,000`). Company repairs 15,000 gives 7,85,000. Ravi's 5,000 RTO: no row.
 - **C3** KA-01 sold 5,00,000, profit 80,000, Ravi 40,000 / company 40,000. `car_sale_return +2,55,000` (2,00,000 + 15,000 + 40,000) gives 10,40,000.
-- **C4** Sale edited to Ravi 30,000 / company 50,000. `reversal -2,55,000` (corrects C3), then `car_sale_return +2,65,000`, giving 10,50,000.
+- **C4** Sale edited to Ravi 30,000 / company 50,000. `reversal -2,55,000` (corrects C3), then `car_sale_return +2,65,000`, giving 10,50,000. Both are dated the edit's entry date.
 - **C5** Loss: MH-01 company 2,10,000 + Ravi 2,10,000, sold 3,90,000, loss 30,000, company 15,000. Net -2,10,000 then +1,95,000 (-15,000 overall). W6 car (company 3,00,000, company loss 50,000) returns +2,50,000.
 - **C6** Commission 10,000 (+10,000); P&S 4,00,000 to 4,30,000 Sold (+30,000), then sale cancelled (`reversal -30,000`); receivable from Suresh 20,000 settled (+20,000); payable to Tyre shop 12,000 settled (-12,000); rent 25,000 marked paid (-25,000); rent edited to 27,000 (`reversal +25,000`, `office_expense -27,000`).
 - **C7** Block: capital 50,000. Rent 60,000 marked paid: BLOCKED "Not enough company capital: available ₹50,000, this needs ₹60,000.", row stays unpaid. A new car with company 1,00,000 is blocked. A commission edited 10,000 to 5,000 when capital is 3,000 is blocked (needs 5,000).

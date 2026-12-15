@@ -50,13 +50,11 @@ insert into auth.users (id, email, raw_user_meta_data)
 insert into public.app_owner (user_id)
   values ('a0000000-0000-0000-0000-000000000012'::uuid);
 
--- Remove seeded company as superuser
-delete from public.car_contributions where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
-delete from public.ledger_entries where party_id = (select id from public.parties where kind = 'company' and deleted_at is null);
-delete from public.parties where kind = 'company' and deleted_at is null;
-
+-- reuse the company party if there is one (the database may hold real data)
 insert into public.parties (id, kind, name)
-  values ('c0000000-0000-0000-0000-000000000012'::uuid, 'company', 'Shift N Go');
+  select 'c0000000-0000-0000-0000-000000000012'::uuid, 'company', 'Shift N Go'
+  where not exists (select 1 from public.parties where kind = 'company' and deleted_at is null);
+select set_config('t.co', (select id::text from public.parties where kind = 'company' and deleted_at is null), true);
 
 -- company money needs capital (docs/plans/capital.md)
 insert into public.capital_entries (entry_date, amount, category, reason, source_label, note) values ('2025-01-01', 10000000, 'deposit', 'owner_funds', 'test seed', 'test seed');
@@ -64,11 +62,14 @@ insert into public.capital_entries (entry_date, amount, category, reason, source
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"a0000000-0000-0000-0000-000000000012"}';
 
+-- today in India: edits of an approved sale are dated today
+select set_config('t.today', ((now() at time zone 'Asia/Kolkata')::date)::text, true);
+
 create temp table _test_ids (key text primary key, val uuid) on commit drop;
 
 do $$
 declare
-  co_id   uuid := 'c0000000-0000-0000-0000-000000000012';
+  co_id   uuid := current_setting('t.co')::uuid;
   ravi_id uuid;
   car_id  uuid;
 begin
@@ -194,7 +195,7 @@ select is(
 );
 
 -- ============================================================
--- T14-18: Create and approve February statement
+-- T14-18: Create and approve the next statement (1 February to today)
 -- ============================================================
 
 do $$
@@ -203,37 +204,38 @@ declare
   stmt_id uuid;
 begin
   select val into ravi_id from _test_ids where key = 'ravi';
-  stmt_id := (select create_statement(ravi_id, '2025-02-01', '2025-02-28'));
+  stmt_id := (select create_statement(ravi_id, '2025-02-01', current_setting('t.today')::date));
   insert into _test_ids values ('stmt_feb', stmt_id);
   perform approve_statement(stmt_id);
 end $$;
 
--- T14: Feb opening = corrected Jan total (500K deposit + 40K original - 40K reversal + 30K new = 530K)
+-- T14: opening = the approved January closing
 select is(
   (select opening_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
-  530000.00::numeric,
-  'Feb opening = 530000 (corrected Jan total)'
+  540000.00::numeric,
+  'next opening = approved Jan closing 540000'
 );
 
--- T15: Feb lines sum = 0 (corrections settled in Jan via rec.date)
+-- T15: the edit lands here: -40000 + 30000
 select is(
   coalesce((select sum(amount) from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')), 0::numeric),
-  0::numeric,
-  'Feb lines sum = 0 (corrections settled in Jan)'
+  -10000.00::numeric,
+  'next statement lines sum = -10000'
 );
 
--- T16: Feb closing = 530000
+-- T16: closing
 select is(
   (select closing_total_capital from statements where id = (select val from _test_ids where key = 'stmt_feb')),
   530000.00::numeric,
-  'Feb closing = 530000'
+  'next closing = 530000'
 );
 
--- T17: Feb has 0 lines (edit reversals land on original entry date, not in Feb)
+-- T17: exactly the reversal and the new share
 select is(
-  (select count(*)::int from statement_lines where statement_id = (select val from _test_ids where key = 'stmt_feb')),
-  0,
-  'Feb statement has 0 lines (corrections in Jan)'
+  (select string_agg(amount::text, ', ' order by amount) from statement_lines
+    where statement_id = (select val from _test_ids where key = 'stmt_feb')),
+  '-40000.00, 30000.00',
+  'next statement has the reversal and the new share'
 );
 
 -- T18: Net profit_share for Ravi = 30000 (40K - 40K + 30K)
@@ -269,21 +271,21 @@ select is(
   'investor_report Jan deposited = 500000'
 );
 
--- T21: Jan report profit = 30000 (net: 40K original - 40K reversal + 30K new)
+-- T21: Jan report profit stays 40000 (the edit is dated today)
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
     '2025-01-01', '2025-01-31'
   ))->>'profit')::numeric,
-  30000::numeric,
-  'investor_report Jan profit = 30000'
+  40000::numeric,
+  'investor_report Jan profit = 40000'
 );
 
 -- T22: All-time closing = 530000
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
-    '2025-01-01', '2025-12-31'
+    '2025-01-01', current_setting('t.today')::date
   ))->>'closing_total_capital')::numeric,
   530000::numeric,
   'investor_report all-time closing = 530000'
@@ -293,7 +295,7 @@ select is(
 select is(
   ((select investor_report(
     (select val from _test_ids where key = 'ravi'),
-    '2025-01-01', '2025-12-31'
+    '2025-01-01', current_setting('t.today')::date
   ))->>'in_cars')::numeric,
   0::numeric,
   'investor_report all-time in_cars = 0'

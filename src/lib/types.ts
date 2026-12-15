@@ -122,6 +122,7 @@ export interface CarSale {
   return_cash: number | null;
   return_bank: number | null;
   version: number;
+  entry_date: string | null;
   created_at: string;
   deleted_at: string | null;
 }

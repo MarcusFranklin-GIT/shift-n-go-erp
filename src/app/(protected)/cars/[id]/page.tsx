@@ -6,17 +6,18 @@ import type {
   CarContribution,
   CarExpense,
   CarSale,
+  CarSaleShare,
   CapitalSummaryRow,
   InvestorFreeBalance,
-  LedgerEntry,
   Party,
+  SalePreview,
 } from "@/lib/types";
 
 export default async function CarDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
 
-  const [carRes, contribRes, expenseRes, summaryRes, companyRes, investorsRes, saleRes, ledgerRes] =
+  const [carRes, contribRes, expenseRes, summaryRes, companyRes, investorsRes, saleRes] =
     await Promise.all([
       supabase.from("cars").select("*").eq("id", id).is("deleted_at", null).single<Car>(),
       supabase
@@ -47,17 +48,24 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
         .eq("car_id", id)
         .is("deleted_at", null)
         .maybeSingle<CarSale>(),
-      supabase
-        .from("ledger_entries")
-        .select("*")
-        .eq("car_id", id)
-        .neq("type", "confidential")
-        .is("deleted_at", null)
-        .order("type")
-        .returns<LedgerEntry[]>(),
     ]);
 
   if (!carRes.data) notFound();
+
+  // The current shares of the sale, and its profit or loss from SQL (for the sign).
+  const sale = saleRes.data;
+  const [sharesRes, resultRes] = sale
+    ? await Promise.all([
+        supabase
+          .from("car_sale_shares")
+          .select("*")
+          .eq("sale_id", sale.id)
+          .eq("version", sale.version)
+          .returns<CarSaleShare[]>(),
+        supabase.rpc("preview_car_sale", { p_car_id: id, p_sale_price: sale.sale_price, p_shares: [] }),
+      ])
+    : [null, null];
+  const loadError = sharesRes?.error?.message ?? resultRes?.error?.message ?? null;
 
   return (
     <CarDetail
@@ -67,8 +75,10 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
       capitalSummary={(summaryRes.data ?? []) as CapitalSummaryRow[]}
       company={companyRes.data!}
       investors={(investorsRes.data ?? []) as InvestorFreeBalance[]}
-      sale={saleRes.data ?? null}
-      ledgerEntries={ledgerRes.data ?? []}
+      sale={sale ?? null}
+      saleShares={sharesRes?.data ?? []}
+      saleResult={Number((resultRes?.data as SalePreview | null)?.result ?? 0)}
+      saleLoadError={loadError}
     />
   );
 }

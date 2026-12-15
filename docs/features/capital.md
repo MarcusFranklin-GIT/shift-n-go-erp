@@ -24,7 +24,7 @@ Cash/Bank (database): `company_capital_accounts()`, `record_capital_transfer()`;
 | --- | --- | --- |
 | Deposit / withdrawal | + / - | chosen |
 | Company car funding or expense | - | row date |
-| Car sale | + company money in the car, plus profit or minus loss share | sale date |
+| Car sale | + company money in the car, plus profit or minus loss share | sale date; after an edit, its entry date |
 | Commission | + | received date |
 | Park & Sell, Sold | + income | sale date |
 | Receivable / payable settled | + / - | settled date |
@@ -54,5 +54,6 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 ## Change log
 - 2026-12-14: written from the plan and migration; screen not yet checked against the code.
 - 2026-12-14: car row locked on funding, expense and sale writes; id changes blocked.
+- 2026-12-15: capital rows from a sale edit are dated the edit's entry date.
 - 2026-12-15: Cash and Bank split, transfer and per-account blocks added in the database.
 - 2026-12-15: Cash/Bank UI added to `/capital` (cards, split inputs, Transfer dialog, log split and account filter); screens not yet checked in a browser. Car contributions and expenses take the split on add only; paid office expenses gained an Edit button.

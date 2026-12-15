@@ -9,9 +9,9 @@ import type {
   CarContribution,
   CarExpense,
   CarSale,
+  CarSaleShare,
   CapitalSummaryRow,
   InvestorFreeBalance,
-  LedgerEntry,
   Party,
   SalePreview,
 } from "@/lib/types";
@@ -38,16 +38,6 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { PageHeader, Money, MoneyInput, StatusChip, StatCard, FormError } from "@/components/app";
 import { CashBankSplit, EMPTY_SPLIT, splitFrom, splitValues, type Split } from "@/components/cash-bank-split";
 
-const LEDGER_TYPE_LABELS: Record<string, string> = {
-  capital_in: "Capital In",
-  capital_return: "Capital Return",
-  profit_share: "Profit Share",
-  loss_share: "Loss Share",
-  loss_absorbed: "Loss Absorbed",
-  deposit: "Deposit",
-  withdrawal: "Withdrawal",
-};
-
 export function CarDetail({
   car,
   contributions,
@@ -56,7 +46,9 @@ export function CarDetail({
   company,
   investors,
   sale,
-  ledgerEntries,
+  saleShares,
+  saleResult,
+  saleLoadError,
 }: {
   car: Car;
   contributions: CarContribution[];
@@ -65,7 +57,9 @@ export function CarDetail({
   company: Party;
   investors: InvestorFreeBalance[];
   sale: CarSale | null;
-  ledgerEntries: LedgerEntry[];
+  saleShares: CarSaleShare[];
+  saleResult: number;
+  saleLoadError: string | null;
 }) {
   const title = [car.year, car.make, car.model].filter(Boolean).join(" ") || car.reg_no || "Car";
   const isSold = car.status === "Sold";
@@ -120,7 +114,13 @@ export function CarDetail({
       />
 
       {sale ? (
-        <SaleSection sale={sale} ledgerEntries={ledgerEntries} capitalSummary={capitalSummary} />
+        <SaleSection
+          sale={sale}
+          shares={saleShares}
+          result={saleResult}
+          loadError={saleLoadError}
+          capitalSummary={capitalSummary}
+        />
       ) : (
         !isSold && (
           <RecordSaleSection
@@ -488,17 +488,23 @@ function ExpenseForm({
 
 function SaleSection({
   sale,
-  ledgerEntries,
+  shares,
+  result,
+  loadError,
   capitalSummary,
 }: {
   sale: CarSale;
-  ledgerEntries: LedgerEntry[];
+  shares: CarSaleShare[];
+  result: number;
+  loadError: string | null;
   capitalSummary: CapitalSummaryRow[];
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const router = useRouter();
   const partyNameMap = new Map<string, string>();
   for (const row of capitalSummary) partyNameMap.set(row.party_id, row.party_name);
+  const distribution = shares.filter((s) => Number(s.amount) !== 0);
+  const initialShares = Object.fromEntries(shares.map((s) => [s.party_id, String(s.amount)]));
 
   function handleEditDone() {
     setEditOpen(false);
@@ -510,7 +516,7 @@ function SaleSection({
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-medium text-muted-foreground">Sale</h2>
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
-          <DialogTrigger render={<Button size="sm" variant="outline" />}>Edit sale</DialogTrigger>
+          <DialogTrigger disabled={loadError !== null} render={<Button size="sm" variant="outline" />}>Edit sale</DialogTrigger>
           <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit sale</DialogTitle>
@@ -522,6 +528,7 @@ function SaleSection({
               initialPrice={String(sale.sale_price)}
               initialBuyer={sale.buyer ?? ""}
               initialSoldOn={sale.sold_on}
+              initialShares={initialShares}
               initialSplit={splitFrom(sale.return_cash, sale.return_bank)}
               onDone={handleEditDone}
             />
@@ -535,19 +542,25 @@ function SaleSection({
         <StatCard label="Version" value={String(sale.version)} />
       </div>
 
-      {ledgerEntries.length > 0 && (
+      <FormError message={loadError} />
+
+      {distribution.length > 0 && (
         <>
           <h3 className="text-sm font-medium text-muted-foreground pt-2">Distribution</h3>
           <div className="flex flex-col divide-y rounded-lg border bg-card">
-            {ledgerEntries.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between px-4 py-3">
+            {distribution.map((s) => (
+              <div key={s.id} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium">{partyNameMap.get(entry.party_id) ?? entry.party_id}</p>
+                  <p className="text-sm font-medium">{partyNameMap.get(s.party_id) ?? s.party_id}</p>
                   <p className="text-xs text-muted-foreground">
-                    {LEDGER_TYPE_LABELS[entry.type] ?? entry.type}
+                    {result < 0 ? "Loss share" : "Profit share"}
                   </p>
                 </div>
-                <Money amount={Number(entry.amount)} sign className="text-sm font-medium" />
+                <Money
+                  amount={result < 0 ? -Number(s.amount) : Number(s.amount)}
+                  sign
+                  className="text-sm font-medium"
+                />
               </div>
             ))}
           </div>
@@ -606,6 +619,7 @@ function SaleForm({
   initialPrice,
   initialBuyer,
   initialSoldOn,
+  initialShares,
   initialSplit,
   onDone,
 }: {
@@ -615,6 +629,7 @@ function SaleForm({
   initialPrice?: string;
   initialBuyer?: string;
   initialSoldOn?: string;
+  initialShares?: Record<string, string>;
   initialSplit?: Split;
   onDone: () => void;
 }) {
@@ -625,8 +640,11 @@ function SaleForm({
   const [salePrice, setSalePrice] = useState(initialPrice ?? "");
   const [buyer, setBuyer] = useState(initialBuyer ?? "");
   const [soldOn, setSoldOn] = useState(initialSoldOn ?? todayIST());
-  const [shares, setShares] = useState<Record<string, string>>({});
+  const [shares, setShares] = useState<Record<string, string>>(initialShares ?? {});
   const [split, setSplit] = useState(initialSplit ?? EMPTY_SPLIT);
+  // null until the owner types an entry date; until then the SQL default is shown.
+  const [typedEntryDate, setTypedEntryDate] = useState<string | null>(null);
+  const [defaultEntry, setDefaultEntry] = useState<{ key: string; date: string; error: string | null } | null>(null);
   // Cost and result for a price, then the preview of the exact share list to be sent.
   const [base, setBase] = useState<{ price: number; data: SalePreview | null; error: string | null } | null>(null);
   const [checked, setChecked] = useState<{ key: string; data: SalePreview | null; error: string | null } | null>(null);
@@ -645,7 +663,13 @@ function SaleForm({
   const key = built && !built.error ? JSON.stringify([price, built.shares]) : null;
   const current = key !== null && checked?.key === key ? checked : null;
   const preview = current?.data ?? null;
-  const previewing = (price > 0 && !currentBase) || (key !== null && !current);
+  const entryKey = mode === "edit" && key !== null && soldOn ? JSON.stringify([key, soldOn]) : null;
+  const currentEntry = entryKey !== null && defaultEntry?.key === entryKey ? defaultEntry : null;
+  // the last default stays visible while the next one loads
+  const entryDate = typedEntryDate ?? defaultEntry?.date ?? "";
+  const entryPending = entryKey !== null && typedEntryDate === null && !currentEntry;
+  const previewing = (price > 0 && !currentBase) || (key !== null && !current) || entryPending;
+  const today = todayIST();
 
   useEffect(() => {
     if (price <= 0) return;
@@ -682,11 +706,31 @@ function SaleForm({
     };
   }, [key, carId]);
 
+  useEffect(() => {
+    if (entryKey === null) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const [shareKey, soldOnToCheck] = JSON.parse(entryKey);
+      const [salePriceToCheck, sharesToCheck] = JSON.parse(shareKey);
+      const { data, error: rpcErr } = await createClient().rpc("edit_sale_entry_date", {
+        p_car_id: carId,
+        p_sale_price: salePriceToCheck,
+        p_sold_on: soldOnToCheck,
+        p_shares: sharesToCheck,
+      });
+      if (!stale) setDefaultEntry({ key: entryKey, date: (data as string | null) ?? "", error: rpcErr?.message ?? null });
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [entryKey, carId]);
+
   function updateShare(partyId: string, value: string) {
     setShares((prev) => ({ ...prev, [partyId]: value }));
   }
 
-  const canConfirm = preview !== null && preview.errors.length === 0;
+  const canConfirm = preview !== null && preview.errors.length === 0 && !entryPending;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -701,6 +745,7 @@ function SaleForm({
       p_buyer: buyer || null,
       p_sold_on: soldOn,
       p_shares: built.shares,
+      ...(mode === "edit" && { p_entry_date: entryDate || null }),
       ...(companyReturn === 0
         ? { p_return_cash: 0, p_return_bank: 0 }
         : { p_return_cash: splitValues(split).cash, p_return_bank: splitValues(split).bank }),
@@ -726,8 +771,23 @@ function SaleForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label>Sold on</Label>
-        <Input type="date" value={soldOn} onChange={(e) => setSoldOn(e.target.value)} required className="text-[16px]" />
+        <Input type="date" value={soldOn} max={today} onChange={(e) => setSoldOn(e.target.value)} required className="text-[16px]" />
       </div>
+      {mode === "edit" && (
+        <div className="flex flex-col gap-2">
+          <Label>Entry date</Label>
+          <Input
+            type="date"
+            value={entryDate}
+            max={today}
+            onChange={(e) => setTypedEntryDate(e.target.value)}
+            required
+            className="text-[16px]"
+          />
+          <p className="text-xs text-muted-foreground">Changed shares are posted on this date.</p>
+          <FormError message={currentEntry?.error ?? null} />
+        </div>
+      )}
 
       {totals && (
         <div className="rounded-md border p-3 space-y-2 text-sm">

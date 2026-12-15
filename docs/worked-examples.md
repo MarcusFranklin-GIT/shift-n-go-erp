@@ -8,7 +8,8 @@ Every example here becomes a pgTAP test. Add a new example here **before** chang
 2. The dealer types each party's share of the profit (or loss). Only the company and parties with money in the car. Each share >= 0 and <= total; shares sum exactly to the total, to the paisa. The last party auto-fills the remainder in the UI.
 3. Post one `profit_share` (+) or `loss_share` (-) ledger row per party with a non-zero share. Money in the car becomes free again because the car is Sold.
 4. Block if any investor's total capital (deposits - withdrawals + profit - loss) would go below zero. Warn (don't block) if free balance goes negative.
-5. Edits post reversing rows dated on the edit day, then new rows. Approved statements never change.
+5. Edits post reversing rows, then new rows, dated an **entry date** the owner can pick (default: the sale date; today if that is not after an affected investor's latest approved statement). The entry date must be after the latest approved statement period of every investor whose share changes. Approved statements never change.
+6. Sale date and entry date are never after today (IST).
 
 ## Examples (all amounts in ₹)
 
@@ -58,13 +59,37 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W9. Sale edited after the statement was approved**
 - W2 sold in January; Ravi's January statement (profit 40,000) is approved.
 - In February the dealer edits the split to Ravi 30,000 / company 50,000.
-- Ledger: reversing rows dated the edit day (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000).
-- January statement stays exactly as approved. February statement shows "Adjustment, KA-01: −10,000". Ravi total capital 5,30,000.
+- The sale date is inside Ravi's approved period, so the default entry date is **today** (IST).
+- Ledger: reversing rows (Ravi −40,000, company −40,000), then new rows (Ravi +30,000, company +50,000), all dated the entry date.
+- January statement stays exactly as approved (closing 5,40,000). The next statement (1 February to today) opens at 5,40,000, has the lines −40,000 and +30,000, and closes at 5,30,000. No "Adjustment" label.
+- Payouts from the 5,00,000 sale: Ravi 2,35,000, company 2,65,000.
 
 **W10. Company-only items (no investor effect)**
 - Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
 - Commission 10,000 on a loan → company only.
 - Confidential profit 25,000 on KA-01 → company capital +25,000, with no capital log row. It counts in the company capital total (Home, /capital); it is not shown separately there, on the KA-01 page or on Ravi's statement.
+
+**W11. Edit does not count the old shares**
+- After W6 (Meena 1,00,000 / company 50,000), edit to Meena 90,000 / company 60,000: allowed. Meena total capital 10,000. The preview on the sold car shows the same 10,000.
+- Payouts from the 2,50,000 sale: Meena 10,000, company 2,40,000.
+- After W2, an edit preview with Ravi 30,000 shows new total 5,30,000 (not 5,70,000) and free 5,30,000.
+
+**W12. Edit posts only what changed**
+- Each edit reverses the current net of a party whose share changes and posts the new share: back from 30,000 / 50,000 to 40,000 / 40,000 adds only Ravi −30,000 / +40,000 and company −50,000 / +40,000 (4 rows).
+- A party whose share does not change gets no rows. Saving with the same shares (only the buyer changed) adds no ledger or capital row; sale version +1.
+
+**W13. Entry date**
+- W2 sold 20 January, no approved statement. Edit to 30,000 / 50,000: default entry date 20 January (the sale date in the form); reversal, new rows and capital entries all dated 20 January.
+- Edit back to 40,000 / 40,000 with entry date 25 January chosen: all of them dated 25 January.
+
+**W14. Approved period**
+- After W9's January approval, entry date 25 or 31 January is BLOCKED: "Entry date 25 Jan 2025 is inside Ravi's approved statement (01 Jan 2025 to 31 Jan 2025). Pick another date."
+- An entry date before that period (31 December 2024) is BLOCKED too: "Entry date 31 Dec 2024 is before Ravi's approved statement (01 Jan 2025 to 31 Jan 2025). Pick a later date."
+- Only affected investors count (those whose share changes). Car TN-09 (W4), sold in March, Meena's March statement approved: moving 10,000 from Ravi to the company (Ravi 20,000, Meena 15,000, company 55,000) keeps the sale date as default. Payouts from 6,90,000: company 2,55,000, Ravi 3,20,000, Meena 1,15,000.
+
+**W15. No future dates** (today = the date in India)
+- Record or edit with a sale date after today: BLOCKED "Sale date cannot be in the future." Entry date after today: BLOCKED "Entry date cannot be in the future." Today itself is allowed.
+- At 2025-02-28 19:00 UTC, today in India is 2025-03-01.
 
 ## Company capital
 
@@ -73,7 +98,7 @@ Company capital = sum of the capital log + active confidential profits. It never
 - **C1** Capital 0. Deposit 10,00,000 (owner funds, "opening cash") gives 10,00,000. Log: `deposit +10,00,000`, balance after 10,00,000.
 - **C2** KA-01 bought for 4,00,000 (company 2,00,000, Ravi 2,00,000) gives 8,00,000 (`car_purchase -2,00,000`). Company repairs 15,000 gives 7,85,000. Ravi's 5,000 RTO: no row.
 - **C3** KA-01 sold 5,00,000, profit 80,000, Ravi 40,000 / company 40,000. `car_sale_return +2,55,000` (2,00,000 + 15,000 + 40,000) gives 10,40,000.
-- **C4** Sale edited to Ravi 30,000 / company 50,000. `reversal -2,55,000` (corrects C3), then `car_sale_return +2,65,000`, giving 10,50,000.
+- **C4** Sale edited to Ravi 30,000 / company 50,000. `reversal -2,55,000` (corrects C3), then `car_sale_return +2,65,000`, giving 10,50,000. Both are dated the edit's entry date.
 - **C5** Loss: MH-01 company 2,10,000 + Ravi 2,10,000, sold 3,90,000, loss 30,000, company 15,000. Net -2,10,000 then +1,95,000 (-15,000 overall). W6 car (company 3,00,000, company loss 50,000) returns +2,50,000.
 - **C6** Commission 10,000 (+10,000); P&S 4,00,000 to 4,30,000 Sold (+30,000), then sale cancelled (`reversal -30,000`); receivable from Suresh 20,000 settled (+20,000); payable to Tyre shop 12,000 settled (-12,000); rent 25,000 marked paid (-25,000); rent edited to 27,000 (`reversal +25,000`, `office_expense -27,000`).
 - **C7** Block: capital 50,000. Rent 60,000 marked paid: BLOCKED "Not enough company capital: available ₹50,000, this needs ₹60,000.", row stays unpaid. A new car with company 1,00,000 is blocked. A commission edited 10,000 to 5,000 when capital is 3,000 is blocked (needs 5,000).
