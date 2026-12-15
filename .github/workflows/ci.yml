@@ -46,3 +46,25 @@ jobs:
 
       - name: Run database tests
         run: supabase test db
+
+  db-tests-seeded:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase
+        run: supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Reset database
+        run: supabase db reset
+
+      - name: Seed sample data
+        run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f scripts/db/seed-sample-data.sql
+
+      - name: Run database tests on a DB that holds data
+        run: supabase test db
