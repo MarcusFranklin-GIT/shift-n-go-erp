@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -22,12 +23,19 @@ export function ApproveButton({
 }) {
   const [open, setOpen] = useState(false);
   const { run } = useAction();
+  // SQL refuses this too: entries could still be added to an unfinished period.
+  const unfinished = to > todayIST();
 
   return (
     <>
-      <Button className="h-11" onClick={() => setOpen(true)}>
-        Approve
-      </Button>
+      <div className="flex flex-col gap-1">
+        <Button className="h-11" disabled={unfinished} onClick={() => setOpen(true)}>
+          Approve
+        </Button>
+        {unfinished && (
+          <p className="text-xs text-muted-foreground">Can approve on {formatDate(to)}</p>
+        )}
+      </div>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

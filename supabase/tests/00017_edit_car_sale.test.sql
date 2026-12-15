@@ -1,8 +1,8 @@
 -- Editing a car sale: entry date, approved periods, no future dates, only changed shares post.
--- Worked examples W9, W11-W15, C4 (docs/worked-examples.md). Plan: docs/plans/bug-edit-car-sale.md.
+-- Worked examples W9, W11-W16, C4 (docs/worked-examples.md). Plan: docs/plans/bug-edit-car-sale.md.
 -- Safe on a database with data: reuses the company party, all other rows are new, rolled back.
 begin;
-select plan(42);
+select plan(48);
 
 insert into auth.users (id, email, raw_user_meta_data)
   values ('a0000000-0000-0000-0000-000000000016'::uuid, 'owner16@test.com', '{}');
@@ -300,6 +300,42 @@ select is(pg_temp.new_ledger('tn'),
   'W14: no rows for Bala');
 select is(pg_temp.payouts('tn'), 'anil 320000.00; bala 115000.00; co 255000.00; total 690000.00',
   'W14: payouts sum to the sale price');
+
+-- ============================================================
+-- Break-even edit keeps its shares for the next edit
+-- ============================================================
+select lives_ok(
+  pg_temp.edit_sql('mh', 400000, '2025-01-22', '[]'),
+  'break-even edit is allowed');
+select pg_temp.fire();
+select is(
+  (select string_agg(p.kind || ' ' || sh.amount, '; ' order by p.kind)
+   from public.car_sales s
+   join public.car_sale_shares sh on sh.sale_id = s.id and sh.version = s.version
+   join public.parties p on p.id = sh.party_id
+   where s.car_id = pg_temp.id('mh') and s.deleted_at is null),
+  'company 0.00; investor 0.00', 'break-even edit writes zero shares for every party');
+select is(
+  (select sum(amount) from public.ledger_entries where car_id = pg_temp.id('mh')),
+  0.00, 'break-even: ledger for the car nets to zero');
+
+-- ============================================================
+-- W16: only an ended period can be approved
+-- ============================================================
+select set_config('t.stmt',
+  public.create_statement(pg_temp.id('meena'), '2025-04-01', current_setting('t.tomorrow')::date)::text, true);
+select throws_like(
+  $$select public.approve_statement(pg_temp.id('stmt'))$$,
+  'This statement period ends on %. Approve it on or after that date.',
+  'W16: period ending tomorrow cannot be approved');
+select is(
+  (select status from public.statements where id = pg_temp.id('stmt')),
+  'draft', 'W16: blocked statement stays a draft');
+select set_config('t.stmt',
+  public.create_statement(pg_temp.id('anil'), '2025-04-01', current_setting('t.today')::date)::text, true);
+select lives_ok(
+  $$select public.approve_statement(pg_temp.id('stmt'))$$,
+  'W16: period ending today can be approved');
 
 -- ============================================================
 -- Grants and owner check on the new signatures

@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/statements/[id]/{page,statement-detail}.tsx`
 
 ## Today
-Investor, period, status, opening and closing balance, rows with running balance, Approve (drafts, with confirm), Print (browser print, table layout).
+Investor, period, status, opening and closing balance, rows with running balance, Approve (drafts, with confirm; disabled with "Can approve on <date>" while the period ends after today IST), Print (browser print, table layout).
 
 ## Data
 Approved: `statement_lines` + totals on `statements`. Draft: live `ledger_entries` for the period, opening and closing from `investor_report()`. `approve_statement()`.
@@ -11,6 +11,7 @@ Approved: `statement_lines` + totals on `statements`. Draft: live `ledger_entrie
 ## Rules
 - An approved statement renders only from the snapshot.
 - Edits to old sales are dated after every approved period of the affected investors, so they appear as reversal and new lines in a later statement.
+- A statement whose period ends after today (IST) cannot be approved (W16).
 - No confidential profit.
 
 ## Known issues

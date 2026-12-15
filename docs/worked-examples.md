@@ -94,6 +94,9 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - A loss edit: Meena deposits 1,00,000 into a car with company 3,00,000. Sold 2,80,000 (loss 1,20,000): Meena 60,000, company 60,000 → total capital 40,000. Edit to Meena 80,000 / company 40,000 → **allowed**: total capital 20,000, free 20,000, no warning.
 
 
+**W16. Approve only an ended period**
+- Approving a statement whose period ends after today (IST) is BLOCKED: "This statement period ends on 31 Dec 2026. Approve it on or after that date." It stays a draft. A period ending today can be approved.
+
 ## Company capital
 
 Company capital = sum of the capital log + active confidential profits. It never goes below 0. Investor money is never logged.
