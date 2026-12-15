@@ -38,7 +38,6 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues
-- **Commas in amounts corrupt money** in forms still read with `parseFloat` (`4,00,000` is saved as `4`): investor add, deposit and withdraw, statement payout. Other money forms use `parseINR`.
 - Form labels are not linked to inputs (`<Label>` without `htmlFor`) outside the login form.
-- Default dates use `toISOString()` (UTC), so before 05:30 IST they show yesterday.
+- Any default date still built with `toISOString()` (UTC) shows yesterday before 05:30 IST; use `todayIST()`.
 - `e2e/full-flow.spec.ts` uses labels and button names the UI does not have (for example "Registration number" vs "Registration no."), and CI does not run it.

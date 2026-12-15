@@ -44,6 +44,14 @@ export function parseINR(input: string): number {
   return Number.isNaN(n) ? 0 : n;
 }
 
+/** Strict typed amount: null unless it is a non-negative rupee value with at most 2 decimals. */
+export function parseAmount(input: string): number | null {
+  const cleaned = input.replace(/[₹,\s]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const n = Number(cleaned);
+  return n <= 999999999999.99 ? n : null;
+}
+
 export function formatDate(date: string): string {
   return new Date(date).toLocaleDateString("en-IN", {
     day: "2-digit",

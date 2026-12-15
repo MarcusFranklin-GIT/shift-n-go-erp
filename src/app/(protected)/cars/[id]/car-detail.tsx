@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -15,7 +15,8 @@ import type {
   Party,
   SalePreview,
 } from "@/lib/types";
-import { formatINR, formatDate, parseINR, todayIST } from "@/lib/format";
+import { formatINR, formatDate, parseAmount, parseINR, todayIST } from "@/lib/format";
+import { buildSaleShares } from "@/lib/sale-shares";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -617,101 +618,98 @@ function SaleForm({
   initialSplit?: Split;
   onDone: () => void;
 }) {
-  const parties = capitalSummary.filter((r) => Number(r.total_capital) > 0);
+  // Investors as listed, company last (its share is the remainder).
+  const parties = capitalSummary
+    .filter((r) => Number(r.total_capital) > 0)
+    .sort((a, b) => Number(a.party_kind === "company") - Number(b.party_kind === "company"));
   const [salePrice, setSalePrice] = useState(initialPrice ?? "");
   const [buyer, setBuyer] = useState(initialBuyer ?? "");
   const [soldOn, setSoldOn] = useState(initialSoldOn ?? todayIST());
   const [shares, setShares] = useState<Record<string, string>>({});
   const [split, setSplit] = useState(initialSplit ?? EMPTY_SPLIT);
-  const [preview, setPreview] = useState<SalePreview | null>(null);
+  // Cost and result for a price, then the preview of the exact share list to be sent.
+  const [base, setBase] = useState<{ price: number; data: SalePreview | null; error: string | null } | null>(null);
+  const [checked, setChecked] = useState<{ key: string; data: SalePreview | null; error: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const price = parseINR(salePrice);
-  const isCompanyOnly = parties.length === 1 && parties[0].party_kind === "company";
-
-  const getShareAmount = useCallback(
-    (partyId: string, idx: number, remainder: number | null) => {
-      if (idx === parties.length - 1 && parties.length > 1 && remainder !== null) return remainder;
-      return parseINR(shares[partyId] ?? "");
-    },
-    [parties, shares],
-  );
-
-  const buildSharesJson = useCallback(
-    (remainder: number | null) => {
-      if (isCompanyOnly) return null;
-      return parties.map((p, idx) => ({
-        party_id: p.party_id,
-        amount: getShareAmount(p.party_id, idx, remainder),
-      }));
-    },
-    [isCompanyOnly, parties, getShareAmount],
-  );
+  const price = parseAmount(salePrice) ?? 0;
+  const priceError = salePrice.trim() !== "" && parseAmount(salePrice) === null;
+  const currentBase = price > 0 && base?.price === price ? base : null;
+  const totals = currentBase?.data ?? null;
+  const built = !totals
+    ? null
+    : parties.length > 0
+      ? buildSaleShares(parties, shares, totals.result)
+      : { shares: [], autoAmount: null, error: null };
+  const key = built && !built.error ? JSON.stringify([price, built.shares]) : null;
+  const current = key !== null && checked?.key === key ? checked : null;
+  const preview = current?.data ?? null;
+  const previewing = (price > 0 && !currentBase) || (key !== null && !current);
 
   useEffect(() => {
+    if (price <= 0) return;
+    let stale = false;
     const timer = setTimeout(async () => {
-      if (!price || price <= 0) {
-        setPreview(null);
-        return;
-      }
-      setPreviewing(true);
-      const supabase = createClient();
-      const sharesJson = buildSharesJson(null);
-      const params: Record<string, unknown> = { p_car_id: carId, p_sale_price: price };
-      if (sharesJson) params.p_shares = sharesJson;
-      const { data, error: rpcErr } = await supabase.rpc("preview_car_sale", params);
-      setPreviewing(false);
-      if (rpcErr) {
-        setPreview(null);
-      } else {
-        setPreview(data as unknown as SalePreview);
-      }
+      const { data, error: rpcErr } = await createClient().rpc("preview_car_sale", {
+        p_car_id: carId,
+        p_sale_price: price,
+        p_shares: [],
+      });
+      if (!stale) setBase({ price, data: data as unknown as SalePreview | null, error: rpcErr?.message ?? null });
     }, 400);
-    return () => clearTimeout(timer);
-  }, [price, shares, carId, buildSharesJson]);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [price, carId]);
+
+  useEffect(() => {
+    if (key === null) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const [salePriceToCheck, sharesToCheck] = JSON.parse(key);
+      const { data, error: rpcErr } = await createClient().rpc("preview_car_sale", {
+        p_car_id: carId,
+        p_sale_price: salePriceToCheck,
+        p_shares: sharesToCheck,
+      });
+      if (!stale) setChecked({ key, data: data as unknown as SalePreview | null, error: rpcErr?.message ?? null });
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [key, carId]);
 
   function updateShare(partyId: string, value: string) {
     setShares((prev) => ({ ...prev, [partyId]: value }));
   }
 
-  const lastPartyRemainder = (() => {
-    if (isCompanyOnly || parties.length === 0 || !preview) return null;
-    const result = Math.abs(preview.result);
-    const otherSum = parties.slice(0, -1).reduce(
-      (sum, p) => sum + parseINR(shares[p.party_id] ?? ""),
-      0,
-    );
-    return Math.max(0, result - otherSum);
-  })();
+  const canConfirm = preview !== null && preview.errors.length === 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!built || !canConfirm) return;
     setLoading(true);
     setError(null);
     const supabase = createClient();
-    const sharesJson = buildSharesJson(lastPartyRemainder);
     const rpcName = mode === "edit" ? "edit_car_sale" : "record_car_sale";
-    const params: Record<string, unknown> = {
+    const { error: rpcError } = await supabase.rpc(rpcName, {
       p_car_id: carId,
       p_sale_price: price,
       p_buyer: buyer || null,
       p_sold_on: soldOn,
-    };
-    if (sharesJson) params.p_shares = sharesJson;
-    if (preview) {
-      const { cash, bank } = companyReturn === 0 ? { cash: 0, bank: 0 } : splitValues(split);
-      params.p_return_cash = cash;
-      params.p_return_bank = bank;
-    }
-    const { error: rpcError } = await supabase.rpc(rpcName, params);
+      p_shares: built.shares,
+      ...(companyReturn === 0
+        ? { p_return_cash: 0, p_return_bank: 0 }
+        : { p_return_cash: splitValues(split).cash, p_return_bank: splitValues(split).bank }),
+    });
     setLoading(false);
     if (rpcError) setError(rpcError.message);
     else onDone();
   }
 
-  const hasErrors = (preview?.errors?.length ?? 0) > 0;
   // Company money in the car plus its share: positive comes back, negative is paid.
   const companyReturn = Number(preview?.company_return ?? 0);
 
@@ -720,6 +718,7 @@ function SaleForm({
       <div className="flex flex-col gap-2">
         <Label>Sale price</Label>
         <MoneyInput value={salePrice} onChange={(e) => setSalePrice(e.target.value)} required />
+        <FormError message={priceError ? "Enter an amount like 4,00,000" : null} />
       </div>
       <div className="flex flex-col gap-2">
         <Label>Buyer</Label>
@@ -730,25 +729,26 @@ function SaleForm({
         <Input type="date" value={soldOn} onChange={(e) => setSoldOn(e.target.value)} required className="text-[16px]" />
       </div>
 
-      {preview && (
+      {totals && (
         <div className="rounded-md border p-3 space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Cost</span>
-            <Money amount={preview.cost} />
+            <Money amount={totals.cost} />
           </div>
           <div className="flex justify-between font-medium">
-            <span>{preview.result >= 0 ? "Profit" : "Loss"}</span>
-            <Money amount={preview.result} sign />
+            <span>{totals.result >= 0 ? "Profit" : "Loss"}</span>
+            <Money amount={totals.result} sign />
           </div>
         </div>
       )}
 
-      {!isCompanyOnly && parties.length > 0 && preview && (
+      {totals && built && parties.length > 0 && (
         <div className="space-y-3">
-          <Label>{preview.result >= 0 ? "Profit" : "Loss"} shares</Label>
-          {parties.map((p, idx) => {
-            const isLast = idx === parties.length - 1 && parties.length > 1;
-            const previewParty = preview.parties.find((pp) => pp.party_id === p.party_id);
+          <Label>{totals.result >= 0 ? "Profit" : "Loss"} shares</Label>
+          {parties.map((p) => {
+            const isAuto = p.party_kind === "company";
+            const isOver = isAuto && (built.autoAmount ?? 0) < 0;
+            const previewParty = preview?.parties.find((pp) => pp.party_id === p.party_id);
             return (
               <div key={p.party_id} className="space-y-1">
                 <div className="flex items-center justify-between">
@@ -758,12 +758,14 @@ function SaleForm({
                   </span>
                 </div>
                 <MoneyInput
-                  value={isLast ? String(lastPartyRemainder ?? 0) : (shares[p.party_id] ?? "")}
+                  value={isAuto ? (built.autoAmount ?? 0).toFixed(2) : (shares[p.party_id] ?? "")}
                   onChange={(e) => updateShare(p.party_id, e.target.value)}
-                  disabled={isLast}
+                  readOnly={isAuto}
+                  aria-invalid={isOver}
+                  className={isOver ? "text-destructive" : undefined}
                 />
                 {previewParty && previewParty.new_free_balance !== null && previewParty.new_free_balance < 0 && (
-                  <p className="text-xs text-amber-600">
+                  <p className="text-xs text-warning">
                     Free balance after: <Money amount={previewParty.new_free_balance} sign decimals={false} />
                   </p>
                 )}
@@ -773,8 +775,9 @@ function SaleForm({
         </div>
       )}
 
+      <FormError message={currentBase?.error ?? built?.error ?? current?.error ?? null} />
       {preview?.errors?.map((msg, i) => (
-        <p key={i} className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{msg}</p>
+        <FormError key={i} message={msg} />
       ))}
       {preview?.warnings?.map((msg, i) => (
         <p key={i} className="text-sm text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/20 rounded-md px-3 py-2">{msg}</p>
@@ -791,7 +794,7 @@ function SaleForm({
       )}
 
       <FormError message={error} />
-      <Button type="submit" disabled={loading || hasErrors || previewing} className="min-h-[44px]">
+      <Button type="submit" disabled={loading || !canConfirm} className="min-h-[44px]">
         {loading
           ? (mode === "edit" ? "Saving…" : "Recording…")
           : previewing

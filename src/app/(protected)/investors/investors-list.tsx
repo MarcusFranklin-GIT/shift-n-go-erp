@@ -16,7 +16,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Plus, AlertTriangle } from "lucide-react";
-import { PageHeader, Money, MoneyInput } from "@/components/app";
+import { PageHeader, Money, MoneyInput, FormError } from "@/components/app";
+import { parseAmount, todayIST } from "@/lib/format";
 
 export function InvestorsList({ positions }: { positions: InvestorPosition[] }) {
   const [open, setOpen] = useState(false);
@@ -96,6 +97,11 @@ function CreateInvestorForm({ onDone }: { onDone: () => void }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const amount = initialAmount.trim() === "" ? 0 : parseAmount(initialAmount);
+    if (amount === null) {
+      setError("Enter an amount like 4,00,000");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -104,8 +110,8 @@ function CreateInvestorForm({ onDone }: { onDone: () => void }) {
       p_name: name.trim(),
       p_phone: phone || null,
       p_notes: notes || null,
-      p_initial_amount: initialAmount ? parseFloat(initialAmount) : 0,
-      p_date: new Date().toISOString().slice(0, 10),
+      p_initial_amount: amount,
+      p_date: todayIST(),
     });
 
     setLoading(false);
@@ -118,9 +124,7 @@ function CreateInvestorForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
+      <FormError message={error} />
       <div className="flex flex-col gap-2">
         <Label>Name</Label>
         <Input value={name} onChange={(e) => setName(e.target.value)} required className="text-[16px]" />

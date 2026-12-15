@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/statements/{page,statements-list}.tsx`
 
 ## Today
-Table of statements (investor, period, draft/approved), View, Approve. "New statement" with quick periods (last month, last year, year to date). "Record payout" dialog.
+Table of statements (investor, period, draft/approved), View, Approve. "New statement" with quick periods (last month, last year, year to date). "Record payout" dialog (amount accepts Indian grouping; bad input shows an error).
 
 ## Data
 `statements`, `parties`, `investor_balances()`, `create_statement()`, `approve_statement()`, `record_investor_withdrawal()`.
@@ -20,3 +20,4 @@ Table of statements (investor, period, draft/approved), View, Approve. "New stat
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
+- 2026-12-15: payout amount checked with `parseAmount`; payout date defaults to India's date.

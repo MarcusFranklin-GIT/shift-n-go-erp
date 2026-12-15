@@ -16,8 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowLeft, Plus, Minus, AlertTriangle } from "lucide-react";
 import Link from "next/link";
-import { PageHeader, StatCard, Money, MoneyInput } from "@/components/app";
-import { formatDate } from "@/lib/format";
+import { PageHeader, StatCard, Money, MoneyInput, FormError } from "@/components/app";
+import { formatDate, parseAmount, todayIST } from "@/lib/format";
 
 const TYPE_LABELS: Record<string, string> = {
   deposit: "Deposit",
@@ -183,6 +183,11 @@ function TransactionForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const value = parseAmount(amount);
+    if (!value) {
+      setError("Enter an amount like 4,00,000");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -190,8 +195,8 @@ function TransactionForm({
     const rpcName = type === "deposit" ? "record_investor_deposit" : "record_investor_withdrawal";
     const { error: rpcError } = await supabase.rpc(rpcName, {
       p_party_id: partyId,
-      p_amount: parseFloat(amount),
-      p_date: new Date().toISOString().slice(0, 10),
+      p_amount: value,
+      p_date: todayIST(),
       p_note: note || null,
     });
 
@@ -205,9 +210,7 @@ function TransactionForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
+      <FormError message={error} />
       <div className="flex flex-col gap-2">
         <Label>Amount</Label>
         <MoneyInput

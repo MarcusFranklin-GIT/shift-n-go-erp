@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Statement, Party, InvestorBalance } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseAmount, todayIST } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Money, MoneyInput } from "@/components/app";
+import { Money, MoneyInput, FormError } from "@/components/app";
 import {
   Dialog,
   DialogContent,
@@ -254,7 +254,7 @@ function PayoutForm({
   const balanceMap = new Map(balances.map((b) => [b.party_id, Number(b.balance)]));
   const [partyId, setPartyId] = useState(investors[0]?.id ?? "");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIST());
   const [loading, setLoading] = useState(false);
 
   const selectedBalance = balanceMap.get(partyId) ?? 0;
@@ -263,12 +263,17 @@ function PayoutForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const value = parseAmount(amount);
+    if (!value) {
+      setError("Enter an amount like 4,00,000");
+      return;
+    }
     setLoading(true);
     setError(null);
     const supabase = createClient();
     const { error: rpcError } = await supabase.rpc("record_investor_withdrawal", {
       p_party_id: partyId,
-      p_amount: parseFloat(amount),
+      p_amount: value,
       p_date: date,
     });
     setLoading(false);
@@ -278,9 +283,7 @@ function PayoutForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">{error}</p>
-      )}
+      <FormError message={error} />
       <div className="flex flex-col gap-2">
         <Label>Investor</Label>
         <Select value={partyId} onValueChange={(v) => v && setPartyId(v)}>
