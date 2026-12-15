@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { amountError, fromPaise, toPaise, typedPaise } from "@/lib/paise";
-import { saleParties, saleShares } from "@/lib/sale";
+import { saleParties } from "@/lib/sale";
 import { ledgerLabel, ledgerNote } from "@/lib/ledger";
 import { safeNextPath } from "@/lib/safe-path";
 
@@ -20,7 +20,7 @@ describe("paise", () => {
   });
 });
 
-describe("sale shares", () => {
+describe("sale parties", () => {
   const rows = [
     { party_id: "co", party_kind: "company", total_capital: 215000 },
     { party_id: "ravi", party_kind: "investor", total_capital: 205000 },
@@ -29,22 +29,6 @@ describe("sale shares", () => {
 
   it("puts the company last and drops parties with no money in the car", () => {
     expect(saleParties(rows).map((p) => p.party_id)).toEqual(["ravi", "co"]);
-  });
-
-  it("fills the company with the rest (W2)", () => {
-    expect(saleShares(saleParties(rows), { ravi: "40,000" }, 80000).shares).toEqual([
-      { party_id: "ravi", amount: "40000" },
-      { party_id: "co", amount: "40000.00" },
-    ]);
-  });
-
-  it("uses the size of a loss and never goes below zero", () => {
-    expect(saleShares(saleParties(rows), { ravi: "40,000" }, -30000).shares[1].amount).toBe("0.00");
-  });
-
-  it("gives a single party everything and flags bad text", () => {
-    expect(saleShares([{ party_id: "co" }], {}, 500).shares[0].amount).toBe("500.00");
-    expect(saleShares(saleParties(rows), { ravi: "4,00" }, 80000).invalid).toEqual(["ravi"]);
   });
 });
 

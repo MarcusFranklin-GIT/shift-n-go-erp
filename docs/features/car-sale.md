@@ -1,9 +1,9 @@
 # Car sale and profit split
 **Route:** `/cars/[id]` (Sale section)
-**Files:** `src/app/(protected)/cars/[id]/{sale-section,sale-drawer}.tsx`, `src/lib/sale.ts`
+**Files:** `src/app/(protected)/cars/[id]/{sale-section,sale-drawer}.tsx`, `src/lib/{sale,sale-shares}.ts`
 
 ## Today
-- "Record sale" / "Edit sale" drawer: sale price, buyer, date, live cost and profit/loss, one share per party. Company is listed last and takes the remainder (read-only).
+- "Record sale" / "Edit sale" drawer: sale price, buyer, date, live cost and profit/loss, one share per party, investors first. Only the company share fills in (read-only); a blank investor share counts as 0. With no company money in the car, every share is typed. "Review" is disabled until the shares pass the preview; shares over the total show an error. Split logic: `src/lib/sale-shares.ts` (whole paise).
 - Edit prefills the current shares.
 - "Review" opens a confirm dialog naming price, result and every share; saving happens there.
 - After sale: price, date, buyer, version and the ledger rows (reversals are labelled "Adjustment").
@@ -31,3 +31,4 @@
 - 2026-12-14: fixed Confirm disabled, party order, prefill and confirm dialog.
 - 2026-12-14: sale and edit post to company capital; inline errors; commas accepted.
 - 2026-12-15: company return split into Cash and Bank on record and edit; preview shows the company return. Not yet checked in a browser.
+- 2026-12-15: only the company share fills in; investor-only cars type every share (`buildSaleShares`).

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { CarSale, CarSaleShare, CapitalSummaryRow, SalePreview } from "@/lib/types";
-import { formatDate, formatINR, toRupeeString } from "@/lib/format";
+import { formatDate, formatINR, parseAmount, toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
-import { saleParties, saleShares as buildShares } from "@/lib/sale";
+import { saleParties } from "@/lib/sale";
+import { buildSaleShares, type SaleShare } from "@/lib/sale-shares";
 import { todayIST } from "@/lib/date";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -17,12 +18,11 @@ import { SurfaceCard } from "@/components/app/surface-card";
 import { useAction } from "@/components/app/use-action";
 import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
 
-interface Calculation {
+// A preview answer, tagged with the input it belongs to.
+interface Preview {
   key: string;
-  data?: SalePreview;
-  shares: { party_id: string; amount: string }[];
-  invalid: string[];
-  error?: string;
+  data: SalePreview | null;
+  error: string | null;
 }
 
 export function SaleDrawer({
@@ -54,63 +54,72 @@ export function SaleDrawer({
   const [split, setSplit] = useState(() =>
     Number(sale?.return_bank) > 0 ? splitFrom(sale?.return_cash, sale?.return_bank) : EMPTY_SPLIT,
   );
-  const [calculation, setCalculation] = useState<Calculation | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  // Cost and result for a price, then the preview of the exact share list to be sent.
+  const [base, setBase] = useState<Preview | null>(null);
+  const [checked, setChecked] = useState<Preview | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { run } = useAction({ onSuccess: () => onOpenChange(false) });
 
   const priceError = amountError(salePrice);
   const price = priceError ? null : toRupeeString(salePrice);
-  const key = JSON.stringify([price, typed]);
+  const currentBase = price && base?.key === price ? base : null;
+  const totals = currentBase?.data ?? null;
+  // Only the company share is filled in (it is last); every other share is as typed.
+  const built = !totals
+    ? null
+    : parties.length > 0
+      ? buildSaleShares(parties, typed, totals.result)
+      : { shares: [] as SaleShare[], autoAmount: null, error: null };
+  const key = built && !built.error ? JSON.stringify([price, built.shares]) : null;
+  const current = key !== null && checked?.key === key ? checked : null;
+  const preview = current?.data ?? null;
+  const calculating = (!!price && !currentBase) || (key !== null && !current);
+  const profitOrLoss = totals && totals.result < 0 ? "loss" : "profit";
 
   useEffect(() => {
     if (!open || !price) return;
-    let cancelled = false;
+    let stale = false;
     const timer = setTimeout(async () => {
-      const supabase = createClient();
-      const preview = (shares: Calculation["shares"]) =>
-        supabase.rpc("preview_car_sale", { p_car_id: carId, p_sale_price: price, p_shares: shares });
-      // First call for the result, so the last share can take the remainder; then check it.
-      let next: Calculation = { key, shares: [], invalid: [] };
-      const first = await preview([]);
-      if (first.error) next.error = first.error.message;
-      else {
-        const built = buildShares(parties, typed, (first.data as SalePreview).result);
-        const second = await preview(built.shares);
-        next = {
-          key,
-          ...built,
-          data: (second.data as SalePreview | null) ?? undefined,
-          error: second.error?.message,
-        };
-      }
-      if (!cancelled) setCalculation(next);
+      const { data, error } = await createClient().rpc("preview_car_sale", {
+        p_car_id: carId,
+        p_sale_price: price,
+        p_shares: [],
+      });
+      if (!stale) setBase({ key: price, data: data as SalePreview | null, error: error?.message ?? null });
     }, 400);
     return () => {
-      cancelled = true;
+      stale = true;
       clearTimeout(timer);
     };
-  }, [open, price, typed, key, carId, parties]);
+  }, [open, price, carId]);
 
-  // Keep the last figures on screen while recalculating; only `current` may be saved.
-  const shown = price ? calculation : null;
-  const current = shown?.key === key ? shown : null;
-  const preview = shown?.data;
-  const profitOrLoss = preview && preview.result < 0 ? "loss" : "profit";
+  useEffect(() => {
+    if (!open || key === null) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const [checkedPrice, shares] = JSON.parse(key) as [string, SaleShare[]];
+      const { data, error } = await createClient().rpc("preview_car_sale", {
+        p_car_id: carId,
+        p_sale_price: checkedPrice,
+        p_shares: shares,
+      });
+      if (!stale) setChecked({ key, data: data as SalePreview | null, error: error?.message ?? null });
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [open, key, carId]);
+
   // Company money in the car plus its share: positive comes back, negative is paid.
   const companyReturn = Number(preview?.company_return ?? 0);
   const returnText = String(Math.abs(companyReturn));
   const returnLabel = companyReturn > 0 ? "Company gets back" : "Company pays";
   const money = companyReturn === 0 ? EMPTY_SPLIT : split;
   const ready =
-    !!current?.data &&
-    !current.error &&
-    current.invalid.length === 0 &&
-    current.data.errors.length === 0 &&
-    !splitError(money, returnText);
+    !!preview && !current?.error && preview.errors.length === 0 && !splitError(money, returnText);
 
   function submit() {
-    setSubmitted(true);
     if (ready && soldOn) setConfirming(true);
   }
 
@@ -122,7 +131,7 @@ export function SaleDrawer({
         p_sale_price: price,
         p_buyer: buyer.trim() || null,
         p_sold_on: soldOn,
-        p_shares: current?.shares ?? [],
+        p_shares: built?.shares ?? [],
         p_return_cash: cash,
         p_return_bank: bank,
       }),
@@ -137,9 +146,9 @@ export function SaleDrawer({
       open={open}
       onOpenChange={onOpenChange}
       title={sale ? "Edit sale" : "Record sale"}
-      submitLabel={price && !current ? "Calculating…" : sale ? "Review changes" : "Review sale"}
-      disabled={!!price && !current}
-      error={current?.error}
+      submitLabel={calculating ? "Calculating…" : sale ? "Review changes" : "Review sale"}
+      disabled={!ready || !soldOn}
+      error={currentBase?.error ?? current?.error}
       onSubmit={submit}
       after={
         <ConfirmDialog
@@ -148,10 +157,11 @@ export function SaleDrawer({
           tone={sale ? "warning" : "primary"}
           title={sale ? "Save this sale change?" : "Record this sale?"}
           description={
-            current?.data &&
+            preview &&
+            built &&
             `Sold for ${formatINR(price ?? 0)} on ${soldOn && formatDate(soldOn)}. ${
-              current.data.result < 0 ? "Loss" : "Profit"
-            } ${formatINR(Math.abs(current.data.result))}: ${current.shares
+              preview.result < 0 ? "Loss" : "Profit"
+            } ${formatINR(Math.abs(preview.result))}: ${built.shares
               .map((s) => `${nameOf(s.party_id)} ${formatINR(s.amount)}`)
               .join(", ")}.${
               companyReturn === 0
@@ -171,49 +181,50 @@ export function SaleDrawer({
       <MoneyField
         label="Sale price"
         value={salePrice}
-        error={submitted ? priceError : undefined}
+        error={salePrice.trim() ? priceError : undefined}
         onChange={(e) => setSalePrice(e.target.value)}
       />
       <TextField label="Buyer" value={buyer} onChange={(e) => setBuyer(e.target.value)} />
       <DateField
         label="Sold on"
         value={soldOn}
-        error={submitted && !soldOn ? "Choose a date" : undefined}
+        error={soldOn ? undefined : "Choose a date"}
         onChange={(e) => setSoldOn(e.target.value)}
       />
 
-      {preview && (
+      {totals && (
         <SurfaceCard className="flex flex-col gap-2">
           <p className="flex justify-between gap-2">
             <span className="text-muted-foreground">Cost</span>
-            <Money amount={preview.cost} />
+            <Money amount={totals.cost} />
           </p>
           <p className="flex justify-between gap-2 font-medium">
             <span>{profitOrLoss === "loss" ? "Loss" : "Profit"}</span>
-            <Money amount={preview.result} sign />
+            <Money amount={totals.result} sign />
           </p>
         </SurfaceCard>
       )}
 
-      {preview && parties.length > 0 && (
+      {built && parties.length > 0 && (
         <Section title={`${profitOrLoss === "loss" ? "Loss" : "Profit"} shares`}>
-          {parties.map((party, index) => {
-            const isLast = index === parties.length - 1;
-            const free = preview.parties.find((p) => p.party_id === party.party_id)?.new_free_balance;
+          {parties.map((party) => {
+            const isAuto = party.party_kind === "company";
+            const free = preview?.parties.find((p) => p.party_id === party.party_id)?.new_free_balance;
+            const text = (typed[party.party_id] ?? "").trim();
             return (
               <MoneyField
                 key={party.party_id}
                 label={`${party.party_name} share`}
-                value={
-                  isLast
-                    ? (shown?.shares.find((s) => s.party_id === party.party_id)?.amount ?? "")
-                    : (typed[party.party_id] ?? "")
+                value={isAuto ? (built.autoAmount ?? 0).toFixed(2) : (typed[party.party_id] ?? "")}
+                readOnly={isAuto}
+                error={
+                  isAuto
+                    ? (built.autoAmount ?? 0) < 0 && "More than the total"
+                    : text && parseAmount(text) === null && "Enter an amount like 4,00,000"
                 }
-                readOnly={isLast}
-                error={current?.invalid.includes(party.party_id) ? "Enter an amount" : undefined}
                 hint={[
                   `Capital in car ${formatINR(party.total_capital)}`,
-                  isLast && "takes the remainder",
+                  isAuto && "takes the remainder",
                   free != null && free < 0 && `free balance after ${formatINR(free)}`,
                 ]
                   .filter(Boolean)
@@ -224,6 +235,8 @@ export function SaleDrawer({
           })}
         </Section>
       )}
+
+      {built?.error && <Alert tone="danger">{built.error}</Alert>}
 
       {companyReturn !== 0 && (
         <Section title={`${returnLabel} ${formatINR(Math.abs(companyReturn))}`}>

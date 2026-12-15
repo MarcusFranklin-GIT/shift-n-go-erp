@@ -78,6 +78,12 @@ export function toRupeeString(
   return negative && /[1-9]/.test(value) ? `-${value}` : value;
 }
 
+/** `toRupeeString` as a number, for sums in whole paise; null when invalid. */
+export function parseAmount(input: string): number | null {
+  const value = toRupeeString(input);
+  return value === null ? null : Number(value);
+}
+
 export function formatDateTime(value: string): string {
   return new Date(value).toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",

@@ -17,3 +17,4 @@ List (cards on phone, table on laptop): free balance, in cars, net value; "Negat
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: drawer, commas, IST date, text badge for negative balance.
+- 2026-12-15: merged with main's amount check; one parser (`toRupeeString`).

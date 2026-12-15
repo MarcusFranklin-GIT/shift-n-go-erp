@@ -19,3 +19,4 @@ List of statements (investor, period, status, closing balance), View, Approve (c
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: dropped `record_payout()`, which skipped the free-balance rule.
 - 2026-12-14: fixed payout balance, approve confirm and errors, period dates.
+- 2026-12-15: merged with main's amount check; one parser (`toRupeeString`).

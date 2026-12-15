@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatINR, formatINRCompact, parseINR, toRupeeString } from "@/lib/format";
+import { formatINR, formatINRCompact, parseAmount, parseINR, toRupeeString } from "@/lib/format";
 
 describe("formatINR", () => {
   it("formats with Indian grouping and paisa", () => {
@@ -132,5 +132,20 @@ describe("toRupeeString", () => {
     expect(toRupeeString("-500")).toBeNull();
     expect(toRupeeString("-₹5,000", { allowNegative: true })).toBe("-5000");
     expect(toRupeeString("-0", { allowNegative: true })).toBe("0");
+  });
+});
+
+describe("parseAmount", () => {
+  it.each([
+    ["4,00,000", 400000],
+    ["₹1,234.50", 1234.5],
+    ["₹ 50,000", 50000],
+    ["0", 0],
+  ])("reads %s", (input, expected) => {
+    expect(parseAmount(input)).toBe(expected);
+  });
+
+  it.each(["", "abc", "12abc", "1.2.3", "-5", "1.234", "1000000000000"])("rejects %j", (input) => {
+    expect(parseAmount(input)).toBeNull();
   });
 });

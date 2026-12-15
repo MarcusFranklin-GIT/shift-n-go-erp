@@ -18,3 +18,4 @@ Name and phone, tiles (total capital, in cars, free, net value, deposited, withd
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: date field, withdrawal confirm, history shows reg no instead of ids.
+- 2026-12-15: merged with main's amount check; one parser (`toRupeeString`).
