@@ -10,7 +10,8 @@ Total and list (date, car, note, amount). Amounts are hidden until "Show amounts
 
 ## Rules
 - Never on car, investor or statement screens.
-- Active amounts count in the [company capital](capital.md) total on Home and `/capital` (one number, no breakdown). Never in `ledger_entries` or the capital log.
+- Active amounts count in the [company capital](capital.md) total and its Cash and Bank balances on Home and `/capital`, never as a separate figure.
+- Each profit counts in one account: cash (default) or bank, chosen on add and shown in the list. Removing one is blocked if that account would go below 0. Never in `ledger_entries` or the capital log.
 - Removing one is blocked if the total would go below 0; the message shows in the confirm.
 
 ## Known issues
@@ -20,3 +21,4 @@ Total and list (date, car, note, amount). Amounts are hidden until "Show amounts
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: masked amounts with reveal, remove confirm, shared components, IST dates, comma-safe amounts, load and save errors shown.
 - 2026-12-15: merged with the company capital change.
+- 2026-12-15: account chosen on add; blocks per account.

@@ -2,6 +2,7 @@
 --   1. edit_car_sale dates reversing and new ledger rows the edit day (IST), and
 --      reverses only the current version's rows. Keeps the car row lock from
 --      20261222000000_company_capital.sql.
+--   Based on the definitions in 20261223000001_capital_cash_bank_rpcs.sql.
 --   2. preview_car_sale ignores the rows of the sale being edited.
 --   3. Drop record_payout(): it bypassed the free-balance rule.
 --      Use record_investor_withdrawal().
@@ -41,6 +42,7 @@ declare
   v_new_free     numeric(14,2);
   v_cap_in_car   numeric(14,2);
   v_sale_id      uuid;
+  v_company_return numeric(14,2);
 begin
   if not public.is_owner() then
     raise exception 'not allowed' using errcode = '42501';
@@ -185,7 +187,19 @@ begin
     end if;
   end if;
 
+  -- what the company gets back (or pays, if negative): same formula as _capital_sync_car_sale
+  select
+    coalesce((select sum(cc.amount) from car_contributions cc
+                where cc.car_id = p_car_id and cc.party_id = v_company_id and cc.deleted_at is null), 0)
+    + coalesce((select sum(ce.amount) from car_expenses ce
+                where ce.car_id = p_car_id and ce.paid_by_party_id = v_company_id and ce.deleted_at is null), 0)
+    + coalesce((select sum((x->>'share')::numeric) from jsonb_array_elements(v_parties) x
+                where (x->>'party_id')::uuid = v_company_id), 0)
+      * case when v_result >= 0 then 1 else -1 end
+    into v_company_return;
+
   return jsonb_build_object(
+    'company_return', v_company_return,
     'cost', v_cost,
     'result', v_result,
     'parties', v_parties,
@@ -200,7 +214,9 @@ create or replace function public.edit_car_sale(
   p_sale_price numeric,
   p_sold_on    date,
   p_buyer      text,
-  p_shares     jsonb default '[]'::jsonb
+  p_shares     jsonb default '[]'::jsonb,
+  p_return_cash numeric default null,
+  p_return_bank numeric default null
 )
 returns void
 language plpgsql
@@ -217,6 +233,8 @@ declare
   v_entry_type text;
   v_amount_sign numeric(14,2);
   v_new_version int;
+  v_return     numeric(14,2);
+  v_return_bank numeric(14,2);
   v_today      date := (now() at time zone 'Asia/Kolkata')::date;  -- the edit day (IST)
   share_rec    record;
 begin
@@ -246,6 +264,18 @@ begin
   v_result := (v_preview->>'result')::numeric;
   v_abs_result := abs(v_result);
   v_new_version := v_sale.version + 1;
+
+  -- no split given: keep the old one if the return is unchanged, else all cash if it was all cash
+  v_return := abs((v_preview->>'company_return')::numeric);
+  if p_return_cash is not null or p_return_bank is not null then
+    v_return_bank := public._capital_split(v_return, p_return_cash, p_return_bank);
+  elsif v_sale.return_cash + v_sale.return_bank = v_return then
+    v_return_bank := v_sale.return_bank;
+  elsif coalesce(v_sale.return_bank, 0) = 0 then
+    v_return_bank := 0;
+  else
+    raise exception 'Sale return changed: edit the sale and set cash and bank again.';
+  end if;
 
   perform id from parties
     where id in (
@@ -300,6 +330,8 @@ begin
     sold_on    = p_sold_on,
     buyer      = p_buyer,
     version    = v_new_version,
+    return_cash = v_return - v_return_bank,
+    return_bank = v_return_bank,
     updated_at = now()
   where id = v_sale.id;
 end;

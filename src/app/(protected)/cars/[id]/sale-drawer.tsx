@@ -15,6 +15,7 @@ import { Money } from "@/components/app/money";
 import { Section } from "@/components/app/section";
 import { SurfaceCard } from "@/components/app/surface-card";
 import { useAction } from "@/components/app/use-action";
+import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
 
 interface Calculation {
   key: string;
@@ -48,6 +49,10 @@ export function SaleDrawer({
   const [soldOn, setSoldOn] = useState(() => sale?.sold_on ?? todayIST());
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(saleShares.map((s) => [s.party_id, String(s.amount)])),
+  );
+  // An all-cash return starts empty, so it follows a changed price or share.
+  const [split, setSplit] = useState(() =>
+    Number(sale?.return_bank) > 0 ? splitFrom(sale?.return_cash, sale?.return_bank) : EMPTY_SPLIT,
   );
   const [calculation, setCalculation] = useState<Calculation | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -92,8 +97,17 @@ export function SaleDrawer({
   const current = shown?.key === key ? shown : null;
   const preview = shown?.data;
   const profitOrLoss = preview && preview.result < 0 ? "loss" : "profit";
+  // Company money in the car plus its share: positive comes back, negative is paid.
+  const companyReturn = Number(preview?.company_return ?? 0);
+  const returnText = String(Math.abs(companyReturn));
+  const returnLabel = companyReturn > 0 ? "Company gets back" : "Company pays";
+  const money = companyReturn === 0 ? EMPTY_SPLIT : split;
   const ready =
-    !!current?.data && !current.error && current.invalid.length === 0 && current.data.errors.length === 0;
+    !!current?.data &&
+    !current.error &&
+    current.invalid.length === 0 &&
+    current.data.errors.length === 0 &&
+    !splitError(money, returnText);
 
   function submit() {
     setSubmitted(true);
@@ -101,6 +115,7 @@ export function SaleDrawer({
   }
 
   function save() {
+    const { cash, bank } = splitValues(money);
     return run(() =>
       createClient().rpc(sale ? "edit_car_sale" : "record_car_sale", {
         p_car_id: carId,
@@ -108,6 +123,8 @@ export function SaleDrawer({
         p_buyer: buyer.trim() || null,
         p_sold_on: soldOn,
         p_shares: current?.shares ?? [],
+        p_return_cash: cash,
+        p_return_bank: bank,
       }),
     );
   }
@@ -136,7 +153,15 @@ export function SaleDrawer({
               current.data.result < 0 ? "Loss" : "Profit"
             } ${formatINR(Math.abs(current.data.result))}: ${current.shares
               .map((s) => `${nameOf(s.party_id)} ${formatINR(s.amount)}`)
-              .join(", ")}.${sale ? " The old shares are reversed with new ledger rows." : ""}`
+              .join(", ")}.${
+              companyReturn === 0
+                ? ""
+                : ` ${returnLabel} ${formatINR(Math.abs(companyReturn))} (${
+                    splitValues(money).cash === null
+                      ? "all cash"
+                      : `cash ${formatINR(splitValues(money).cash!)}, bank ${formatINR(splitValues(money).bank!)}`
+                  }).`
+            }${sale ? " The old shares are reversed with new ledger rows." : ""}`
           }
           confirmLabel={sale ? "Save changes" : "Confirm sale"}
           onConfirm={save}
@@ -197,6 +222,12 @@ export function SaleDrawer({
               />
             );
           })}
+        </Section>
+      )}
+
+      {companyReturn !== 0 && (
+        <Section title={`${returnLabel} ${formatINR(Math.abs(companyReturn))}`}>
+          <CashBankSplit total={returnText} value={split} onChange={setSplit} />
         </Section>
       )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -11,6 +12,7 @@ import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
+import { SplitConfirmForm } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
@@ -34,22 +36,20 @@ export function ExpensesList({
 }) {
   const form = useDialog<OfficeExpense>();
   const manager = useDialog();
-  const toggling = useDialog<OfficeExpense>();
+  const unmarking = useDialog<OfficeExpense>();
+  const paying = useDialog<OfficeExpense>();
+  const router = useRouter();
   const { run } = useAction();
   const today = todayIST();
   const overdue = (e: OfficeExpense) => !e.paid && e.due_on < today;
 
-  function togglePaid(expense: OfficeExpense) {
+  function markUnpaid(expense: OfficeExpense) {
     return run(() =>
       createClient()
         .from("office_expenses")
-        .update({
-          paid: !expense.paid,
-          paid_on: expense.paid ? null : todayIST(),
-          updated_at: new Date().toISOString(),
-        })
+        .update({ paid: false, paid_on: null, updated_at: new Date().toISOString() })
         .eq("id", expense.id)
-        .eq("paid", expense.paid),
+        .eq("paid", true),
     );
   }
 
@@ -80,7 +80,7 @@ export function ExpensesList({
         ]}
         rowActions={(e) => (
           <>
-            <Button variant="outline" className="h-11 lg:h-8" onClick={() => toggling.show(e)}>
+            <Button variant="outline" className="h-11 lg:h-8" onClick={() => (e.paid ? unmarking.show(e) : paying.show(e))}>
               {e.paid ? "Mark unpaid" : "Mark paid"}
             </Button>
             <Button variant="outline" className="h-11 lg:h-8" onClick={() => form.show(e)}>
@@ -140,16 +140,47 @@ export function ExpensesList({
         <TemplateManager templates={templates} />
       </Drawer>
 
+      <Drawer
+        open={paying.open}
+        onOpenChange={paying.onOpenChange}
+        title="Mark expense as paid"
+        description={paying.item && `${paying.item.name}, recorded as paid today.`}
+      >
+        {paying.item && (
+          <SplitConfirmForm
+            key={paying.item.id}
+            total={String(paying.item.amount)}
+            action="Mark paid"
+            onDone={() => {
+              paying.close();
+              router.refresh();
+            }}
+            write={({ cash, bank }) =>
+              createClient()
+                .from("office_expenses")
+                .update({
+                  paid: true,
+                  paid_on: todayIST(),
+                  cash_amount: cash,
+                  bank_amount: bank,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", paying.item!.id)
+                .eq("paid", false)
+            }
+          />
+        )}
+      </Drawer>
+
       <ConfirmDialog
-        open={toggling.open}
-        onOpenChange={toggling.onOpenChange}
-        title={toggling.item?.paid ? "Mark expense as unpaid?" : "Mark expense as paid?"}
+        open={unmarking.open}
+        onOpenChange={unmarking.onOpenChange}
+        title="Mark expense as unpaid?"
         description={
-          toggling.item &&
-          `${toggling.item.name}, ${formatINR(toggling.item.amount)}, ${toggling.item.paid ? "goes back to unpaid" : "is recorded as paid today"}.`
+          unmarking.item && `${unmarking.item.name}, ${formatINR(unmarking.item.amount)}, goes back to unpaid.`
         }
-        confirmLabel={toggling.item?.paid ? "Mark unpaid" : "Mark paid"}
-        onConfirm={() => togglePaid(toggling.item!)}
+        confirmLabel="Mark unpaid"
+        onConfirm={() => markUnpaid(unmarking.item!)}
       />
     </div>
   );

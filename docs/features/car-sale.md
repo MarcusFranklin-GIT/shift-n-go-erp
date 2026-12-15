@@ -18,6 +18,7 @@
 - [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on`. An edit posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the confirm dialog stays open with the message.
 - Edits add reversing rows and new rows, **both dated the edit day**. Ledger rows are never changed.
 - On a car that already has a sale, the preview and the edit ignore that sale's ledger rows, and a party left out of the shares is checked at 0, including on a break-even edit (W11).
+- The company return (its contributions and expenses plus its profit share, or minus its loss share) is shown from the preview as "Company gets back ₹X" or "Company pays ₹X". When it is not 0, the Cash and Bank split is typed; when it is 0, no split is sent. Edit prefills the stored split when part of it is bank. The confirm dialog names the return and its split.
 
 ## Known issues
 - The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
@@ -28,4 +29,5 @@
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: fixed reversal dates and edit double counting; company-only edit no longer needs typed shares (`p_shares` defaults to `[]`).
 - 2026-12-14: fixed Confirm disabled, party order, prefill and confirm dialog.
-- 2026-12-14: sale and edit post to company capital.
+- 2026-12-14: sale and edit post to company capital; inline errors; commas accepted.
+- 2026-12-15: company return split into Cash and Bank on record and edit; preview shows the company return. Not yet checked in a browser.

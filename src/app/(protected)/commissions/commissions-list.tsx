@@ -14,6 +14,7 @@ import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
+import { splitError, CashBankSplit, splitFrom, splitValues } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -118,15 +119,19 @@ function CommissionForm({ item, onDone }: { item: Commission | null; onDone: () 
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [receivedOn, setReceivedOn] = useState(item?.received_on ?? todayIST());
   const [amountError, setAmountError] = useState<string>();
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const value = positiveRupees(amount);
     setAmountError(value ? undefined : AMOUNT_ERROR);
-    if (!value) return;
+    if (!value || splitError(split, amount)) return;
 
+    const { cash, bank } = splitValues(split);
     const row = {
+      cash_amount: cash,
+      bank_amount: bank,
       kind,
       description: description.trim() || null,
       amount: value,
@@ -152,6 +157,7 @@ function CommissionForm({ item, onDone }: { item: Commission | null; onDone: () 
         onChange={(e) => setAmount(e.target.value)}
         required
       />
+      <CashBankSplit total={amount} value={split} onChange={setSplit} />
       <DateField label="Received on" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} required />
       <FormActions submitLabel={item ? "Save changes" : "Add commission"} pending={pending} onCancel={onDone} />
     </form>

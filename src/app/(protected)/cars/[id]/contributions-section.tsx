@@ -15,6 +15,7 @@ import { ListCard } from "@/components/app/list-card";
 import { Money } from "@/components/app/money";
 import { Section } from "@/components/app/section";
 import { useAction } from "@/components/app/use-action";
+import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
 import { PartyField, RowActions, type CarParties } from "./money-entry";
 
 export function ContributionsSection({
@@ -115,23 +116,38 @@ function ContributionDrawer({
   const [date, setDate] = useState(() => todayIST());
   const [submitted, setSubmitted] = useState(false);
   const { run, pending, error } = useAction({ onSuccess: () => onOpenChange(false) });
+  // Only company money is split. An all-cash row starts empty, so it follows the amount.
+  const [split, setSplit] = useState(() =>
+    Number(editing?.bank_amount) > 0 ? splitFrom(editing?.cash_amount, editing?.bank_amount) : EMPTY_SPLIT,
+  );
+  const isCompany = (editing?.party_id ?? partyId) === company.id;
   const amountMessage = amountError(amount);
 
   async function submit() {
     setSubmitted(true);
     if (amountMessage || (!editing && !date)) return;
+    if (isCompany && splitError(split, amount)) return;
+    const { cash, bank } = splitValues(split);
+    // On an edit, an emptied split means all cash, not "keep the stored one".
+    const money = !isCompany
+      ? {}
+      : editing && cash === null
+        ? { p_cash: toRupeeString(amount), p_bank: "0" }
+        : { p_cash: cash, p_bank: bank };
     const supabase = createClient();
     await run(() =>
       editing
         ? supabase.rpc("update_car_contribution", {
             p_contribution_id: editing.id,
             p_amount: toRupeeString(amount),
+            ...money,
           })
         : supabase.rpc("add_car_contribution", {
             p_car_id: carId,
             p_party_id: partyId,
             p_amount: toRupeeString(amount),
             p_date: date,
+            ...money,
           }),
     );
   }
@@ -170,6 +186,7 @@ function ContributionDrawer({
           onChange={(e) => setDate(e.target.value)}
         />
       )}
+      {isCompany && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
     </FormDrawer>
   );
 }

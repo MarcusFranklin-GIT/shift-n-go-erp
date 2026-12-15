@@ -19,7 +19,9 @@ import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-import type { ConfidentialProfit, Car } from "@/lib/types";
+import type { CapitalAccount, ConfidentialProfit, Car } from "@/lib/types";
+
+const ACCOUNTS: Record<CapitalAccount, string> = { cash: "Cash", bank: "Bank" };
 
 type CarOption = Pick<Car, "id" | "make" | "model" | "year" | "reg_no">;
 
@@ -82,6 +84,7 @@ export function ConfidentialList({
             },
           },
           { key: "note", header: "Note", cell: (p) => p.note ?? "—" },
+          { key: "account", header: "Account", cell: (p) => ACCOUNTS[p.account] },
           { key: "amount", header: "Amount", align: "right", mobile: "value", cell: (p) => amount(p.amount) },
         ]}
         rowActions={(p) => (
@@ -102,7 +105,7 @@ export function ConfidentialList({
         title="Remove earning?"
         description={
           removing.item &&
-          `The earning ${revealed ? `of ${formatINR(removing.item.amount)} ` : ""}dated ${formatDate(removing.item.date)} will be removed from the total.`
+          `The earning ${revealed ? `of ${formatINR(removing.item.amount)} ` : ""}dated ${formatDate(removing.item.date)} will be removed from the total and from ${removing.item.account}.`
         }
         confirmLabel="Remove earning"
         onConfirm={() =>
@@ -118,6 +121,7 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
   const [date, setDate] = useState(todayIST());
   const [carId, setCarId] = useState("none");
   const [note, setNote] = useState("");
+  const [account, setAccount] = useState("cash");
   const [amountError, setAmountError] = useState<string>();
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
@@ -133,6 +137,7 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
         p_date: date,
         p_car_id: carId === "none" ? null : carId,
         p_note: note.trim() || null,
+        p_account: account,
       }),
     );
   }
@@ -146,6 +151,12 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
         error={amountError}
         onChange={(e) => setAmount(e.target.value)}
         required
+      />
+      <SelectField
+        label="Account"
+        options={Object.entries(ACCOUNTS).map(([value, label]) => ({ value, label }))}
+        value={account}
+        onValueChange={setAccount}
       />
       <DateField label="Date" value={date} onChange={(e) => setDate(e.target.value)} required />
       <SelectField

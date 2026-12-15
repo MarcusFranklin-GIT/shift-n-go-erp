@@ -52,7 +52,7 @@ Screens are built from `src/components/app/` (barrel `@/components/app`). Don't 
 ## Golden rules
 1. Money is `numeric(14,2)` rupees. No JS float sums; do money maths in SQL.
 2. Every table: RLS on + `using (is_owner())` policy, in the same migration.
-3. Confidential profit lives in schema `private`; never in investor views, statements, the car page or dashboard tiles. Only exception (owner's decision, 2026-12-14): it is included in the company capital total on Home and `/capital` (one number, no breakdown).
+3. Confidential profit lives in schema `private`; never in investor views, statements, the car page or dashboard tiles. Only exception (owner's decision, 2026-12-14): it is included in the company capital total and its Cash and Bank balances on Home and `/capital` (never shown as a separate confidential figure).
 4. Money writes only via SQL functions (`record_car_sale`, `record_investor_withdrawal`, ...); each one starts with an `is_owner()` check and is not executable by `anon`. Ledger is the source of truth and is never updated or deleted (corrections = reversing rows).
 5. Sale shares are typed by the dealer and must sum exactly to the profit (or loss). Investor total capital never negative (block). Free balance is derived, never stored.
 6. New money rule = worked example in `docs/worked-examples.md` -> failing pgTAP test -> code.

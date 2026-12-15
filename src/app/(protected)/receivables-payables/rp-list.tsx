@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -15,6 +16,7 @@ import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
+import { splitError, CashBankSplit, SplitConfirmForm, splitFrom, splitValues } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -22,10 +24,9 @@ import { formatDate, formatINR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type { ReceivablePayable, RPDirection } from "@/lib/types";
 
-type Action = { kind: "settle" | "unsettle" | "delete"; entry: ReceivablePayable };
+type Action = { kind: "unsettle" | "delete"; entry: ReceivablePayable };
 
 const ACTIONS = {
-  settle: { title: "Mark as settled?", label: "Mark settled", effect: "It is recorded as settled today and leaves the open total." },
   unsettle: { title: "Reopen entry?", label: "Reopen entry", effect: "It goes back into the open total." },
   delete: { title: "Delete entry?", label: "Delete entry", effect: "It is removed from this list and the totals." },
 };
@@ -41,6 +42,8 @@ export function RPList({
 }) {
   const form = useDialog<ReceivablePayable>();
   const confirming = useDialog<Action>();
+  const settling = useDialog<ReceivablePayable>();
+  const router = useRouter();
   const { run } = useAction();
   const today = todayIST();
   const overdue = (r: ReceivablePayable) => !r.settled && !!r.due_on && r.due_on < today;
@@ -48,11 +51,7 @@ export function RPList({
   function apply({ kind, entry }: Action) {
     const now = new Date().toISOString();
     const patch =
-      kind === "delete"
-        ? { deleted_at: now }
-        : kind === "settle"
-          ? { settled: true, settled_on: todayIST(), updated_at: now }
-          : { settled: false, settled_on: null, updated_at: now };
+      kind === "delete" ? { deleted_at: now } : { settled: false, settled_on: null, updated_at: now };
     return run(() => createClient().from("receivables_payables").update(patch).eq("id", entry.id));
   }
 
@@ -86,7 +85,7 @@ export function RPList({
             <Button
               variant="outline"
               className="h-11 lg:h-8"
-              onClick={() => confirming.show({ kind: r.settled ? "unsettle" : "settle", entry: r })}
+              onClick={() => (r.settled ? confirming.show({ kind: "unsettle", entry: r }) : settling.show(r))}
             >
               {r.settled ? "Reopen" : "Mark settled"}
             </Button>
@@ -131,6 +130,41 @@ export function RPList({
         <RPForm key={form.item?.id ?? "new"} item={form.item} onDone={form.close} />
       </Drawer>
 
+      <Drawer
+        open={settling.open}
+        onOpenChange={settling.onOpenChange}
+        title="Mark as settled"
+        description={
+          settling.item &&
+          `${settling.item.direction === "receivable" ? "To receive from" : "To pay"} ${settling.item.counterparty}, recorded as settled today.`
+        }
+      >
+        {settling.item && (
+          <SplitConfirmForm
+            key={settling.item.id}
+            total={String(settling.item.amount)}
+            action="Mark settled"
+            onDone={() => {
+              settling.close();
+              router.refresh();
+            }}
+            write={({ cash, bank }) =>
+              createClient()
+                .from("receivables_payables")
+                .update({
+                  settled: true,
+                  settled_on: todayIST(),
+                  cash_amount: cash,
+                  bank_amount: bank,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", settling.item!.id)
+                .eq("settled", false)
+            }
+          />
+        )}
+      </Drawer>
+
       <ConfirmDialog
         open={confirming.open}
         onOpenChange={confirming.onOpenChange}
@@ -154,6 +188,7 @@ function RPForm({ item, onDone }: { item: ReceivablePayable | null; onDone: () =
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? "");
   const [errors, setErrors] = useState<{ counterparty?: string; amount?: string }>({});
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
   async function handleSubmit(e: React.FormEvent) {
@@ -165,6 +200,7 @@ function RPForm({ item, onDone }: { item: ReceivablePayable | null; onDone: () =
       amount: value ? undefined : AMOUNT_ERROR,
     });
     if (!value || !name) return;
+    if (item?.settled && splitError(split, amount)) return;
 
     const row = {
       direction,
@@ -173,10 +209,17 @@ function RPForm({ item, onDone }: { item: ReceivablePayable | null; onDone: () =
       amount: value,
       due_on: dueOn || null,
     };
+    const { cash, bank } = splitValues(split);
     const table = createClient().from("receivables_payables");
     await run(() =>
       item
-        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
+        ? table
+            .update({
+              ...row,
+              ...(item.settled && { cash_amount: cash, bank_amount: bank }),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", item.id)
         : table.insert(row),
     );
   }
@@ -208,6 +251,7 @@ function RPForm({ item, onDone }: { item: ReceivablePayable | null; onDone: () =
         onChange={(e) => setAmount(e.target.value)}
         required
       />
+      {item?.settled && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <DateField label="Due on (optional)" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       <FormActions submitLabel={item ? "Save changes" : "Add entry"} pending={pending} onCancel={onDone} />
     </form>

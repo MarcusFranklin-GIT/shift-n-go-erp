@@ -11,6 +11,7 @@ All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`
 - Clients can only **read** money tables. Every money write is a `security definer` function that checks `is_owner()`.
 - Confidential profit lives only in `private.confidential_profits`; nothing about it is copied into `public` tables.
 - **Company capital** = sum(`capital_entries`) + active confidential profits, never below 0. Company money only; triggers on the source tables write the log, which is append-only.
+- **Cash and Bank**: each company money row has `cash_amount` and `bank_amount` (magnitudes, summing to the amount; `capital_entries.bank_amount` is signed and `cash_amount` is generated). Cash + Bank = company capital always; neither account goes below 0. Confidential profit has `account` (`cash` default or `bank`).
 
 ## Tables
 
@@ -39,4 +40,4 @@ All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`
 `is_owner()`, `create_investor`, `record_investor_deposit`, `record_investor_withdrawal`, `investor_position`, `investor_positions`, `investors_with_free_balance`, `create_car`, `add/update/remove_car_contribution`, `add/update/remove_car_expense`, `preview_car_sale`, `record_car_sale`, `edit_car_sale`, `approve_statement`, `investor_report`, `record_ps_sale`, `cancel_ps_sale`, `record_confidential_profit`, `list_confidential_profits`, `remove_confidential_profit`, `company_earnings_private`, `dashboard_summary`, `company_items_summary`, `generate_due_office_expenses`, `company_capital`, `capital_log`, `record_capital_deposit`, `record_capital_withdrawal`, `reverse_capital_entry`.
 
 Removed: `_distribute_sale`, `recompute_car_sale`.
-Still present but replaced, to be dropped: `investor_balances` (used by Home and Statements; replacement `investor_positions`), `record_payout` (replacement `record_investor_withdrawal`).
+Still present but replaced, to be dropped: `investor_balances` (used by Home and Statements; replacement `investor_positions`). `record_payout` is dropped (replacement `record_investor_withdrawal`).

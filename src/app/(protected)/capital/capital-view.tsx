@@ -14,35 +14,39 @@ import { ToneBadge } from "@/components/app/tone-badge";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
-import type { CapitalLogRow } from "@/lib/types";
-import { DepositDrawer, ReverseDrawer, WithdrawDrawer } from "./capital-forms";
+import type { CapitalAccount, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import { DepositDrawer, ReverseDrawer, TransferDrawer, WithdrawDrawer } from "./capital-forms";
 import { CAPITAL_CATEGORIES } from "./categories";
 
 interface Filters {
   category: string;
   from: string;
   to: string;
+  account: string;
 }
+
+const ACCOUNTS: Record<CapitalAccount, string> = { cash: "Cash", bank: "Bank" };
 
 function href(filters: Filters, page: number): string {
   const params = new URLSearchParams();
   if (filters.category) params.set("category", filters.category);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
+  if (filters.account) params.set("account", filters.account);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/capital?${query}` : "/capital";
 }
 
 export function CapitalView({
-  total,
+  accounts,
   rows,
   loadError,
   page,
   pageSize,
   filters,
 }: {
-  total: number | null;
+  accounts: CompanyCapitalAccounts | null;
   rows: CapitalLogRow[];
   loadError: string | null;
   page: number;
@@ -53,12 +57,13 @@ export function CapitalView({
   // The item is a fresh key per opening, so each form starts empty.
   const deposit = useDialog<number>();
   const withdraw = useDialog<number>();
+  const transfer = useDialog<number>();
   const reverse = useDialog<CapitalLogRow>();
   const [pending, startTransition] = useTransition();
 
   const count = Number(rows[0]?.total_count ?? 0);
   const pages = Math.max(1, Math.ceil(count / pageSize));
-  const filtered = Boolean(filters.category || filters.from || filters.to);
+  const filtered = Boolean(filters.category || filters.from || filters.to || filters.account);
 
   function go(url: string) {
     startTransition(() => router.push(url));
@@ -77,6 +82,9 @@ export function CapitalView({
         className="pb-0"
         actions={
           <>
+            <Button variant="outline" className="h-11 px-4" onClick={() => transfer.show(Date.now())}>
+              Transfer
+            </Button>
             <Button variant="outline" className="h-11 px-4" onClick={() => withdraw.show(Date.now())}>
               Withdraw
             </Button>
@@ -87,7 +95,11 @@ export function CapitalView({
         }
       />
 
-      <StatCard label="Total capital" value={total === null ? "—" : <Money amount={total} />} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Cash" value={accounts ? <Money amount={accounts.cash} /> : "—"} />
+        <StatCard label="Bank" value={accounts ? <Money amount={accounts.bank} /> : "—"} />
+        <StatCard label="Total capital" value={accounts ? <Money amount={accounts.total} /> : "—"} />
+      </div>
 
       <FilterBar filters={filters} filtered={filtered} onApply={(next) => go(href(next, 1))} />
 
@@ -147,21 +159,52 @@ export function CapitalView({
                 mobile: "value",
                 cell: (row) => (
                   <>
-                    <span className="mr-1 text-xs text-muted-foreground">{row.direction === "in" ? "In" : "Out"}</span>
-                    <Money amount={row.amount} sign />
+                    <span className="mr-1 text-xs text-muted-foreground">
+                      {row.direction === "transfer" ? "Moved" : row.direction === "in" ? "In" : "Out"}
+                    </span>
+                    {row.direction === "transfer" ? (
+                      <Money amount={Math.abs(Number(row.bank_amount))} />
+                    ) : (
+                      <Money amount={row.amount} sign />
+                    )}
                   </>
+                ),
+              },
+              {
+                key: "split",
+                header: "Cash / bank",
+                align: "right",
+                cell: (row) => (
+                  <span className="inline-flex flex-col lg:items-end">
+                    <span>
+                      Cash <Money amount={row.cash_amount} sign />
+                    </span>
+                    <span>
+                      Bank <Money amount={row.bank_amount} sign />
+                    </span>
+                  </span>
                 ),
               },
               {
                 key: "balance",
                 header: "Balance after",
                 align: "right",
-                cell: (row) => <Money amount={row.balance_after} />,
+                cell: (row) => (
+                  <span className="inline-flex flex-col lg:items-end">
+                    <Money amount={row.balance_after} />
+                    <span className="text-xs text-muted-foreground">
+                      Cash <Money amount={row.cash_after} />
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Bank <Money amount={row.bank_after} />
+                    </span>
+                  </span>
+                ),
               },
               { key: "recorded", header: "Recorded", cell: (row) => formatDateTime(row.created_at) },
             ]}
             rowActions={(row) =>
-              (row.category === "deposit" || row.category === "withdrawal") &&
+              ["deposit", "withdrawal", "transfer"].includes(row.category) &&
               !row.is_reversed && (
                 <Button variant="outline" className="h-11 lg:h-8" onClick={() => reverse.show(row)}>
                   Reverse
@@ -208,6 +251,12 @@ export function CapitalView({
         onOpenChange={withdraw.onOpenChange}
         onDone={() => done(withdraw.close)}
       />
+      <TransferDrawer
+        key={`transfer-${transfer.item}`}
+        open={transfer.open}
+        onOpenChange={transfer.onOpenChange}
+        onDone={() => done(transfer.close)}
+      />
       {reverse.item && (
         <ReverseDrawer
           key={reverse.item.id}
@@ -253,6 +302,7 @@ function FilterBar({
   const [from, setFrom] = useState(filters.from);
   const [to, setTo] = useState(filters.to);
   const [rangeError, setRangeError] = useState<string>();
+  const [account, setAccount] = useState(filters.account || "all");
   const options = Object.entries({ all: "All categories", ...CAPITAL_CATEGORIES }).map(([value, label]) => ({
     value,
     label,
@@ -265,7 +315,13 @@ function FilterBar({
         e.preventDefault();
         const reversed = Boolean(from && to && from > to);
         setRangeError(reversed ? "Must be on or after From." : undefined);
-        if (!reversed) onApply({ category: category === "all" ? "" : category, from, to });
+        if (reversed) return;
+        onApply({
+          category: category === "all" ? "" : category,
+          from,
+          to,
+          account: account === "all" ? "" : account,
+        });
       }}
     >
       <SelectField
@@ -274,6 +330,13 @@ function FilterBar({
         options={options}
         value={category}
         onValueChange={setCategory}
+      />
+      <SelectField
+        label="Account"
+        className="col-span-2 sm:w-40"
+        options={Object.entries({ all: "Cash and bank", ...ACCOUNTS }).map(([value, label]) => ({ value, label }))}
+        value={account}
+        onValueChange={setAccount}
       />
       <DateField label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
       <DateField label="To" value={to} error={rangeError} onChange={(e) => setTo(e.target.value)} />
@@ -285,7 +348,7 @@ function FilterBar({
           type="button"
           variant="ghost"
           className="h-11 px-4 sm:mt-[1.375rem]"
-          onClick={() => onApply({ category: "", from: "", to: "" })}
+          onClick={() => onApply({ category: "", from: "", to: "", account: "" })}
         >
           Clear
         </Button>

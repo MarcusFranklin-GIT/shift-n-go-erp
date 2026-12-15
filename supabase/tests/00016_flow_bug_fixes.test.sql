@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email, raw_user_meta_data)
   values ('a0000000-0000-0000-0000-000000000014'::uuid, 'owner14@test.com', '{}');
@@ -106,6 +106,10 @@ select is((select (j->'parties'->0->>'new_total_capital')::numeric from _p), 200
   'W11: preview total capital = 20,000');
 select is((select (j->'parties'->0->>'new_free_balance')::numeric from _p), 20000::numeric,
   'W11: preview free balance = 20,000');
+select is((select (j->>'company_return')::numeric from _p), 260000::numeric,
+  'edit preview still returns what the company gets back');
+select is((select count(*)::int from pg_proc where proname = 'edit_car_sale'), 1,
+  'one edit_car_sale signature');
 select lives_ok(
   $$select public.edit_car_sale(pg_temp.id('k2'), 280000, '2025-02-01', null, pg_temp.split('meena', 80000, 40000))$$,
   'W11: edit is allowed'

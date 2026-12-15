@@ -3,15 +3,19 @@
 **Files:** `src/app/(protected)/capital/{page,capital-view,capital-forms,categories,loading}.ts*`; SQL in `supabase/migrations/20261222000000_company_capital.sql`
 
 ## Today
-- Total card.
-- Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note.
-- Withdraw drawer: amount, date, reason (salary, other), paid to, note; then a confirm naming the amount.
-- Log, 25 per page, newest first (cards on phone, table at lg+); filters for category and from/to date, kept in the URL. A From date after To is rejected.
-- Each row: date, recorded-at, category, in/out amount, source linked to its screen, counterparty, note, "Corrects ..." line, balance after. The reason is part of the source text.
-- Reverse on manual rows not yet reversed: drawer with an optional note, then a confirm naming the amount.
+- Cash, Bank and Total cards.
+- Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
+- Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
+- Transfer drawer: from (cash or bank), amount, date, note.
+- Split inputs have "All cash" / "All bank" buttons; both empty means all cash.
+- Log, 25 per page, newest first (cards on phone, table at lg+); filters for category, account and from/to date, kept in the URL. A From date after To is rejected.
+- Each row: date, recorded-at, category, in/out/moved amount, Cash and Bank parts, source linked to its screen, counterparty, note, "Corrects ..." line, total, cash and bank balance after. The reason is part of the source text.
+- Reverse on manual rows (deposits, withdrawals, transfers) not yet reversed: drawer with an optional note, then a confirm naming the amount.
 - Amounts accept Indian commas; write errors show in the drawer or confirm.
+- Car contributions and expenses take the split on add only.
 
 ## Data
+Cash/Bank: `company_capital_accounts()`, `record_capital_transfer()`; `capital_entries.cash_amount`/`bank_amount`; deposit and withdrawal take `p_cash`, `p_bank`; `capital_log()` returns the split and balances after and takes `p_account`; SQL in `supabase/migrations/*capital_cash_bank*.sql`.
 `company_capital()`, `capital_log()`, `record_capital_deposit()`, `record_capital_withdrawal()`, `reverse_capital_entry()`; table `capital_entries` (select only).
 
 ## What moves capital
@@ -27,13 +31,16 @@
 
 Investor money is never logged.
 
+Each row's Cash and Bank parts are set when the row is written. Changing an amount needs the split retyped or "All cash".
+
 ## Rules (examples C1-C10 in `docs/worked-examples.md`)
-- Total = sum of the log + active confidential profits (one number, no breakdown). It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
+- Total = sum of the log + active confidential profits ; its Cash and Bank balances include confidential profit too, never as a separate figure. It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
 - The log is append-only. A changed or deleted source posts a `reversal` row, then a new row if an amount remains.
-- Only manual deposits and withdrawals can be reversed here, once. Correct other rows on their own screen.
+- Only manual deposits, withdrawals and transfers can be reversed here, once. Correct other rows on their own screen.
 - Salary withdrawal needs "paid to"; reason or source "other" needs a note.
 - Balance after = capital at that moment, including confidential profit, so two rows may not add up exactly.
 - Funding, expense and sale writes lock the car row first; the id of a commission, Park & Sell, receivable/payable or office expense row cannot be changed.
+- Cash and Bank (examples B1-B12): every company movement splits into cash + bank that sum to the amount; neither account goes below 0; a transfer moves money between them; cash + bank = total.
 
 ## Known issues
 - No backfill: capital starts at 0, so the first deposit is the opening cash.
@@ -41,8 +48,10 @@ Investor money is never logged.
 - Changing only a date or label posts no row; the log keeps the old one.
 - A manual reversal is dated with the database date (UTC).
 - Soft-deleting a car does not change capital (no screen does it).
+- Cash/Bank screens are not yet checked in a browser.
 
 ## Change log
 - 2026-12-14: written from the plan and migration; screen not yet checked against the code.
 - 2026-12-14: car row locked on funding, expense and sale writes; id changes blocked.
 - 2026-12-15: moved to shared drawers, confirms and table; withdrawal confirm, amount and date-range validation.
+- 2026-12-15: Cash/Bank split, transfer and account filter on the shared components.

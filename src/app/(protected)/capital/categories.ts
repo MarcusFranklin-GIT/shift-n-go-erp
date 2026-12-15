@@ -11,5 +11,6 @@ export const CAPITAL_CATEGORIES: Record<CapitalCategory, string> = {
   receivable: "Receivable",
   payable: "Payable",
   office_expense: "Office expense",
+  transfer: "Transfer",
   reversal: "Reversal",
 };

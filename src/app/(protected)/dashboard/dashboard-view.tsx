@@ -2,20 +2,21 @@
 
 import Link from "next/link";
 import { Alert } from "@/components/app/alert";
-import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { Drawer } from "@/components/app/drawer";
 import { EmptyState } from "@/components/app/empty-state";
 import { ListCard } from "@/components/app/list-card";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
 import { Section } from "@/components/app/section";
 import { StatCard } from "@/components/app/stat-card";
-import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
+import { SplitConfirmForm } from "@/components/cash-bank-split";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { todayIST } from "@/lib/date";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-import type { DashboardSummary, InvestorPosition } from "@/lib/types";
+import type { CompanyCapitalAccounts, DashboardSummary, InvestorPosition } from "@/lib/types";
+import { useRouter } from "next/navigation";
 
 type DueExpense = DashboardSummary["due_expenses"][number];
 
@@ -26,13 +27,13 @@ export function DashboardView({
   remindersFailed,
 }: {
   /** null when it could not be loaded. */
-  capital: number | null;
+  capital: CompanyCapitalAccounts | null;
   summary: DashboardSummary;
   investors: InvestorPosition[];
   remindersFailed: boolean;
 }) {
   const paying = useDialog<DueExpense>();
-  const { run } = useAction();
+  const router = useRouter();
   const today = todayIST();
   const dueExpenses = [...(s.due_expenses ?? [])].sort((a, b) => a.due_on.localeCompare(b.due_on));
 
@@ -51,8 +52,22 @@ export function DashboardView({
       <StatCard
         href="/capital"
         label="Company capital"
-        value={capital === null ? "—" : <Money amount={capital} />}
-        sub={capital === null ? "Could not load. Open to try again." : "View the capital log"}
+        value={capital === null ? "—" : <Money amount={capital.total} />}
+        sub={
+          capital === null ? (
+            "Could not load. Open to try again."
+          ) : (
+            <>
+              <span className="block">
+                Cash <Money amount={capital.cash} />
+              </span>
+              <span className="block">
+                Bank <Money amount={capital.bank} />
+              </span>
+              <span className="block">View the capital log</span>
+            </>
+          )
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -132,24 +147,37 @@ export function DashboardView({
         )}
       </Section>
 
-      <ConfirmDialog
+      <Drawer
         open={paying.open}
         onOpenChange={paying.onOpenChange}
-        title="Mark expense as paid?"
-        description={
-          paying.item && `${paying.item.name}, ${formatINR(paying.item.amount)}, recorded as paid today.`
-        }
-        confirmLabel="Mark paid"
-        onConfirm={() =>
-          run(() =>
-            createClient()
-              .from("office_expenses")
-              .update({ paid: true, paid_on: todayIST(), updated_at: new Date().toISOString() })
-              .eq("id", paying.item!.id)
-              .eq("paid", false),
-          )
-        }
-      />
+        title="Mark expense as paid"
+        description={paying.item && `${paying.item.name}, recorded as paid today.`}
+      >
+        {paying.item && (
+          <SplitConfirmForm
+            key={paying.item.id}
+            total={String(paying.item.amount)}
+            action="Mark paid"
+            onDone={() => {
+              paying.close();
+              router.refresh();
+            }}
+            write={({ cash, bank }) =>
+              createClient()
+                .from("office_expenses")
+                .update({
+                  paid: true,
+                  paid_on: todayIST(),
+                  cash_amount: cash,
+                  bank_amount: bank,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", paying.item!.id)
+                .eq("paid", false)
+            }
+          />
+        )}
+      </Drawer>
     </div>
   );
 }

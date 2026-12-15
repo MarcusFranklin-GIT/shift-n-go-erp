@@ -13,6 +13,7 @@ import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
+import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees, rupeeDiff } from "@/lib/paise";
 import { formatINR } from "@/lib/format";
@@ -231,15 +232,21 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
   const [finalPrice, setFinalPrice] = useState(String(car.listed_price));
   const [priceError, setPriceError] = useState<string>();
   const confirm = useDialog<string>();
+  const [split, setSplit] = useState(EMPTY_SPLIT);
   const { run } = useAction({ onSuccess: onDone });
 
   const price = positiveRupees(finalPrice);
   const income = price ? rupeeDiff(price, car.owner_price) : null;
 
+  // The split is of the income; with no income there is nothing to split.
+  const { cash, bank } = splitValues(income ? split : EMPTY_SPLIT);
+  const splitText = cash === null ? "All cash." : `Cash ${formatINR(cash)}, bank ${formatINR(bank ?? 0)}.`;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPriceError(price ? undefined : AMOUNT_ERROR);
-    if (price) confirm.show(price);
+    if (!price || (income && splitError(split, String(Math.abs(income))))) return;
+    confirm.show(price);
   }
 
   return (
@@ -258,6 +265,7 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
           {income < 0 && ". The final price is below the owner's price."}
         </Alert>
       )}
+      {!!income && <CashBankSplit total={String(Math.abs(income))} value={split} onChange={setSplit} />}
       <FormActions submitLabel="Review sale" onCancel={onDone} />
 
       <ConfirmDialog
@@ -266,11 +274,18 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
         title="Record sale?"
         description={
           confirm.item &&
-          `${car.owner_name}'s car sold for ${formatINR(confirm.item)} today. Owner price ${formatINR(car.owner_price)}, income ${formatINR(rupeeDiff(confirm.item, car.owner_price))}.`
+          `${car.owner_name}'s car sold for ${formatINR(confirm.item)} today. Owner price ${formatINR(car.owner_price)}, income ${formatINR(rupeeDiff(confirm.item, car.owner_price))}.${income ? ` ${splitText}` : ""}`
         }
         confirmLabel="Record sale"
         onConfirm={() =>
-          run(() => createClient().rpc("record_ps_sale", { p_car_id: car.id, p_final_price: confirm.item }))
+          run(() =>
+            createClient().rpc("record_ps_sale", {
+              p_car_id: car.id,
+              p_final_price: confirm.item,
+              p_cash: cash,
+              p_bank: bank,
+            }),
+          )
         }
       />
     </form>

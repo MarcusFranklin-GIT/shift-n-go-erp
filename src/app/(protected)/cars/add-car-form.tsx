@@ -9,6 +9,7 @@ import { formatINR, toRupeeString } from "@/lib/format";
 import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { Button } from "@/components/ui/button";
+import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
 import { Alert } from "@/components/app/alert";
 import { FormActions } from "@/components/app/form-actions";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -46,6 +47,7 @@ export function AddCarForm({
   const [rows, setRows] = useState<InvestorRow[]>([]);
   // null = follow the remainder.
   const [companyTyped, setCompanyTyped] = useState<string | null>(null);
+  const [companySplit, setCompanySplit] = useState(EMPTY_SPLIT);
   const [submitted, setSubmitted] = useState(false);
   // Stays true while navigating to the new car, so it cannot be created twice.
   const [created, setCreated] = useState(false);
@@ -69,7 +71,9 @@ export function AddCarForm({
     date: purchasedOn ? undefined : "Choose a date",
   };
   const rowsValid = rows.every((row) => !amountError(row.amount, false));
-  const valid = rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
+  const companyPays = typedPaise(companyAmount) > 0;
+  const splitValid = !companyPays || !splitError(companySplit, companyAmount);
+  const valid = splitValid && rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
   const show = (message: string | undefined) => (submitted ? message : undefined);
 
   function updateRow(key: number, patch: Partial<InvestorRow>) {
@@ -81,7 +85,14 @@ export function AddCarForm({
     if (!valid || created) return;
     const funding = [{ partyId: company.id, amount: companyAmount }, ...rows]
       .filter((row) => typedPaise(row.amount) > 0)
-      .map((row) => ({ party_id: row.partyId, amount: toRupeeString(row.amount) }));
+      .map((row) => {
+        const { cash, bank } = splitValues(companySplit);
+        return {
+          party_id: row.partyId,
+          amount: toRupeeString(row.amount),
+          ...(row.partyId === company.id && cash !== null && { cash, bank }),
+        };
+      });
 
     let carId = "";
     const message = await run(async () => {
@@ -153,6 +164,9 @@ export function AddCarForm({
           <Button type="button" variant="outline" className="h-11" onClick={() => setCompanyTyped(null)}>
             Fill the remainder
           </Button>
+        )}
+        {companyPays && (
+          <CashBankSplit total={companyAmount} value={companySplit} onChange={setCompanySplit} />
         )}
 
         {rows.map((row, index) => (

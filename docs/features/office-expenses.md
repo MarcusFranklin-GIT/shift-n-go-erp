@@ -12,6 +12,7 @@ Unpaid and paid totals, unpaid and paid lists (cards on phone), overdue highligh
 - Company only. Nothing is paid automatically.
 - One row per active template per month.
 - A paid expense lowers [company capital](capital.md), dated `paid_on`. Changing a paid amount posts a `reversal` and a new row; Mark unpaid reverses it. A write without enough capital is blocked and the message shows.
+- Mark paid opens a drawer with a Cash + Bank split (empty = all cash). Editing a paid row takes the split again; changing the amount needs it retyped or "All cash".
 
 ## Known issues
 - Expenses cannot be deleted (the generator would recreate a deleted monthly row).
@@ -23,3 +24,4 @@ Unpaid and paid totals, unpaid and paid lists (cards on phone), overdue highligh
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: editable and deletable templates, unmark paid, confirms, generates on open, shared components, IST dates, comma-safe amounts, load and save errors shown.
 - 2026-12-15: merged with the company capital change.
+- 2026-12-15: Cash + Bank split on Mark paid and paid-row edit.

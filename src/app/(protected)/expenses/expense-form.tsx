@@ -6,6 +6,7 @@ import { FormActions } from "@/components/app/form-actions";
 import { DateField, MoneyField, TextField } from "@/components/app/form-field";
 import { SelectField } from "@/components/app/select-field";
 import { useAction } from "@/components/app/use-action";
+import { splitError, CashBankSplit, splitFrom, splitValues } from "@/components/cash-bank-split";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatINR } from "@/lib/format";
@@ -27,6 +28,7 @@ export function ExpenseForm({
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? todayIST());
   const [templateId, setTemplateId] = useState("none");
+  const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const [errors, setErrors] = useState<{ name?: string; amount?: string; template?: string }>({});
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
@@ -53,12 +55,20 @@ export function ExpenseForm({
       template: taken ? "This template already has an expense in that month. Edit that one instead." : undefined,
     });
     if (!value || !trimmed || taken) return;
+    if (item?.paid && splitError(split, amount)) return;
 
     const row = { name: trimmed, amount: value, due_on: dueOn };
+    const { cash, bank } = splitValues(split);
     const table = createClient().from("office_expenses");
     await run(() =>
       item
-        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
+        ? table
+            .update({
+              ...row,
+              ...(item.paid && { cash_amount: cash, bank_amount: bank }),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", item.id)
         : table.insert({ ...row, template_id: templateId === "none" ? null : templateId }),
     );
   }
@@ -86,6 +96,7 @@ export function ExpenseForm({
         onChange={(e) => setAmount(e.target.value)}
         required
       />
+      {item?.paid && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <DateField label="Due on" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
       <FormActions submitLabel={item ? "Save changes" : "Add expense"} pending={pending} onCancel={onDone} />
     </form>
