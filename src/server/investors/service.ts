@@ -99,15 +99,23 @@ export async function deposit(tx: Tx, input: MovementInput): Promise<string> {
   return movementRow(tx, party_id, "deposit", amount, date, note ?? "deposit");
 }
 
+/**
+ * Free balance in paise: the whole ledger minus the money in unsold cars. A writer that
+ * acts on it must lock the party first.
+ */
+export async function freeBalance(reader: Reader, partyId: string): Promise<number> {
+  const ledger = await ledgerSums(reader, [partyId]);
+  const inCars = await carSums(reader, [partyId]);
+  return (ledger.get(partyId)?.all ?? 0) - (inCars.get(partyId) ?? 0);
+}
+
 /** Returns the new ledger row's id. */
 export async function withdraw(tx: Tx, input: MovementInput): Promise<string> {
   await checkMovement(tx, input, "withdrawals");
   const { party_id, amount, date, note } = input;
 
   // Every ledger type counts here, as in the SQL withdrawal.
-  const ledger = await ledgerSums(tx, [party_id]);
-  const inCars = await carSums(tx, [party_id]);
-  const free = (ledger.get(party_id)?.all ?? 0) - (inCars.get(party_id) ?? 0);
+  const free = await freeBalance(tx, party_id);
   if (amount > free) {
     throw new UserError(`withdrawal exceeds free balance (free: ${toRupees(free).toFixed(2)})`);
   }
