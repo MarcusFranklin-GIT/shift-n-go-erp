@@ -3,7 +3,7 @@
 **Files:** `src/app/login/*`, `src/app/api/auth/[...all]/route.ts`, `src/proxy.ts`, `src/lib/auth-client.ts`, `src/server/auth/*`, `scripts/db/create-owner.ts`, `src/app/(protected)/{layout,sign-out-button}.tsx`, `src/app/(protected)/more/page.tsx`, `src/components/app/{app-shell,sidebar,bottom-nav}.tsx`, `src/lib/nav.ts`
 
 ## Today
-- Email and password sign in (better-auth). No sign up.
+- Email and password sign in (better-auth). No sign up. The fields and button are disabled until the page has loaded its script, so nothing typed early is lost.
 - A session lasts 7 days from sign-in, then sign in again.
 - After 5 sign-in tries in a minute from one address, more are refused for the rest of the minute.
 - `src/proxy.ts` sends a visitor with no session cookie to `/login`. It only looks for the cookie. The protected layout checks the session and the owner row, and `/login` sends a signed-in owner on to `/`.
@@ -39,3 +39,4 @@ Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL
 - 2026-12-22: MongoDB port step 3: owner gate, transactions, locks and write gateway added; screens unchanged.
 - 2026-12-22: MongoDB port step 21: login moved to better-auth (database sessions, sign-up off, rate limit); `middleware.ts` became `proxy.ts`; `/auth/callback` removed.
 - 2026-12-22: MongoDB port step 23: Supabase removed; `pnpm db:seed` makes local test data and a test owner; CI runs the end-to-end flow on a seeded MongoDB.
+- 2026-12-22: fixed email typed before the page loaded being wiped on `/login` (found by the end-to-end run).

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,16 @@ import { SignOutButton } from "../(protected)/sign-out-button";
 
 const OFFLINE = "Could not sign in. Check your connection and try again.";
 
+const noSubscribe = () => () => {};
+
 export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  // False in the server's HTML: text typed before React takes over would be wiped.
+  const ready = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,6 +64,7 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          disabled={!ready}
         />
         <TextField
           label="Password"
@@ -68,9 +73,10 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          disabled={!ready}
         />
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" className="h-11" disabled={loading}>
+        <Button type="submit" className="h-11" disabled={!ready || loading}>
           {loading ? "Signing in…" : "Sign in"}
         </Button>
       </form>

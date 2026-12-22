@@ -19,7 +19,8 @@ export default defineConfig({
   webServer: {
     // CI runs the built app; run `pnpm build` first.
     command: process.env.CI ? "pnpm start" : "pnpm dev",
-    port: 3000,
+    // Set PORT (and BASE_URL to match) when 3000 is taken; `next` reads it too.
+    port: Number(process.env.PORT || 3000),
     reuseExistingServer: !process.env.CI,
   },
 });

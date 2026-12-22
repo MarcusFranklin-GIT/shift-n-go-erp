@@ -11,7 +11,7 @@ const INVESTOR = `E2E Ravi ${RUN}`;
 const REG_NO = `KA-E2E-${RUN}`;
 
 async function openInvestor(page: Page) {
-  await page.getByRole("link", { name: "Investors" }).click();
+  await page.getByRole("link", { name: "Investors", exact: true }).click();
   await page.waitForURL("/investors");
   await page.getByRole("link", { name: new RegExp(INVESTOR) }).click();
   await page.waitForURL(/\/investors\/.+/);
@@ -38,7 +38,7 @@ test.describe.serial("Full owner flow at phone viewport", () => {
   });
 
   test("add investor with ₹5,00,000", async ({ page }) => {
-    await page.getByRole("link", { name: "Investors" }).click();
+    await page.getByRole("link", { name: "Investors", exact: true }).click();
     await page.waitForURL("/investors");
     await page.getByRole("button", { name: "Add investor" }).first().click();
 
@@ -61,7 +61,7 @@ test.describe.serial("Full owner flow at phone viewport", () => {
   });
 
   test("add car, expense, sell, statement, withdraw", async ({ page }) => {
-    await page.getByRole("link", { name: "Cars" }).click();
+    await page.getByRole("link", { name: "Cars", exact: true }).click();
     await page.waitForURL("/cars");
     await page.getByRole("button", { name: "Add car" }).click();
 
@@ -91,7 +91,7 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.getByRole("button", { name: "Confirm sale" }).click();
     await expect(page.getByRole("button", { name: "Edit sale" })).toBeVisible();
 
-    await page.getByRole("link", { name: "More" }).click();
+    await page.getByRole("link", { name: "More", exact: true }).click();
     await page.getByRole("link", { name: /Statements/i }).click();
     await page.waitForURL("/statements");
     await page.getByRole("button", { name: "New statement" }).click();
