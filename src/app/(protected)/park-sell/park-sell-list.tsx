@@ -17,9 +17,11 @@ import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues } from "@/component
 import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees, rupeeDiff } from "@/lib/paise";
 import { formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { cancelPsSale, recordPsSale, savePsCar, setPsCarStatus } from "@/server/park-sell/actions";
 import type { Tone } from "@/lib/tones";
 import type { PsCar, PsCarStatus } from "@/lib/types";
+
+type ListingStatus = Exclude<PsCarStatus, "Sold">;
 
 const STATUS_TONES: Record<PsCarStatus, Tone> = {
   Available: "success",
@@ -35,17 +37,13 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
   const status = useAction();
   const cancel = useAction();
 
-  function setStatus(car: PsCar, next: PsCarStatus) {
-    return status.run(() =>
-      createClient()
-        .from("ps_cars")
-        .update({ status: next, updated_at: new Date().toISOString() })
-        .eq("id", car.id)
-        .eq("status", car.status),
-    );
+  function setStatus(car: PsCar, next: ListingStatus) {
+    // A Sold car has none of these buttons.
+    const from = car.status as ListingStatus;
+    return status.run(() => setPsCarStatus({ id: car.id, from, status: next }));
   }
 
-  const statusButton = (car: PsCar, next: PsCarStatus, label: string) => (
+  const statusButton = (car: PsCar, next: ListingStatus, label: string) => (
     <Button variant="outline" className="h-11 lg:h-8" disabled={status.pending} onClick={() => setStatus(car, next)}>
       {label}
     </Button>
@@ -158,7 +156,7 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         }
         confirmLabel="Cancel sale"
         cancelLabel="Keep sale"
-        onConfirm={() => cancel.run(() => createClient().rpc("cancel_ps_sale", { p_car_id: cancelling.item!.id }))}
+        onConfirm={() => cancel.run(() => cancelPsSale({ id: cancelling.item!.id }))}
       />
     </div>
   );
@@ -190,12 +188,7 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
       owner_price: owner,
       listed_price: listed,
     };
-    const table = createClient().from("ps_cars");
-    await run(() =>
-      item
-        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
-        : table.insert(row),
-    );
+    await run(() => savePsCar({ id: item?.id, ...row }));
   }
 
   return (
@@ -278,14 +271,7 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
         }
         confirmLabel="Record sale"
         onConfirm={() =>
-          run(() =>
-            createClient().rpc("record_ps_sale", {
-              p_car_id: car.id,
-              p_final_price: confirm.item,
-              p_cash: cash,
-              p_bank: bank,
-            }),
-          )
+          run(() => recordPsSale({ id: car.id, final_price: confirm.item!, cash, bank }))
         }
       />
     </form>

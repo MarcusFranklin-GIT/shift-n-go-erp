@@ -1,22 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
+import { ownerRead } from "@/server/auth/owner";
+import * as parkSell from "@/server/park-sell/service";
 import { ParkSellList } from "./park-sell-list";
-import type { PsCar, CompanyItemsSummary } from "@/lib/types";
 
 export default async function ParkSellPage() {
-  const supabase = await createClient();
-  const [dataRes, summaryRes] = await Promise.all([
-    supabase
-      .from("ps_cars")
-      .select("*")
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .returns<PsCar[]>(),
-    supabase.rpc("company_items_summary"),
-  ]);
+  const [cars, totalIncome] = await ownerRead((ctx) =>
+    Promise.all([parkSell.list(ctx), parkSell.income(ctx)]),
+  );
 
-  if (dataRes.error || summaryRes.error) throw new Error("Could not load park and sell cars");
-
-  const summary = summaryRes.data as CompanyItemsSummary;
-
-  return <ParkSellList cars={dataRes.data ?? []} totalIncome={summary.ps_income} />;
+  return <ParkSellList cars={cars} totalIncome={totalIncome} />;
 }
