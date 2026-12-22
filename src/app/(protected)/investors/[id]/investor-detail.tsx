@@ -29,6 +29,11 @@ export function InvestorDetail({
   const [kind, setKind] = useState<"deposit" | "withdrawal">("deposit");
   const [session, setSession] = useState(0);
   const free = Number(position.free_balance);
+  const deposited = Number(position.deposited);
+  const profit = Number(position.profit);
+  const loss = Number(position.loss);
+  const netReturn = profit - loss;
+  const pct = (v: number) => deposited > 0 ? `${(v / deposited * 100).toFixed(1)}%` : null;
 
   function openForm(next: "deposit" | "withdrawal") {
     setKind(next);
@@ -80,9 +85,32 @@ export function InvestorDetail({
         <StatCard label="Net value" value={<Money amount={position.net_value} />} />
         <StatCard label="Deposited" value={<Money amount={position.deposited} />} />
         <StatCard label="Withdrawn" value={<Money amount={position.withdrawn} />} />
-        <StatCard label="Profit" value={<Money amount={position.profit} />} />
-        <StatCard label="Loss" value={<Money amount={position.loss} />} />
+        <StatCard
+          label="Profit"
+          tone="success"
+          value={<Money amount={position.profit} />}
+          sub={pct(profit)}
+        />
+        <StatCard
+          label="Loss"
+          tone="danger"
+          value={<Money amount={position.loss} />}
+          sub={pct(loss)}
+        />
       </div>
+
+      {deposited > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          <StatCard
+            label="Net return"
+            tone={netReturn >= 0 ? "success" : "danger"}
+            value={<Money amount={netReturn} sign />}
+            sub={pct(netReturn)}
+          />
+          <StatCard label="Total earnings" value={<Money amount={profit} />} sub={pct(profit)} />
+          <StatCard label="Total loss" tone="danger" value={<Money amount={loss} />} sub={pct(loss)} />
+        </div>
+      )}
 
       <Section title="History">
         <DataTable

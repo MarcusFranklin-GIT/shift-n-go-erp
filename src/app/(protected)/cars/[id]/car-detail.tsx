@@ -50,6 +50,13 @@ export function CarDetail({
 
   const parties = { company, investors, names };
 
+  // For expenses, only show investors who have capital in this car
+  const carInvestorIds = new Set(
+    capitalSummary.filter((row) => row.party_kind === "investor").map((row) => row.party_id),
+  );
+  const carInvestors = investors.filter((inv) => carInvestorIds.has(inv.party_id));
+  const expenseParties = { company, investors: carInvestors, names };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -92,7 +99,7 @@ export function CarDetail({
       )}
 
       <ContributionsSection carId={car.id} contributions={contributions} isSold={isSold} {...parties} />
-      <ExpensesSection carId={car.id} expenses={expenses} isSold={isSold} {...parties} />
+      <ExpensesSection carId={car.id} expenses={expenses} isSold={isSold} {...expenseParties} />
       <SaleSection
         car={car}
         sale={sale}

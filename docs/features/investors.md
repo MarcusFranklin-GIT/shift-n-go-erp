@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/investors/{page,investors-list}.tsx`
 
 ## Today
-List (cards on phone, table on laptop): free balance, in cars, net value; "Negative balance" badge. "Add investor" drawer: name, phone, notes, initial investment (blank means none).
+Summary stat cards at top (total deposited, net return with %, total profit with %, total loss with %) when investors exist. List (cards on phone, table on laptop): profit with %, loss with %, free balance, in cars, net value; "Negative balance" badge. "Add investor" drawer: name, phone, notes, initial investment (blank means none). Percentages are of deposited amount per investor (individual) or across all investors (summary).
 
 ## Data
 `investor_positions()`, `create_investor()`.
@@ -18,3 +18,4 @@ List (cards on phone, table on laptop): free balance, in cars, net value; "Negat
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: drawer, commas, IST date, text badge for negative balance.
 - 2026-12-15: merged with main's amount check; one parser (`toRupeeString`).
+- 2026-12-22: Summary stat cards added (total deposited, net return, total profit, total loss — all with % of deposited). Profit and loss columns added to investor table with per-investor percentages.

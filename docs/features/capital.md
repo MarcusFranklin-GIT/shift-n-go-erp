@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/capital/{page,capital-view,capital-forms,categories,loading}.ts*`; SQL in `supabase/migrations/20261222000000_company_capital.sql`
 
 ## Today
-- Cash, Bank and Total cards.
+- Stat cards: Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit (with % of deposited), Loss (with % of deposited), Cash, Bank, Net return (with %, shown when deposited > 0). Data from `company_capital_position()` RPC.
 - Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
 - Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
 - Transfer drawer: from (cash or bank), amount, date, note.
@@ -58,3 +58,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-15: Cash/Bank UI added to `/capital` (cards, split inputs, Transfer dialog, log split and account filter); screens not yet checked in a browser. Car contributions and expenses take the split on add only; paid office expenses gained an Edit button.
 - 2026-12-15: moved to shared drawers, confirms and table; withdrawal confirm, amount and date-range validation.
 - 2026-12-15: Cash/Bank split, transfer and account filter on the shared components.
+- 2026-12-22: Position stat cards added (Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return) via `company_capital_position()` RPC. Profit and Loss show percentage of deposited. Net return card (profit - loss with %) shown when deposited > 0.

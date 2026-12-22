@@ -324,6 +324,19 @@ export interface CompanyCapitalAccounts {
   total: number;
 }
 
+export interface CompanyCapitalPosition {
+  deposited: number;
+  withdrawn: number;
+  profit: number;
+  loss: number;
+  total_capital: number;
+  in_cars: number;
+  free_balance: number;
+  net_value: number;
+  cash: number;
+  bank: number;
+}
+
 export interface CapitalLogRow {
   id: string;
   seq: number;

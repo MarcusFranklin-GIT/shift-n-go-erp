@@ -14,7 +14,7 @@ import { ToneBadge } from "@/components/app/tone-badge";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
-import type { CapitalAccount, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import type { CapitalAccount, CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
 import { DepositDrawer, ReverseDrawer, TransferDrawer, WithdrawDrawer } from "./capital-forms";
 import { CAPITAL_CATEGORIES } from "./categories";
 
@@ -38,15 +38,19 @@ function href(filters: Filters, page: number): string {
   return query ? `/capital?${query}` : "/capital";
 }
 
+function pct(value: number, base: number): string | null {
+  return base > 0 ? `${(value / base * 100).toFixed(1)}%` : null;
+}
+
 export function CapitalView({
-  accounts,
+  position,
   rows,
   loadError,
   page,
   pageSize,
   filters,
 }: {
-  accounts: CompanyCapitalAccounts | null;
+  position: CompanyCapitalPosition | null;
   rows: CapitalLogRow[];
   loadError: string | null;
   page: number;
@@ -95,10 +99,40 @@ export function CapitalView({
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Cash" value={accounts ? <Money amount={accounts.cash} /> : "—"} />
-        <StatCard label="Bank" value={accounts ? <Money amount={accounts.bank} /> : "—"} />
-        <StatCard label="Total capital" value={accounts ? <Money amount={accounts.total} /> : "—"} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total capital" value={position ? <Money amount={position.total_capital} /> : "—"} />
+        <StatCard label="In cars" value={position ? <Money amount={position.in_cars} /> : "—"} />
+        <StatCard
+          label="Free balance"
+          tone={position && position.free_balance < 0 ? "warning" : undefined}
+          value={position ? <Money amount={position.free_balance} /> : "—"}
+        />
+        <StatCard label="Net value" value={position ? <Money amount={position.net_value} /> : "—"} />
+        <StatCard label="Deposited" value={position ? <Money amount={position.deposited} /> : "—"} />
+        <StatCard label="Withdrawn" value={position ? <Money amount={position.withdrawn} /> : "—"} />
+        <StatCard
+          label="Profit"
+          tone="success"
+          value={position ? <Money amount={position.profit} /> : "—"}
+          sub={position ? pct(Number(position.profit), Number(position.deposited)) : null}
+        />
+        <StatCard
+          label="Loss"
+          tone="danger"
+          value={position ? <Money amount={position.loss} /> : "—"}
+          sub={position ? pct(Number(position.loss), Number(position.deposited)) : null}
+        />
+        <StatCard label="Cash" value={position ? <Money amount={position.cash} /> : "—"} />
+        <StatCard label="Bank" value={position ? <Money amount={position.bank} /> : "—"} />
+        {position && Number(position.deposited) > 0 && (
+          <StatCard
+            label="Net return"
+            tone={Number(position.profit) - Number(position.loss) >= 0 ? "success" : "danger"}
+            value={<Money amount={Number(position.profit) - Number(position.loss)} sign />}
+            sub={pct(Number(position.profit) - Number(position.loss), Number(position.deposited))}
+            className="col-span-2"
+          />
+        )}
       </div>
 
       <FilterBar filters={filters} filtered={filtered} onApply={(next) => go(href(next, 1))} />

@@ -13,3 +13,11 @@ The profit engine is tested first and hardest, because a wrong split is the most
 Not yet true: there is no PDF snapshot test, Playwright is not run in CI, and `e2e/full-flow.spec.ts` does not match the UI.
 
 Rule: new money rule -> worked example in the docs -> failing test -> code.
+
+## Test isolation
+
+- Every pgTAP file starts with the clean-slate block (copy it from any file in `supabase/tests/`; search for `clean slate:`), right after `select plan(n);` and before any insert.
+- It must run inside `begin ... rollback`. A test must not depend on data outside its own transaction.
+- A new business table must be added to the TRUNCATE list in every file.
+- Never run `supabase test db --linked`: the block would lock and truncate the remote tables inside the test transaction.
+- CI also runs the suite on a seeded DB (`scripts/db/seed-sample-data.sql`, dev and CI only; it needs an empty DB).
