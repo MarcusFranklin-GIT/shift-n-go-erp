@@ -37,8 +37,9 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold break-words">{title}</h1>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          <h1 className="text-xl font-bold break-words lg:text-2xl">{title}</h1>
+          <div className="mt-1.5 h-1 w-10 rounded-full bg-primary" />
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {trailing && <div className="flex flex-wrap items-center gap-2">{trailing}</div>}
       </div>
