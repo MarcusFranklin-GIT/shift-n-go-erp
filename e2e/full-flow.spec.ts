@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The owner made with `pnpm db:create-owner`. No default: there is no shared password.
+// The owner made with `pnpm db:seed` (or `pnpm db:create-owner`). No default: there is no shared password.
 // Each test signs in; the app allows 5 tries a minute, so wait a minute before a second run.
 const EMAIL = process.env.E2E_EMAIL ?? "";
 const PASSWORD = process.env.E2E_PASSWORD ?? "";

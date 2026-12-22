@@ -8,8 +8,8 @@ type Result = { error: { message: string } | null };
 const OFFLINE = "Could not save. Check your connection and try again.";
 
 /**
- * Wraps a Supabase write so its error is never dropped:
- * `const message = await run(() => supabase.rpc(...))` (null means saved).
+ * Wraps a Server Action write so its error is never dropped:
+ * `const message = await run(() => saveThing(values))` (null means saved).
  */
 export function useAction({
   onSuccess,

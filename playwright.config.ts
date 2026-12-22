@@ -16,11 +16,10 @@ export default defineConfig({
       use: { ...devices["iPhone 14"] },
     },
   ],
-  webServer: process.env.CI
-    ? undefined
-    : {
-        command: "pnpm dev",
-        port: 3000,
-        reuseExistingServer: true,
-      },
+  webServer: {
+    // CI runs the built app; run `pnpm build` first.
+    command: process.env.CI ? "pnpm start" : "pnpm dev",
+    port: 3000,
+    reuseExistingServer: !process.env.CI,
+  },
 });

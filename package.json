@@ -11,16 +11,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:server": "vitest run --project server",
-    "test:db": "supabase test db",
     "test:e2e": "playwright test",
     "db:up": "docker compose up -d --wait",
     "db:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/setup.ts",
-    "db:create-owner": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/create-owner.ts"
+    "db:create-owner": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/create-owner.ts",
+    "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.0",
     "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -48,7 +46,6 @@
     "jsdom": "^31.2.0",
     "mongodb-memory-server": "^12.1.0",
     "prettier": "^3.10.2",
-    "supabase": "^3.6.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

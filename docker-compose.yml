@@ -11,7 +11,7 @@ services:
       - "127.0.0.1:27017:27017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: local-admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-local-admin}
     volumes:
       - mongo-data:/data/db
     # A replica set with auth needs a key file; a single node can make a new one each start.
@@ -32,7 +32,7 @@ services:
         - -u
         - admin
         - -p
-        - local-admin
+        - ${MONGO_ROOT_PASSWORD:-local-admin}
         - --eval
         - |
           try { rs.status() } catch (e) {

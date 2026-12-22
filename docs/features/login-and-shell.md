@@ -29,7 +29,6 @@ Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL
 - A forgotten password cannot be reset from the app, and `db:create-owner` refuses when an owner exists.
 - The sign-in limit is per network address; tries spread over many addresses are not limited together.
 - `BETTER_AUTH_URL` is the one address sign-in works from, so Vercel preview addresses are refused.
-- `src/lib/supabase/*` is no longer used; it goes when Supabase is removed.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -39,3 +38,4 @@ Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL
 - 2026-12-15: Capital added to navigation.
 - 2026-12-22: MongoDB port step 3: owner gate, transactions, locks and write gateway added; screens unchanged.
 - 2026-12-22: MongoDB port step 21: login moved to better-auth (database sessions, sign-up off, rate limit); `middleware.ts` became `proxy.ts`; `/auth/callback` removed.
+- 2026-12-22: MongoDB port step 23: Supabase removed; `pnpm db:seed` makes local test data and a test owner; CI runs the end-to-end flow on a seeded MongoDB.

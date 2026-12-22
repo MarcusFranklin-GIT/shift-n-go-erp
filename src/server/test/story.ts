@@ -14,7 +14,7 @@ import * as statements from "../statements/service";
 /** Rupees -> paise. */
 export const r = (rupees: number) => Math.round(rupees * 100);
 
-/** `scripts/db/seed-sample-data.sql`, step for step, through the services. */
+/** The sample story behind parity.json, through the services. Also what `pnpm db:seed` writes. */
 export async function seedStory(db: Db, client: MongoClient) {
   const tx = <T>(work: (t: Tx) => Promise<T>) => runTx({ client, db, userId: "owner" }, work);
   const co = String((await db.collection("parties").findOne({ kind: "company" }))!._id);
