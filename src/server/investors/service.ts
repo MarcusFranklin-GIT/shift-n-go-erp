@@ -109,6 +109,20 @@ export async function freeBalance(reader: Reader, partyId: string): Promise<numb
   return (ledger.get(partyId)?.all ?? 0) - (inCars.get(partyId) ?? 0);
 }
 
+/**
+ * One party's ledger total and money in unsold cars, paise, for the sale preview: without
+ * the rows of sale `ref` and without the money in `car`.
+ */
+export async function holdings(
+  reader: Reader,
+  partyId: string,
+  except: { ref?: string; car?: string }
+): Promise<{ total: number; inCars: number }> {
+  const ledger = await ledgerSums(reader, [partyId], except.ref);
+  const inCars = await carSums(reader, [partyId], except.car);
+  return { total: ledger.get(partyId)?.all ?? 0, inCars: inCars.get(partyId) ?? 0 };
+}
+
 /** Returns the new ledger row's id. */
 export async function withdraw(tx: Tx, input: MovementInput): Promise<string> {
   await checkMovement(tx, input, "withdrawals");
@@ -132,7 +146,7 @@ interface LedgerSums {
 }
 
 /** Signed paise per party. */
-async function ledgerSums({ db, session }: Reader, ids: string[]) {
+async function ledgerSums({ db, session }: Reader, ids: string[], exceptRef?: string) {
   const of = (...types: string[]) => ({
     $sum: { $cond: [{ $in: ["$type", types] }, "$amount", 0] },
   });
@@ -140,7 +154,13 @@ async function ledgerSums({ db, session }: Reader, ids: string[]) {
     .collection("ledger_entries")
     .aggregate<LedgerSums>(
       [
-        { $match: { party_id: { $in: ids }, deleted_at: null } },
+        {
+          $match: {
+            party_id: { $in: ids },
+            deleted_at: null,
+            ...(exceptRef && { ref: { $ne: exceptRef } }),
+          },
+        },
         {
           $group: {
             _id: "$party_id",
@@ -159,12 +179,12 @@ async function ledgerSums({ db, session }: Reader, ids: string[]) {
 }
 
 /** Paise per party in cars not yet sold: contributions plus expenses paid. */
-async function carSums({ db, session }: Reader, ids: string[]) {
+async function carSums({ db, session }: Reader, ids: string[], exceptCar?: string) {
   const unsold = await db
     .collection<Row>("cars")
     .find({ deleted_at: null, status: { $ne: "Sold" } }, { session, projection: { _id: 1 } })
     .toArray();
-  const cars = unsold.map((car) => car._id);
+  const cars = unsold.map((car) => car._id).filter((id) => id !== exceptCar);
 
   const totals = new Map<string, number>();
   const add = async (collection: string, party: string) => {

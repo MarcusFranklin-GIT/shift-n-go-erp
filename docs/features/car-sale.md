@@ -11,6 +11,8 @@
 ## Data
 `preview_car_sale()` (once for the result, once with the shares), `record_car_sale()`, `edit_car_sale()`, `edit_sale_entry_date()`, `today_ist()`; `car_sales.entry_date` (null = sale date); writes `car_sales`, `car_sale_shares`, `ledger_entries`.
 
+**MongoDB port:** `src/server/sales/service.ts` has `preview` and `record` (same rules and messages; takes paise). The screen is not switched yet (plan step 14); edit is step 13.
+
 ## Rules (examples W2-W7, W9 in `docs/worked-examples.md`)
 - Result = sale price - cost. Shares are typed, each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
@@ -36,3 +38,4 @@
 - 2026-12-15: edit dialog prefills shares and has an Entry date; future dates capped; Distribution shows current shares only.
 - 2026-12-15: only the company share fills in; investor-only cars type every share (`buildSaleShares`).
 - 2026-12-15: both sale-edit fixes merged onto the shared components. Not yet checked in a browser.
+- 2026-12-22: MongoDB sale service (preview, record) added; screen not yet switched.

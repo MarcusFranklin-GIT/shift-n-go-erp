@@ -100,7 +100,7 @@ type Row = Document & { _id: string };
 const noRows = () => new UserError("query returned no rows");
 
 /** The row that is not removed, or the error above. */
-async function live({ db, session }: Reader, collection: string, id: string): Promise<Row> {
+export async function live({ db, session }: Reader, collection: string, id: string): Promise<Row> {
   const row = await db
     .collection<Row>(collection)
     .findOne({ _id: id, deleted_at: null }, { session });
@@ -108,7 +108,7 @@ async function live({ db, session }: Reader, collection: string, id: string): Pr
   return row;
 }
 
-async function company({ db, session }: Reader): Promise<Row> {
+export async function company({ db, session }: Reader): Promise<Row> {
   const row = await db
     .collection<Row>("parties")
     .findOne({ kind: "company", deleted_at: null }, { session });
@@ -362,11 +362,10 @@ function carRows({ db, session }: Reader, collection: FundingRows, carId: string
     .toArray();
 }
 
-/** One row per party with money in the car: company first, then investors by name. */
-export async function capitalSummary(
-  reader: Reader,
-  carId: string
-): Promise<CapitalSummaryRow[]> {
+/**
+ * The money of each party in the car, in paise: company first, then investors by name.
+ */
+export async function capitalRows(reader: Reader, carId: string) {
   const contributions = await carRows(reader, "car_contributions", carId);
   const expenses = await carRows(reader, "car_expenses", carId);
 
@@ -385,17 +384,22 @@ export async function capitalSummary(
     .toArray();
   parties.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, "en-IN"));
 
-  return parties.map((party) => {
-    const sums = totals.get(party._id)!;
-    return {
-      party_id: party._id,
-      party_name: party.name,
-      party_kind: party.kind,
-      contributions: toRupees(sums.contributions),
-      expenses: toRupees(sums.expenses),
-      total_capital: toRupees(sums.contributions + sums.expenses),
-    };
-  });
+  return parties.map((party) => ({ party, ...totals.get(party._id)! }));
+}
+
+/** One row per party with money in the car. */
+export async function capitalSummary(
+  reader: Reader,
+  carId: string
+): Promise<CapitalSummaryRow[]> {
+  return (await capitalRows(reader, carId)).map(({ party, contributions, expenses }) => ({
+    party_id: party._id,
+    party_name: party.name,
+    party_kind: party.kind,
+    contributions: toRupees(contributions),
+    expenses: toRupees(expenses),
+    total_capital: toRupees(contributions + expenses),
+  }));
 }
 
 const rupeesOrNull = (paise: number | null) => (paise == null ? null : toRupees(paise));
