@@ -6,7 +6,7 @@
 Unpaid and paid totals, unpaid and paid lists (cards on phone), overdue highlighted. Add and edit in a drawer; Mark paid and Mark unpaid behind a confirm. "Monthly templates" drawer: add, edit, enable, disable, delete (confirm). Picking a template in Add expense is blocked if that month already has its row.
 
 ## Data
-MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRead` (`list`, which also adds up the unpaid and paid totals); writes through owner server actions (zod, typed rupee text) and the write gateway, which keeps the capital log and audit. Template delete sets `deleted_at` and `active: false`. Monthly rows come from `generateDue()`, called by this screen (Home still calls the Supabase `generate_due_office_expenses()` until it is ported).
+MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRead` (`list`, which also adds up the unpaid and paid totals); writes through owner server actions (zod, typed rupee text) and the write gateway, which keeps the capital log and audit. Template delete sets `deleted_at` and `active: false`. Monthly rows come from `generateDue()`, called by this screen and by [Home](home.md).
 
 ## Rules
 - Company only. Nothing is paid automatically.
@@ -19,7 +19,6 @@ MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRe
 - Expenses cannot be deleted (the generator would recreate a deleted monthly row).
 - Moving a monthly row's due date to another month makes the generator create it again.
 - No unique index on template and month: the one-per-month check on a manual Add is in the form only.
-- Home still reads and writes office expenses in Supabase until it is ported, so it does not see rows made here.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

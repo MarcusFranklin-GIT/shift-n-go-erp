@@ -21,4 +21,18 @@ describe("database access lint rules", { timeout: 60_000 }, () => {
     expect(await rules("src/server/cars/service.ts", code)).toContain("no-restricted-syntax");
     expect(await rules("src/server/db/write.ts", code)).not.toContain("no-restricted-syntax");
   });
+
+  it.each([
+    'export const c = "confidential_profits";\n',
+    "export const c = `confidential_profits`;\n",
+    "export const f = (db: { confidential_profits: number }) => db.confidential_profits;\n",
+    'import * as c from "../confidential/service";\nexport const d = c;\n',
+  ])("keep confidential profit out of other code: %s", async (code) => {
+    for (const file of ["src/server/dashboard/service.ts", "src/app/page.tsx"]) {
+      expect(await rules(file, code)).toContain("no-restricted-syntax");
+    }
+    for (const file of ["src/server/confidential/service.ts", "src/server/capital/service.ts"]) {
+      expect(await rules(file, code)).not.toContain("no-restricted-syntax");
+    }
+  });
 });

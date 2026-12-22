@@ -10,20 +10,25 @@
 - A warning shows if this month's reminders could not be created; a failed load shows the error state with Try again.
 
 ## Data
-- On load: `generate_due_office_expenses()`, then `dashboard_summary()` and `investor_positions()` and `company_capital_accounts()`.
-- Mark paid updates `office_expenses` directly. It lowers company capital; if blocked, the message shows in the drawer and the row stays unpaid.
+MongoDB. The page loads through `ownerRead`: `generateDue()` (office expenses), then `home()` in `src/server/dashboard/service.ts`, which reads only and gives rupees:
+- `summary`: counts and sums over `cars`, `car_contributions`, `car_expenses`, `car_sales`, `ps_cars`, `commissions`, `office_expenses`, `receivables_payables`.
+- `investors`: investor `positions()`.
+- `capital`: capital `accounts()`; null if it fails.
+
+Mark paid calls the `markExpensePaid` action (office expenses). It lowers company capital; if blocked, the message shows in the drawer and the row stays unpaid.
 
 ## Rules
-- No confidential profit.
-- Totals only from SQL.
-- The company capital total includes confidential profit and its Cash and Bank balances, never as a separate figure; `dashboard_summary()` stays free of it.
+- No confidential profit. The one exception: the company capital total and its Cash and Bank balances include it, never as a separate figure.
+- Money in stock: contributions plus expenses of Available and Reserved cars.
+- "Sold this month" and the 7-day due window use India time.
 
 ## Known issues
-- No "company profit this month" tile (fix-plan section 5); needs a SQL total.
-- "Sold this month" and the 7-day due window use the database's UTC date.
+- No "company profit this month" tile (fix-plan section 5); needs a total.
+- The screen is not yet checked in a browser on MongoDB.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: investor_positions with a total capital heading, paid confirm, shared components, IST dates, comma-safe amounts, load and save errors shown.
 - 2026-12-15: company capital tile; merged with the company capital change.
 - 2026-12-15: Cash and Bank on the capital tile; Mark paid takes the split.
+- 2026-12-22: moved from Supabase to MongoDB (port step 20); dates use India time.

@@ -6,7 +6,7 @@
 Income total, list (cards on phone, table at lg+): owner, phone, owner price, listed price, status, final price, income. Add/edit in a drawer. Reserve, Unreserve, Mark unavailable, Relist directly; Sell (drawer, then a confirm naming price and income) and Cancel sale (confirm). A final price below the owner's price is warned, not blocked.
 
 ## Data
-MongoDB `ps_cars`. Page: `list` and `income` through `ownerRead`. Writes: `savePsCar`, `setPsCarStatus`, `recordPsSale`, `cancelPsSale` (owner actions, one transaction each, through the write gateway). Home still reads Supabase until it is ported, so its Park & Sell numbers will not match.
+MongoDB `ps_cars`. Page: `list` and `income` through `ownerRead`. Writes: `savePsCar`, `setPsCarStatus`, `recordPsSale`, `cancelPsSale` (owner actions, one transaction each, through the write gateway).
 
 ## Rules
 - Not stock and not an investment. Income = final price - owner's price, only when Sold.

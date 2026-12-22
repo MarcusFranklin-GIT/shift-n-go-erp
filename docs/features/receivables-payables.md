@@ -16,7 +16,7 @@ Entered by hand, separate from investor balances, no installments.
 - Settled date is today in India, set by the server. Settling an entry already settled does nothing.
 
 ## Known issues
-- Port in progress: Home totals still read Supabase until that screen is ported, so they do not match this screen.
+None known.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

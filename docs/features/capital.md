@@ -24,7 +24,6 @@
 - Writers of source rows lock the car, then parties; capital is locked by check and post.
 - Automatic dates (reversals, undated posts) are in India time.
 - Login and the owner check still use Supabase.
-- Home and the unported screens still use the Supabase SQL (`company_capital()`, `supabase/migrations/*capital*.sql`).
 
 ## What moves capital
 | Event | Effect | Entry date |
@@ -56,7 +55,6 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - Changing only a date or label posts no row; the log keeps the old one.
 - Soft-deleting a car does not change capital (no screen does it).
 - Cash/Bank screens are not yet checked in a browser.
-- Until the other screens are ported, their writes go to Supabase: they do not show in this log, and the capital on Home differs from `/capital`. Deposits here do not fund Supabase company money, so unported screens may block it as not enough capital, and `e2e/full-flow.spec.ts` (deposit, then company car) is expected to fail.
 
 ## Change log
 - 2026-12-14: written from the plan and migration; screen not yet checked against the code.
