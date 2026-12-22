@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { InvestorPosition } from "@/lib/types";
+import type { InvestorPosition, InvestorTotals } from "@/lib/types";
 import { toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -13,28 +13,21 @@ import { FormDrawer } from "@/components/app/form-drawer";
 import { MoneyField, TextField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
+import { PercentBadge } from "@/components/app/percent-badge";
 import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 
-function pct(value: number, base: number): string | null {
-  return base > 0 ? `${(value / base * 100).toFixed(1)}%` : null;
-}
-
-export function InvestorsList({ positions }: { positions: InvestorPosition[] }) {
+export function InvestorsList({
+  positions,
+  totals,
+}: {
+  positions: InvestorPosition[];
+  totals: InvestorTotals;
+}) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
-
-  const totals = positions.reduce(
-    (acc, p) => ({
-      deposited: acc.deposited + Number(p.deposited),
-      withdrawn: acc.withdrawn + Number(p.withdrawn),
-      profit: acc.profit + Number(p.profit),
-      loss: acc.loss + Number(p.loss),
-    }),
-    { deposited: 0, withdrawn: 0, profit: 0, loss: 0 },
-  );
-  const netReturn = totals.profit - totals.loss;
+  const netTone = Number(totals.net_return) >= 0 ? "success" : "danger";
 
   return (
     <div className="flex flex-col gap-4">
@@ -62,21 +55,21 @@ export function InvestorsList({ positions }: { positions: InvestorPosition[] }) 
           />
           <StatCard
             label="Net return"
-            tone={netReturn >= 0 ? "success" : "danger"}
-            value={<Money amount={netReturn} sign />}
-            sub={pct(netReturn, totals.deposited)}
+            tone={netTone}
+            value={<Money amount={totals.net_return} sign />}
+            badge={<PercentBadge value={totals.net_return} base={totals.deposited} tone={netTone} />}
           />
           <StatCard
             label="Total profit"
             tone="success"
             value={<Money amount={totals.profit} />}
-            sub={pct(totals.profit, totals.deposited)}
+            badge={<PercentBadge value={totals.profit} base={totals.deposited} tone="success" />}
           />
           <StatCard
             label="Total loss"
             tone="danger"
             value={<Money amount={totals.loss} />}
-            sub={pct(totals.loss, totals.deposited)}
+            badge={<PercentBadge value={totals.loss} base={totals.deposited} tone="danger" />}
           />
         </div>
       )}
@@ -100,29 +93,23 @@ export function InvestorsList({ positions }: { positions: InvestorPosition[] }) 
             key: "profit",
             header: "Profit",
             align: "right",
-            cell: (row) => {
-              const p = pct(Number(row.profit), Number(row.deposited));
-              return (
-                <>
-                  <Money amount={row.profit} />
-                  {p && <span className="ml-1 text-xs text-muted-foreground">{p}</span>}
-                </>
-              );
-            },
+            cell: (row) => (
+              <>
+                <Money amount={row.profit} />
+                <PercentBadge value={row.profit} base={row.deposited} tone="success" className="ml-1" />
+              </>
+            ),
           },
           {
             key: "loss",
             header: "Loss",
             align: "right",
-            cell: (row) => {
-              const p = pct(Number(row.loss), Number(row.deposited));
-              return (
-                <>
-                  <Money amount={row.loss} />
-                  {p && <span className="ml-1 text-xs text-muted-foreground">{p}</span>}
-                </>
-              );
-            },
+            cell: (row) => (
+              <>
+                <Money amount={row.loss} />
+                <PercentBadge value={row.loss} base={row.deposited} tone="danger" className="ml-1" />
+              </>
+            ),
           },
           {
             key: "free",

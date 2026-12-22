@@ -6,7 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { InvestorFreeBalance } from "@/lib/types";
 import { formatINR, toRupeeString } from "@/lib/format";
-import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
+import { amountError, formatPaise, fromPaise, rupeesToText, toPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
@@ -190,9 +190,9 @@ export function AddCarForm({
             />
             {(() => {
               const inv = investors.find((i) => i.party_id === row.partyId);
-              const full = inv ? fromPaise(inv.free_balance) : "";
-              const alreadyFull = row.amount === full;
               const noBalance = !inv || inv.free_balance <= 0;
+              const full = inv ? rupeesToText(inv.free_balance) : "";
+              const alreadyFull = !noBalance && typedPaise(row.amount) === toPaise(full);
               return !alreadyFull ? (
                 <Button
                   type="button"

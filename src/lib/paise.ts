@@ -41,4 +41,17 @@ export function rupeeDiff(a: number | string, b: number | string): number {
   return (Math.round(Number(a) * 100) - Math.round(Number(b) * 100)) / 100;
 }
 
+/** A numeric(14,2) value as input text with two decimals, e.g. 500000 -> "500000.00". */
+export function rupeesToText(value: number | string): string {
+  return fromPaise(toPaise(value));
+}
+
+/** value as a percentage of base to one decimal; null unless base is above zero. */
+export function percentOf(value: number | string, base: number | string): string | null {
+  const basePaise = toPaise(base);
+  if (basePaise <= 0) return null;
+  const text = ((toPaise(value) / basePaise) * 100).toFixed(1);
+  return `${text === "-0.0" ? "0.0" : text}%`;
+}
+
 export const AMOUNT_ERROR = "Enter an amount above zero, for example 4,00,000.";

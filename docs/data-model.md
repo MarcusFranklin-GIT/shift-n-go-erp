@@ -13,6 +13,20 @@ All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`
 - **Company capital** = sum(`capital_entries`) + active confidential profits, never below 0. Company money only; triggers on the source tables write the log, which is append-only.
 - **Cash and Bank**: each company money row has `cash_amount` and `bank_amount` (magnitudes, summing to the amount; `capital_entries.bank_amount` is signed and `cash_amount` is generated). Cash + Bank = company capital always; neither account goes below 0. Confidential profit has `account` (`cash` default or `bank`).
 
+## Company capital position (derived, never stored)
+- free balance = cash + bank = `_capital_total()` (sum of `capital_entries` + active confidential profits).
+- in cars = company contributions + expenses on cars whose status is not Sold.
+- total capital = net value = free balance + in cars.
+- Effective category of a `capital_entries` row = the corrected row's category when the row is a `reversal`, else its own. Only `reversal` rows follow `corrects_entry_id`. Always sum signed amounts.
+- deposited = net of `deposit`; withdrawn = -(net of `withdrawal`).
+- profit = net company ledger `profit_share` + net `commission` + net `park_sell`.
+- loss = -(net company ledger `loss_share` + `loss_absorbed`) - (net `office_expense`).
+- net return = profit - loss. Percentages = value / deposited, one decimal; no badge when deposited is 0.
+- Receivables and payables are excluded from profit and loss.
+- `company_capital_position()`: security definer, stable, `is_owner()` checked; returns one row with the same 10 columns as before.
+- `investor_totals()`: security definer, stable, `is_owner()` checked; returns one row `(deposited, profit, loss, net_return)` summed over `investor_positions()`; zeros when there are no investors.
+- Both are in `supabase/migrations/20261228000000_fix_company_capital_position.sql`; no table, policy or trigger changes.
+
 ## Tables
 
 | Table | Purpose | Key columns | Change |
@@ -37,7 +51,7 @@ All money is `numeric(14,2)` rupees. Ids are UUIDs. Every table has `created_at`
 | `receivables_payables` | Money owed in or out | direction, counterparty, amount, due_on, settled, settled_on | F7: totals from SQL |
 
 ## Main functions after the fix
-`is_owner()`, `create_investor`, `record_investor_deposit`, `record_investor_withdrawal`, `investor_position`, `investor_positions`, `investors_with_free_balance`, `create_car`, `add/update/remove_car_contribution`, `add/update/remove_car_expense`, `preview_car_sale`, `record_car_sale`, `edit_car_sale`, `approve_statement`, `investor_report`, `record_ps_sale`, `cancel_ps_sale`, `record_confidential_profit`, `list_confidential_profits`, `remove_confidential_profit`, `company_earnings_private`, `dashboard_summary`, `company_items_summary`, `generate_due_office_expenses`, `company_capital`, `capital_log`, `record_capital_deposit`, `record_capital_withdrawal`, `reverse_capital_entry`.
+`is_owner()`, `create_investor`, `record_investor_deposit`, `record_investor_withdrawal`, `investor_position`, `investor_positions`, `investors_with_free_balance`, `create_car`, `add/update/remove_car_contribution`, `add/update/remove_car_expense`, `preview_car_sale`, `record_car_sale`, `edit_car_sale`, `approve_statement`, `investor_report`, `record_ps_sale`, `cancel_ps_sale`, `record_confidential_profit`, `list_confidential_profits`, `remove_confidential_profit`, `company_earnings_private`, `dashboard_summary`, `company_items_summary`, `generate_due_office_expenses`, `company_capital`, `company_capital_position`, `investor_totals`, `capital_log`, `record_capital_deposit`, `record_capital_withdrawal`, `reverse_capital_entry`.
 
 Removed: `_distribute_sale`, `recompute_car_sale`.
 Still present but replaced, to be dropped: `investor_balances` (used by Home and Statements; replacement `investor_positions`). `record_payout` is dropped (replacement `record_investor_withdrawal`).

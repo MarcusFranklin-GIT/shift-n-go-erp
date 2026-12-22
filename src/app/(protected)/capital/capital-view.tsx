@@ -8,12 +8,14 @@ import { DataTable } from "@/components/app/data-table";
 import { DateField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
+import { PercentBadge } from "@/components/app/percent-badge";
 import { SelectField } from "@/components/app/select-field";
 import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { rupeeDiff } from "@/lib/paise";
 import type { CapitalAccount, CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
 import { DepositDrawer, ReverseDrawer, TransferDrawer, WithdrawDrawer } from "./capital-forms";
 import { CAPITAL_CATEGORIES } from "./categories";
@@ -38,10 +40,6 @@ function href(filters: Filters, page: number): string {
   return query ? `/capital?${query}` : "/capital";
 }
 
-function pct(value: number, base: number): string | null {
-  return base > 0 ? `${(value / base * 100).toFixed(1)}%` : null;
-}
-
 export function CapitalView({
   position,
   rows,
@@ -58,6 +56,7 @@ export function CapitalView({
   filters: Filters;
 }) {
   const router = useRouter();
+  const netReturn = position ? rupeeDiff(position.profit, position.loss) : 0;
   // The item is a fresh key per opening, so each form starts empty.
   const deposit = useDialog<number>();
   const withdraw = useDialog<number>();
@@ -114,22 +113,28 @@ export function CapitalView({
           label="Profit"
           tone="success"
           value={position ? <Money amount={position.profit} /> : "—"}
-          sub={position ? pct(Number(position.profit), Number(position.deposited)) : null}
+          badge={position && <PercentBadge value={position.profit} base={position.deposited} tone="success" />}
         />
         <StatCard
           label="Loss"
           tone="danger"
           value={position ? <Money amount={position.loss} /> : "—"}
-          sub={position ? pct(Number(position.loss), Number(position.deposited)) : null}
+          badge={position && <PercentBadge value={position.loss} base={position.deposited} tone="danger" />}
         />
         <StatCard label="Cash" value={position ? <Money amount={position.cash} /> : "—"} />
         <StatCard label="Bank" value={position ? <Money amount={position.bank} /> : "—"} />
         {position && Number(position.deposited) > 0 && (
           <StatCard
             label="Net return"
-            tone={Number(position.profit) - Number(position.loss) >= 0 ? "success" : "danger"}
-            value={<Money amount={Number(position.profit) - Number(position.loss)} sign />}
-            sub={pct(Number(position.profit) - Number(position.loss), Number(position.deposited))}
+            tone={netReturn >= 0 ? "success" : "danger"}
+            value={<Money amount={netReturn} sign />}
+            badge={
+              <PercentBadge
+                value={netReturn}
+                base={position.deposited}
+                tone={netReturn >= 0 ? "success" : "danger"}
+              />
+            }
             className="col-span-2"
           />
         )}

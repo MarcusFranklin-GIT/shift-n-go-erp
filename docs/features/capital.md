@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/capital/{page,capital-view,capital-forms,categories,loading}.ts*`; SQL in `supabase/migrations/20261222000000_company_capital.sql`
 
 ## Today
-- Stat cards: Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit (with % of deposited), Loss (with % of deposited), Cash, Bank, Net return (with %, shown when deposited > 0). Data from `company_capital_position()` RPC.
+- Stat cards: Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return (profit - loss, shown when deposited > 0). Profit, Loss and Net return have a corner badge with the % of deposited (none when deposited is 0). Data from `company_capital_position()` RPC.
 - Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
 - Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
 - Transfer drawer: from (cash or bank), amount, date, note.
@@ -17,6 +17,8 @@
 ## Data
 Cash/Bank: `company_capital_accounts()`, `record_capital_transfer()`; `capital_entries.cash_amount`/`bank_amount`; deposit and withdrawal take `p_cash`, `p_bank`; `capital_log()` returns the split and balances after and takes `p_account`; SQL in `supabase/migrations/*capital_cash_bank*.sql`.
 `company_capital()`, `capital_log()`, `record_capital_deposit()`, `record_capital_withdrawal()`, `reverse_capital_entry()`; table `capital_entries` (select only).
+
+Position: `company_capital_position()`, fixed in `supabase/migrations/20261228000000_fix_company_capital_position.sql`.
 
 ## What moves capital
 | Event | Effect | Entry date |
@@ -34,11 +36,13 @@ Investor money is never logged.
 Each row's Cash and Bank parts are set when the row is written. Changing an amount needs the split retyped or "All cash".
 
 ## Rules (examples C1-C10 in `docs/worked-examples.md`)
-- Total = sum of the log + active confidential profits ; its Cash and Bank balances include confidential profit too, never as a separate figure. It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
+- Position: free balance = cash + bank; total capital = net value = free + in cars (company contributions and expenses on unsold cars).
+- Position: deposited, withdrawn, profit and loss are signed sums, a reversal counting under the category it corrects. Profit = company profit shares + commission + Park & Sell; loss = company loss shares + office expenses. Receivables and payables are neither.
+- Free balance = sum of the log + active confidential profits ; its Cash and Bank balances include confidential profit too, never as a separate figure. It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
 - The log is append-only. A changed or deleted source posts a `reversal` row, then a new row if an amount remains.
 - Only manual deposits, withdrawals and transfers can be reversed here, once. Correct other rows on their own screen.
 - Salary withdrawal needs "paid to"; reason or source "other" needs a note.
-- Balance after = capital at that moment, including confidential profit, so two rows may not add up exactly.
+- Balance after in the log is the free balance (cash + bank) at that moment, including confidential profit, so two rows may not add up exactly.
 - Funding, expense and sale writes lock the car row first; the id of a commission, Park & Sell, receivable/payable or office expense row cannot be changed.
 - Cash and Bank (examples B1-B12): every company movement splits into cash + bank that sum to the amount; neither account goes below 0; a transfer moves money between them; cash + bank = total.
 
@@ -48,6 +52,7 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - Changing only a date or label posts no row; the log keeps the old one.
 - A manual reversal is dated with the database date (UTC).
 - Soft-deleting a car does not change capital (no screen does it).
+- Records older than the capital log were never backfilled: old sales count in company profit (ledger), but old commissions, Park & Sell and office expenses do not (log). Home's tiles read the source tables and may differ.
 - Cash/Bank screens are not yet checked in a browser.
 
 ## Change log
@@ -59,3 +64,5 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-15: moved to shared drawers, confirms and table; withdrawal confirm, amount and date-range validation.
 - 2026-12-15: Cash/Bank split, transfer and account filter on the shared components.
 - 2026-12-22: Position stat cards added (Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return) via `company_capital_position()` RPC. Profit and Loss show percentage of deposited. Net return card (profit - loss with %) shown when deposited > 0.
+- 2026-12-22: position fixed in the database (free and total balance, reversed rows, loss after sale edits, receivables and payables excluded).
+- 2026-12-22: percentages moved to corner badges. Not yet checked in a browser.

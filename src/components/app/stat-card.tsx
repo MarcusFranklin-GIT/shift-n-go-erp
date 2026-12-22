@@ -7,12 +7,13 @@ interface StatCardProps {
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
+  badge?: React.ReactNode;
   tone?: Tone;
   href?: string;
   className?: string;
 }
 
-export function StatCard({ label, value, sub, tone, href, className }: StatCardProps) {
+export function StatCard({ label, value, sub, badge, tone, href, className }: StatCardProps) {
   const card = (
     <SurfaceCard
       tone={tone}
@@ -22,7 +23,10 @@ export function StatCard({ label, value, sub, tone, href, className }: StatCardP
         className,
       )}
     >
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        {badge}
+      </span>
       <span className="text-xl font-semibold tabular-nums">{value}</span>
       {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
     </SurfaceCard>
