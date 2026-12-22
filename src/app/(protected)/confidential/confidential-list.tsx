@@ -18,8 +18,8 @@ import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
 import type { CapitalAccount, ConfidentialProfit, Car } from "@/lib/types";
+import { recordConfidentialProfit, removeConfidentialProfit } from "@/server/confidential/actions";
 
 const ACCOUNTS: Record<CapitalAccount, string> = { cash: "Cash", bank: "Bank" };
 
@@ -109,7 +109,7 @@ export function ConfidentialList({
         }
         confirmLabel="Remove earning"
         onConfirm={() =>
-          run(() => createClient().rpc("remove_confidential_profit", { p_id: removing.item!.id }))
+          run(() => removeConfidentialProfit({ id: removing.item!.id }))
         }
       />
     </div>
@@ -132,12 +132,12 @@ function ProfitForm({ cars, onDone }: { cars: CarOption[]; onDone: () => void })
     if (!value) return;
 
     await run(() =>
-      createClient().rpc("record_confidential_profit", {
-        p_amount: value,
-        p_date: date,
-        p_car_id: carId === "none" ? null : carId,
-        p_note: note.trim() || null,
-        p_account: account,
+      recordConfidentialProfit({
+        amount: value,
+        date,
+        car_id: carId === "none" ? null : carId,
+        note: note.trim() || null,
+        account: account as CapitalAccount,
       }),
     );
   }
