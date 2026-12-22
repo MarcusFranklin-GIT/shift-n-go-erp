@@ -4,7 +4,7 @@ export type Tone = "neutral" | "primary" | "success" | "warning" | "danger" | "i
 /** Tinted surface: cards, alerts, badges. */
 export const toneSurface: Record<Tone, string> = {
   neutral: "bg-card text-card-foreground border-border",
-  primary: "bg-primary/5 text-foreground border-primary/25",
+  primary: "bg-card text-foreground border-primary",
   success: "bg-success/10 text-foreground border-success/25",
   warning: "bg-warning/10 text-foreground border-warning/40",
   danger: "bg-destructive/10 text-foreground border-destructive/25",
