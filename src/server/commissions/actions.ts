@@ -21,9 +21,16 @@ const commission = z.object({
   received_on: z.iso.date("date is required"),
 });
 
-/** A negative part reaches the capital split, which has its own message for it. */
+/**
+ * A negative part reaches the capital split, which has its own message for it.
+ * Not sent stays not sent (an edit keeps the stored split); null is an empty field.
+ */
 const paise = (value: string | null | undefined) =>
-  value == null ? null : parseRupees(value, { allowNegative: true });
+  value === undefined
+    ? undefined
+    : value === null
+      ? null
+      : parseRupees(value, { allowNegative: true });
 
 const toInput = (input: z.output<typeof commission>): commissions.CommissionInput => ({
   ...input,

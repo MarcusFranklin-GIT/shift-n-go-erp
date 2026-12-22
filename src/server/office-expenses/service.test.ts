@@ -53,7 +53,7 @@ const rent = (rupees: number, due_on = "2025-06-05") =>
   tx((t) => expenses.create(t, { name: "Office rent", amount: r(rupees), due_on }));
 const pay = (id: string, cash: number | null = null, bank: number | null = null) =>
   tx((t) => expenses.markPaid(t, { id, cash, bank }));
-const edit = (id: string, rupees: number, cash: number | null = null, bank: number | null = null) =>
+const edit = (id: string, rupees: number, cash?: number | null, bank?: number | null) =>
   tx((t) =>
     expenses.edit(t, {
       id,
@@ -123,11 +123,33 @@ describe("expense money", () => {
     await pay(id, r(5_000), r(20_000));
     expect(await accounts()).toMatchObject({ cash: 5_75_000, bank: 3_00_000 });
 
-    await expect(edit(id, 27_000, r(5_000), r(20_000))).rejects.toThrow(
-      "Cash ₹5,000 + bank ₹20,000 must equal ₹27,000."
-    );
+    const mismatch = "Cash ₹5,000 + bank ₹20,000 must equal ₹27,000.";
+    await expect(edit(id, 27_000, r(5_000), r(20_000))).rejects.toThrow(mismatch);
+    // No split sent = the stored one stays.
+    await expect(edit(id, 27_000)).rejects.toThrow(mismatch);
     await edit(id, 27_000, r(7_000), r(20_000));
     expect(await accounts()).toEqual({ cash: 5_73_000, bank: 3_00_000, total: 8_73_000 });
+  });
+
+  it("renaming a paid row moves no money", async () => {
+    await fund(9_00_000, { cash: r(5_80_000), bank: r(3_20_000) });
+    const id = await rent(25_000);
+    await pay(id, r(5_000), r(20_000));
+    const before = await logged(10);
+
+    await tx((t) =>
+      expenses.edit(t, { id, name: "Shed rent", amount: r(25_000), due_on: "2025-06-05" })
+    );
+    const change = { id, name: "Yard rent", amount: "25000", due_on: "2025-06-05" };
+    expect((await actions.updateExpense(change)).error).toBeNull();
+
+    expect(await accounts()).toMatchObject({ cash: 5_75_000, bank: 3_00_000 });
+    expect((await rows())[0]).toMatchObject({
+      name: "Yard rent",
+      cash_amount: 5_000,
+      bank_amount: 20_000,
+    });
+    expect(await logged(10)).toEqual(before);
   });
 
   it("an unpaid row ignores a split, and totals follow paid", async () => {

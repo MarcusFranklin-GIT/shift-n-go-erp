@@ -3,12 +3,15 @@
  * supabase/tests/00014 and 00015. The capital log itself is covered in
  * capital/service.test.ts; these go through the commission service.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 
 import * as capital from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { testDb } from "../test/db";
+import * as actions from "./actions";
 import { create, list, remove, update, type CommissionInput } from "./service";
+
+vi.mock("../auth/owner", () => ({ requireOwner: async () => ({ userId: "owner-user" }) }));
 
 const { db, client } = testDb();
 
@@ -20,6 +23,8 @@ let time = 0;
 
 /** Every transaction is one second after the last. */
 beforeAll(() => {
+  vi.stubEnv("MONGODB_URI", inject("mongoUri"));
+  vi.stubEnv("MONGODB_DB", db.databaseName);
   clock.now = () => new Date((time += 1000));
 });
 afterAll(() => {
@@ -142,9 +147,28 @@ describe("commissions", () => {
     await expect(edit(id, 12000, { cash: 0, bank: r(10000) })).rejects.toThrow(
       "Cash ₹0 + bank ₹10,000 must equal ₹12,000."
     );
-    // No split = all cash.
-    await edit(id, 12000);
+    // No split sent = the stored one stays.
+    await expect(edit(id, 12000)).rejects.toThrow("Cash ₹0 + bank ₹10,000 must equal ₹12,000.");
+    // An empty split = all cash.
+    await edit(id, 12000, { cash: null, bank: null });
     await expectAccounts(582000, 320000);
+  });
+
+  it("an edit with no split moves no money", async () => {
+    await dep(890000, { cash: r(570000), bank: r(320000) });
+    const id = await add(10000, { cash: 0, bank: r(10000) });
+    const count = await rowCount();
+
+    await edit(id, 10000, { description: "Renamed" });
+    const change = { id, kind: "loan" as const, amount: "10000", received_on: "2025-06-10" };
+    expect((await actions.updateCommission(change)).error).toBeNull();
+
+    await expectAccounts(570000, 330000);
+    expect((await list({ db })).commissions[0]).toMatchObject({
+      cash_amount: 0,
+      bank_amount: 10000,
+    });
+    expect(await rowCount()).toBe(count);
   });
 
   it("B7: an all-cash split follows a changed amount", async () => {

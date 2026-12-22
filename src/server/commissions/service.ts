@@ -21,7 +21,7 @@ export interface CommissionInput {
   kind: CommissionKind;
   description?: string | null;
   amount: number;
-  /** Paise; both absent = all cash. */
+  /** Paise. Both null = all cash; not sent = all cash on add, the stored split on edit. */
   cash?: number | null;
   bank?: number | null;
   received_on: string;
@@ -29,8 +29,9 @@ export interface CommissionInput {
 
 type Row = Document & { _id: string };
 
+/** Undefined stays undefined, so the write leaves that field alone. */
 const paiseOrNull = (paise: number | null | undefined) =>
-  paise == null ? null : toDbPaise(paise);
+  paise === undefined ? undefined : paise === null ? null : toDbPaise(paise);
 
 function fields(input: CommissionInput) {
   if (!(input.amount > 0)) throw new UserError(AMOUNT_ERROR);

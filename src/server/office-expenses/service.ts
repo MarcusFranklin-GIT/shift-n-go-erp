@@ -24,7 +24,7 @@ export interface ExpenseInput {
 }
 
 export interface SplitInput {
-  /** Paise of the amount; both absent = all cash. */
+  /** Paise of the amount. Both null = all cash; not sent = the stored split stays. */
   cash?: number | null;
   bank?: number | null;
 }
@@ -40,7 +40,9 @@ type Row = Document & { _id: string };
 const expenses = ({ db }: Reader) => db.collection<Row>("office_expenses");
 const templates = ({ db }: Reader) => db.collection<Row>("office_expense_templates");
 
-const paise = (value: number | null | undefined) => (value == null ? null : toDbPaise(value));
+/** Undefined stays undefined, so the write leaves that field alone. */
+const paise = (value: number | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : toDbPaise(value);
 
 /** Locks capital first, so the row is read on data no other money writer is changing. */
 async function current(tx: Tx, id: string) {

@@ -13,7 +13,7 @@ MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRe
 - One row per active template per month; a short month uses its last day. "This month" is India time.
 - The generator reads first and opens a transaction with the capital lock only when a row is missing, so two loads at once create each row once.
 - A paid expense lowers [company capital](capital.md), dated `paid_on`. Changing a paid amount posts a `reversal` and a new row; Mark unpaid reverses it. A write without enough capital is blocked and the message shows.
-- Mark paid opens a drawer with a Cash + Bank split (empty = all cash). Editing a paid row takes the split again; changing the amount needs it retyped or "All cash".
+- Mark paid opens a drawer with a Cash + Bank split (empty = all cash). Editing a paid row takes the split again; changing the amount needs it retyped or "All cash". An edit that sends no split keeps the stored one (an all-cash split follows the amount).
 
 ## Known issues
 - Expenses cannot be deleted (the generator would recreate a deleted monthly row).
@@ -26,3 +26,4 @@ MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRe
 - 2026-12-15: merged with the company capital change.
 - 2026-12-15: Cash + Bank split on Mark paid and paid-row edit.
 - 2026-12-22: moved from Supabase to MongoDB (port step 16); reminders use India time and can no longer be created twice.
+- 2026-12-22: fixed (MongoDB port): an edit that sent no split turned the row all cash.
