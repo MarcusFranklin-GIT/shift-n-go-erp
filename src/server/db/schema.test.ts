@@ -1,0 +1,275 @@
+import { Long, type Document } from "mongodb";
+import { describe, expect, it } from "vitest";
+
+import { testDb } from "../test/db";
+import { goodRows, paise } from "../test/rows";
+import { applySchema, COLLECTIONS } from "./schema";
+
+const { db } = testDb();
+
+const DOC_VALIDATION_FAILURE = 121;
+
+/** Insert into an emptied collection, so unique indexes and fixed ids don't get in the way. */
+async function insert(name: string, row: Document) {
+  await db.collection(name).deleteMany({});
+  return db.collection(name).insertOne(row);
+}
+
+const validated = Object.keys(COLLECTIONS).filter((name) => COLLECTIONS[name].validator);
+
+/** [label, fields to overwrite] for each collection; on top of the generic cases below. */
+const bad: Record<string, [string, Document][]> = {
+  app_owner: [
+    ["a second owner id", { _id: "owner2" }],
+    ["no user", { user_id: null }],
+  ],
+  audit_log: [
+    ["unknown action", { action: "TRUNCATE" }],
+    ["text as data", { new_data: "x" }],
+  ],
+  parties: [["unknown kind", { kind: "dealer" }]],
+  cars: [
+    ["zero price", { purchase_price: paise(0) }],
+    ["price as int", { purchase_price: 100 }],
+    ["price as double", { purchase_price: 1.5 }],
+    ["price above numeric(14,2)", { purchase_price: paise(100_000_000_000_000) }],
+    ["zero listed price", { listed_price: paise(0) }],
+    ["unknown status", { status: "Scrapped" }],
+    ["unknown kind", { kind: "leased" }],
+    ["fractional year", { year: 2020.5 }],
+    ["bad date", { purchased_on: "15/01/2026" }],
+    ["id that is not a UUID", { _id: "car-1" }],
+  ],
+  car_contributions: [
+    ["zero amount", { amount: paise(0) }],
+    ["cash without bank", { cash_amount: paise(100) }],
+    ["bank without cash", { bank_amount: paise(100) }],
+    ["negative cash", { cash_amount: paise(-1), bank_amount: paise(101) }],
+  ],
+  car_expenses: [
+    ["zero amount", { amount: paise(0) }],
+    ["cash without bank", { bank_amount: null }],
+    ["negative bank", { bank_amount: paise(-1) }],
+  ],
+  car_sales: [
+    ["zero price", { sale_price: paise(0) }],
+    ["return cash without bank", { return_cash: paise(1) }],
+    ["negative return", { return_cash: paise(-1), return_bank: paise(0) }],
+    ["no version", { version: null }],
+  ],
+  car_sale_shares: [["negative share", { amount: paise(-1) }]],
+  ledger_entries: [
+    ["unknown type", { type: "gift" }],
+    ["float amount", { amount: 0.1 }],
+    ["no party", { party_id: null }],
+  ],
+  statements: [
+    ["period backwards", { period_to: "2025-12-31" }],
+    ["unknown status", { status: "sent" }],
+  ],
+  statement_lines: [["float amount", { amount: 0.1 }]],
+  capital_entries: [
+    [
+      "zero amount and zero bank",
+      {
+        amount: paise(0),
+        bank_amount: paise(0),
+        cash_amount: paise(0),
+        direction: "transfer",
+        category: "transfer",
+        reason: null,
+      },
+    ],
+    [
+      "zero amount outside a transfer",
+      { amount: paise(0), bank_amount: paise(5), cash_amount: paise(-5), direction: "transfer" },
+    ],
+    ["bank above amount", { bank_amount: paise(1001), cash_amount: paise(-1) }],
+    ["negative bank on money in", { bank_amount: paise(-1), cash_amount: paise(1001) }],
+    ["cash not amount - bank", { cash_amount: paise(1) }],
+    ["wrong direction", { direction: "out" }],
+    ["unknown category", { category: "gift", reason: null }],
+    ["deposit without reason", { reason: null }],
+    ["deposit with a withdrawal reason", { reason: "salary" }],
+    ["reason on another category", { category: "commission" }],
+    ["unknown source", { source_table: "parties" }],
+  ],
+  ps_cars: [
+    ["zero owner price", { owner_price: paise(0) }],
+    ["unknown status", { status: "Gone" }],
+    ["Sold without price", { status: "Sold", sold_on: "2026-01-20" }],
+    ["Sold without date", { status: "Sold", final_price: paise(1) }],
+    ["price while not Sold", { final_price: paise(1) }],
+    ["date while not Sold", { sold_on: "2026-01-20" }],
+    ["cash without bank", { cash_amount: paise(1) }],
+  ],
+  commissions: [
+    ["unknown kind", { kind: "tip" }],
+    ["negative amount", { amount: paise(-1) }],
+    ["cash without bank", { cash_amount: paise(1) }],
+  ],
+  office_expense_templates: [
+    ["day 0", { day_of_month: 0 }],
+    ["day 32", { day_of_month: 32 }],
+    ["zero amount", { amount: paise(0) }],
+  ],
+  office_expenses: [
+    ["zero amount", { amount: paise(0) }],
+    ["paid as text", { paid: "no" }],
+    ["cash without bank", { cash_amount: paise(1) }],
+  ],
+  receivables_payables: [
+    ["unknown direction", { direction: "loan" }],
+    ["zero amount", { amount: paise(0) }],
+    ["cash without bank", { cash_amount: paise(1) }],
+  ],
+  confidential_profits: [
+    ["zero amount", { amount: paise(0) }],
+    ["unknown account", { account: "upi" }],
+  ],
+  locks: [
+    ["another lock id", { _id: "other" }],
+    ["negative seq", { seq: -1 }],
+  ],
+};
+
+describe("validators", () => {
+  it("cover all 18 tables plus locks", () => {
+    expect(validated).toHaveLength(19);
+    expect(Object.keys(goodRows).sort()).toEqual([...validated].sort());
+    expect(Object.keys(bad).sort()).toEqual([...validated].sort());
+  });
+
+  describe.each(validated)("%s", (name) => {
+    const rejects = async (row: Document) => {
+      await expect(insert(name, row)).rejects.toMatchObject({ code: DOC_VALIDATION_FAILURE });
+    };
+
+    it("accepts a good row", async () => {
+      await expect(insert(name, goodRows[name]())).resolves.toBeTruthy();
+    });
+
+    it("rejects an unknown field", async () => {
+      await rejects({ ...goodRows[name](), extra: 1 });
+    });
+
+    it("rejects any missing field", async () => {
+      for (const field of Object.keys(goodRows[name]()).filter((f) => f !== "_id")) {
+        const row = goodRows[name]();
+        delete row[field];
+        await rejects(row);
+      }
+    });
+
+    it.each(bad[name])("rejects %s", async (_label, change) => {
+      await rejects({ ...goodRows[name](), ...change });
+    });
+  });
+
+  it("accept the other allowed shapes", async () => {
+    await insert("capital_entries", {
+      ...goodRows.capital_entries(),
+      amount: paise(0),
+      bank_amount: paise(500),
+      cash_amount: paise(-500),
+      direction: "transfer",
+      category: "transfer",
+      reason: null,
+    });
+    await insert("capital_entries", {
+      ...goodRows.capital_entries(),
+      amount: paise(-1000),
+      bank_amount: paise(-1000),
+      cash_amount: Long.ZERO,
+      direction: "out",
+      category: "withdrawal",
+      reason: "salary",
+    });
+    await insert("ps_cars", {
+      ...goodRows.ps_cars(),
+      status: "Sold",
+      final_price: paise(300),
+      sold_on: "2026-01-20",
+      cash_amount: paise(300),
+      bank_amount: paise(0),
+    });
+  });
+
+  it("allow a lock counter on cars and parties", async () => {
+    for (const name of ["cars", "parties"]) {
+      const row = goodRows[name]();
+      await insert(name, row);
+      await db.collection(name).updateOne({ _id: row._id }, { $inc: { lock_v: 1 } });
+    }
+  });
+
+  it("also check updates", async () => {
+    const row = goodRows.cars();
+    await insert("cars", row);
+    await expect(
+      db.collection("cars").updateOne({ _id: row._id }, { $set: { purchase_price: 5 } })
+    ).rejects.toMatchObject({ code: DOC_VALIDATION_FAILURE });
+  });
+});
+
+describe("unique indexes", () => {
+  const duplicate = { code: 11000 };
+  const gone = new Date();
+
+  it("allow one active company", async () => {
+    const company = () => ({ ...goodRows.parties(), kind: "company" });
+    const parties = db.collection("parties");
+    await expect(parties.insertOne(company())).rejects.toMatchObject(duplicate);
+    await parties.insertOne({ ...company(), deleted_at: gone });
+  });
+
+  it("allow one active sale per car", async () => {
+    const first = goodRows.car_sales();
+    const again = () => ({ ...goodRows.car_sales(), car_id: first.car_id });
+    const sales = db.collection("car_sales");
+    await sales.insertOne(first);
+    await expect(sales.insertOne(again())).rejects.toMatchObject(duplicate);
+    await sales.insertOne({ ...again(), deleted_at: gone });
+  });
+
+  it("keep capital seq unique", async () => {
+    const entries = db.collection("capital_entries");
+    await entries.insertOne(goodRows.capital_entries());
+    await expect(entries.insertOne(goodRows.capital_entries())).rejects.toMatchObject(duplicate);
+  });
+});
+
+describe("setup", () => {
+  const snapshot = async () => ({
+    collections: (await db.listCollections().toArray())
+      .map((c) => [c.name, "options" in c ? c.options : null])
+      .sort(),
+    indexes: await Promise.all(
+      Object.keys(COLLECTIONS)
+        .sort()
+        .map((name) => db.collection(name).indexes())
+    ),
+    company: await db.collection("parties").find().toArray(),
+    locks: await db.collection("locks").find().toArray(),
+  });
+
+  it("runs again without changing anything", async () => {
+    await db
+      .collection<{ _id: string }>("locks")
+      .updateOne({ _id: "company_capital" }, { $set: { seq: 7 } });
+    const before = await snapshot();
+    await applySchema(db);
+    await applySchema(db);
+    expect(await snapshot()).toEqual(before);
+    expect(before.company).toHaveLength(1);
+    expect(before.locks).toMatchObject([{ seq: 7 }]);
+  });
+
+  it("puts a changed validator back", async () => {
+    await db.command({ collMod: "parties", validator: {} });
+    await applySchema(db);
+    await expect(insert("parties", { _id: "x" })).rejects.toMatchObject({
+      code: DOC_VALIDATION_FAILURE,
+    });
+  });
+});
