@@ -148,4 +148,7 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+  .dark-backdrop {
+    background: linear-gradient(to bottom, var(--sidebar), var(--sidebar-accent), #000000);
+  }
 }

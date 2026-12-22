@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/app/alert";
+import { BrandMark } from "@/components/app/brand-mark";
 import { TextField } from "@/components/app/form-field";
 import { SurfaceCard } from "@/components/app/surface-card";
 
@@ -42,7 +43,7 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
 
   return (
     <SurfaceCard className="flex w-full max-w-sm flex-col gap-4">
-      <h1 className="text-lg font-semibold">Shift N GO</h1>
+      <BrandMark variant="light" />
       {notOwner && (
         <Alert tone="warning" title="This account cannot open the app">
           <p>Only the owner can use it. Sign in with the owner account.</p>
@@ -69,7 +70,7 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
           required
         />
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" className="h-11" disabled={loading}>
+        <Button type="submit" className="h-11 w-full" disabled={loading}>
           {loading ? "Signing in…" : "Sign in"}
         </Button>
       </form>
