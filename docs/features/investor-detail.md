@@ -13,7 +13,7 @@ MongoDB via `src/server/investors`: `investor`, `position`, `history` (page, thr
 - Ledger is append-only.
 
 ## Known issues
-- No list of the cars they are in, no Month/Year/All-time report tab (`investor_report()` is only used for statement totals), no statements list.
+- No list of the cars they are in, no Month/Year/All-time report tab (the statement `report()` is only used for statement totals), no statements list.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

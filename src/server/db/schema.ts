@@ -494,7 +494,7 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
     validator: strict({ seq: counter, lock_v: counter }, { id: oneOf("company_capital") }),
   },
 
-  // better-auth owns the shape of these, but its adapter creates no indexes.
+  // better-auth owns the shape of these (no validator); their indexes are declared here for db:setup.
   user: { access: "auth", indexes: [index({ email: 1 }, { unique: true })] },
   session: {
     access: "auth",

@@ -1,15 +1,39 @@
 # Security notes
 
-> The 2026-12-14 review findings were addressed in milestone F1. Still **not built**: owner MFA and the private PDF Storage bucket. The old `record_payout()` is dropped (`20261224000000`).
+**Owner-only protection is in server code only.** MongoDB has no row rules: whoever holds the app's connection string can read all business data. One page or action that skips the check would leak or change data.
 
-The database itself refuses anyone who is not the owner, so a bug in the website cannot leak data.
+## The gate
 
-- **Row-level security on every table** with one policy: `using (is_owner())`. `is_owner()` checks `auth.uid()` against `app_owner`. A test fails the build if any table has RLS off.
-- **Confidential profit** lives in a separate `private` schema that is not exposed through the Supabase API. The owner reaches it only through `security definer` functions that check `is_owner()`. Investor views, statements and `dashboard_summary()` never join to it; a test checks this. The one exception: the company capital total (Home, `/capital`) and balance after include it, never as a separate figure.
-- **Money writes only through SQL functions** (`record_car_sale`, `record_investor_withdrawal`, ...). The browser never inserts into `ledger_entries` or `capital_entries`; a trigger also blocks update and delete on `capital_entries`.
-- **Service-role key stays on the server** (Vercel env var). Only the anon key reaches the browser.
-- **Login:** email + password, public sign-ups disabled, MFA (authenticator app) for the owner.
-- **Statements:** PDFs in a private Storage bucket; downloads via short-lived signed links.
-- **Audit log** on every money table; not editable from the app.
-- **Backups:** Supabase daily backups plus a weekly manual export until point-in-time recovery is chosen.
-- **Secrets:** `.env*` files are git-ignored and blocked from Claude Code in `.claude/settings.json`.
+- Page reads go through `ownerRead`, writes through `ownerAction` (`src/server/auth/`). Both check the session in the database, then `app_owner`. A layout check does not protect a page.
+- `src/proxy.ts` only looks for a session cookie. It is not a check.
+- Actions parse every input with zod after the owner check. Tests cover signed-out and non-owner refusal for every `actions.ts` export.
+- Lint blocks database imports outside `src/server`, and confidential profit outside its module, its screen and the capital total.
+
+## Database rights
+
+- The app user holds only the role `shiftngo_app`. On `ledger_entries`, `capital_entries`, `car_sale_shares`, `statement_lines` and `audit_log` it can only find and insert. It cannot delete business rows, write `app_owner` or change validators.
+- It can still update other business collections, and remove rows in the login collections.
+- `pnpm db:setup` and `db:create-owner` use a separate admin connection, which never goes to Vercel.
+
+## Confidential profit
+
+Only in `confidential_profits`. It counts in the company capital total and its Cash and Bank balances, never as a separate figure; a marker test checks that other reads do not show it.
+
+## Login
+
+- Email and password (better-auth), sign-up off, password 12 to 128 characters, 7-day sessions stored in the database.
+- 5 sign-in tries a minute per address, counted in the database. The address comes from `x-forwarded-for`. Vercel sets it; **on any other host a client can send its own value and get around the limit**, unless a trusted proxy overwrites the header.
+- Not built: MFA, password change or reset.
+
+## Secrets
+
+`MONGODB_URI`, `MONGODB_ADMIN_URI` and `BETTER_AUTH_SECRET` are server-only. Nothing about the database reaches the browser. `.env*` files are git-ignored and blocked from Claude Code.
+
+## Not verified
+
+- Custom database roles on Atlas. `db:setup` cannot be assumed to create them there; on failure it prints the privileges to enter in Database Access. Check that the app user cannot update a ledger row before real data goes in.
+- Atlas network access (Vercel has no fixed outgoing address on ordinary plans) and backups, including a tested restore.
+
+## Known gap
+
+A deposit or withdrawal can be dated inside an approved statement period.

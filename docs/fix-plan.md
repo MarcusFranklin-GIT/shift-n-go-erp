@@ -1,5 +1,7 @@
 # Fix and update plan (read this first)
 
+> **Note (2026-12-22):** the app now runs on MongoDB. Supabase, SQL function, table, migration and pgTAP names below are history; the business rules still win. Today's code: [`data-model.md`](data-model.md), [`security.md`](security.md), [`features/`](features/README.md).
+
 Written 2026-12-14 after a review of commit `8586122` on `main` (the first full build, M0 to M7).
 This file is for a **brand-new coding session that knows nothing about the project**. Read it top to bottom once, then work milestone by milestone from section 6.
 

@@ -25,9 +25,10 @@ Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL
 - A new screen is added once, in `src/lib/nav.ts` (`showInBottomNav` picks bottom tab or `/more`).
 
 ## Known issues
-- MFA is described in `docs/security.md` but not built.
+- MFA is not built.
 - A forgotten password cannot be reset from the app, and `db:create-owner` refuses when an owner exists.
 - The sign-in limit is per network address; tries spread over many addresses are not limited together.
+- The address is read from `x-forwarded-for`, which only Vercel (or a trusted proxy) makes reliable.
 - `BETTER_AUTH_URL` is the one address sign-in works from, so Vercel preview addresses are refused.
 
 ## Change log

@@ -15,13 +15,12 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - Funding must equal the purchase price exactly.
 - An investor cannot fund more than their free balance (the service locks and checks).
 - No profit% or loss% fields.
-- MongoDB port: a party, the company included, has at most one funding row (W17).
+- A party, the company included, has at most one funding row (W17).
 - The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
 - The company row has a Cash + Bank split (empty = all cash); investor rows have none.
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the server check reports it.
-- main/Supabase only: a party listed in two funding rows can exceed its free balance (the SQL checks row by row). Fixed on the MongoDB port; the form never repeats a party.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

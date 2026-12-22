@@ -32,7 +32,7 @@ print_export:       PDF (investor statements, owner approves before sending) + C
 sensitive_data:     PII + PAYMENTS  # investor names/phones/balances; confidential profit is owner-only, masked by default, never in investor views or the general dashboard
 onboarding_style:   BLANK-SLATE ONLY  # each empty list explains itself and offers the first action (e.g. "Add your first car"); no tours
 
-stack:              Next.js 16 App Router + React 19 + TypeScript / Tailwind CSS v4 (CSS variables in src/app/globals.css) / shadcn/ui (base-nova style, Base UI primitives) + lucide-react; Supabase backend
+stack:              Next.js 16 App Router + React 19 + TypeScript / Tailwind CSS v4 (CSS variables in src/app/globals.css) / shadcn/ui (base-nova style, Base UI primitives) + lucide-react; MongoDB (native driver), better-auth, zod; data access only in src/server
 theme_modes:        BOTH (light default; dark follows the system, with a toggle)
 locales:            en-IN only, RTL NO. Currency INR with Indian digit grouping (₹12,34,567.00). Dates in Asia/Calcutta, shown as 14 Dec 2026.
 accessibility_bar:  WCAG 2.2 AA

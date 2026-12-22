@@ -11,7 +11,7 @@ MongoDB, via `src/server/cars/`: `list` (live cars), `addCarData` (company party
 ## Rules
 - `cars.kind` comes from the funding at creation (`company_owned` or `investor_funded`).
 - `Sold` is set only by the sale functions.
-- MongoDB port: recording a sale marks the car Sold.
+- Recording a sale marks the car Sold.
 
 ## Known issues
 - No status filter, cost so far, days in stock or photo placeholder (fix-plan section 5).

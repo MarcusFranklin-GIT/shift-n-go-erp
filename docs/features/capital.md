@@ -23,7 +23,6 @@
 - `hooks.ts`, run by `src/server/db/write.ts`: Cash/Bank split on the 6 source tables and log sync for the 7 (sale sync just before commit).
 - Writers of source rows lock the car, then parties; capital is locked by check and post.
 - Automatic dates (reversals, undated posts) are in India time.
-- Login and the owner check still use Supabase.
 
 ## What moves capital
 | Event | Effect | Entry date |

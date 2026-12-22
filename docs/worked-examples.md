@@ -1,7 +1,7 @@
 # Profit engine v2: rules and worked examples
 
 Updated 2026-12-14. These replace the old E1-E6 examples (per-car profit%/loss%, pro-rata split, per-car loss cap), which no longer apply.
-Every example here becomes a pgTAP test. Add a new example here **before** changing any money rule. Same text as section 7 of [`fix-plan.md`](fix-plan.md).
+Every example here becomes a Vitest test under `src/server`. Add a new example here **before** changing any money rule. Same text as section 7 of [`fix-plan.md`](fix-plan.md).
 
 ## Rules in short
 1. Car cost = purchase price + expenses. Result = sale price - car cost (positive profit, negative loss).
@@ -101,7 +101,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - Each party, the company included, has at most one share in a sale and at most one funding row on a new car. Each row is checked on its own, so a repeat would pass checks its total fails.
 - W6 car (MH-12, Meena 1,00,000 + company 3,00,000, sold 2,50,000, loss 1,50,000): shares Meena 75,000 + Meena 75,000 → **BLOCKED** (her total capital would be −50,000): "Meena is listed more than once in the shares". Company 75,000 twice → the same message with the company's name. The preview shows the error and the save refuses; nothing is written.
 - New car for 1,50,000 funded Meena 75,000 + Meena 75,000 with 1,00,000 free → **BLOCKED**: "Meena is listed more than once in the funding". Company 75,000 twice → the same message with the company's name. No car is created.
-- Tested on the MongoDB port (Vitest); main/Supabase does not block it yet.
+- Tested in Vitest.
 
 ## Company capital
 

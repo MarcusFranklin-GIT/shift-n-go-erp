@@ -12,7 +12,7 @@ MongoDB via `src/server/investors`: `positions` (page, through `ownerRead`), `cr
 - Total capital = deposits - withdrawals + profit - loss. In cars = contributions + expenses on unsold cars. Free = total - in cars. All derived, never stored.
 
 ## Known issues
-- No way to edit or remove an investor (no SQL function).
+- No way to edit or remove an investor (no service function).
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

@@ -30,12 +30,12 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 | [capital.md](capital.md) | `/capital` | Company capital, deposits, withdrawals, log |
 
 ## Rules every screen shares
-- Money is `numeric(14,2)`; totals come from SQL, never from JavaScript. Format with `src/lib/format.ts` / `<Money>`.
-- Screens are a server `page.tsx` (loads data) plus a client component that calls Supabase from the browser. There are no Server Actions.
-- Every table has RLS; every RPC checks `is_owner()`. Latest SQL definition = the newest migration that creates the function.
+- Money is stored as int64 paise; totals are worked out in `src/server`, never in the screens. Format with `src/lib/format.ts` / `<Money>`.
+- Screens are a server `page.tsx` that loads through `ownerRead`, plus a client component that writes through Server Actions (`src/server/<component>/actions.ts`, each an `ownerAction`).
+- The server is the only owner check (see [`../security.md`](../security.md)). Rules live in `src/server/<component>/service.ts`; the schema in `src/server/db/schema.ts`.
 - Confidential profit appears only on `/confidential`. The one exception: it counts in the company capital total and its Cash and Bank balances on Home and `/capital`, never as a separate figure.
 - Company money forms take a Cash + Bank split (empty = all cash; the two must sum to the amount).
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues
-- CI does not run `e2e/full-flow.spec.ts`.
+- Most screens have not been checked in a browser on MongoDB; `e2e/full-flow.spec.ts` covers the main flow only.

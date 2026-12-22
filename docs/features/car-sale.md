@@ -4,7 +4,7 @@
 
 ## Today
 - "Record sale" / "Edit sale" drawer: sale price, buyer, date, live cost and profit/loss, one share per party, investors first. Only the company share fills in (read-only); a blank investor share counts as 0. With no company money in the car, every share is typed. "Review" is disabled until the shares pass the preview; shares over the total show an error. Split logic: `src/lib/sale-shares.ts` (whole paise).
-- Edit prefills price, buyer, date, current shares and a bank split. It has an "Entry date" field, filled from `edit_sale_entry_date()` and refreshed when price, "Sold on" or shares change, until the owner types a date. "Sold on" (record and edit) and "Entry date" allow up to today (IST).
+- Edit prefills price, buyer, date, current shares and a bank split. It has an "Entry date" field, filled from the `saleEntryDate` action and refreshed when price, "Sold on" or shares change, until the owner types a date. "Sold on" (record and edit) and "Entry date" allow up to today (IST).
 - "Review" opens a confirm dialog naming price, result, every share, the company return and, on edit, the entry date; saving happens there.
 - After sale: sale price, date, buyer, version, "Distribution" (current shares only, from `car_sale_shares` at the sale version; zero shares hidden), "Edit sale".
 
@@ -14,8 +14,8 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 ## Rules (examples W2-W7, W9 in `docs/worked-examples.md`)
 - Result = sale price - cost. Shares are typed, each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
-- MongoDB port: a party, the company included, is listed once in the shares, in preview, record and edit (W17).
-- MongoDB port: `changedParties`, `entryDate` and `edit` in `service.ts` port the latest SQL. An edit locks the car, then every party with money in the car or a posted share, then company capital, so it cannot pass a statement approval or a withdrawal running at the same time. With no split typed, the old split is kept if the return is unchanged, or becomes all cash if it was all cash; otherwise it is rejected.
+- A party, the company included, is listed once in the shares, in preview, record and edit (W17).
+- An edit locks the car, then every party with money in the car or a posted share, then company capital, so it cannot pass a statement approval or a withdrawal running at the same time. With no split typed, the old split is kept if the return is unchanged, or becomes all cash if it was all cash; otherwise it is rejected.
 - Block if any investor's total capital would drop below zero; warn if free balance goes negative.
 - [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on` (after an edit, the entry date). An edit that changes the return posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the confirm dialog stays open with the message.
 - Edits add reversing rows (current net), then new rows, only for parties whose signed share changes, dated the **entry date**. Ledger rows are never changed.
@@ -26,7 +26,6 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 
 ## Known issues
 - The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
-- main/Supabase only: a repeated party in the shares is not rejected, so an investor's total capital can go below zero. Fixed on the MongoDB port; the drawer never repeats a party.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
