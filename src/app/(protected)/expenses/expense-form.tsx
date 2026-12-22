@@ -10,7 +10,7 @@ import { splitError, CashBankSplit, splitFrom, splitValues } from "@/components/
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { createExpense, updateExpense } from "@/server/office-expenses/actions";
 import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
 
 export function ExpenseForm({
@@ -58,18 +58,10 @@ export function ExpenseForm({
     if (item?.paid && splitError(split, amount)) return;
 
     const row = { name: trimmed, amount: value, due_on: dueOn };
-    const { cash, bank } = splitValues(split);
-    const table = createClient().from("office_expenses");
     await run(() =>
       item
-        ? table
-            .update({
-              ...row,
-              ...(item.paid && { cash_amount: cash, bank_amount: bank }),
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", item.id)
-        : table.insert({ ...row, template_id: templateId === "none" ? null : templateId }),
+        ? updateExpense({ ...row, id: item.id, ...(item.paid && splitValues(split)) })
+        : createExpense({ ...row, template_id: templateId === "none" ? null : templateId }),
     );
   }
 

@@ -1,42 +1,29 @@
-import { createClient } from "@/lib/supabase/server";
+import { unstable_rethrow } from "next/navigation";
+import { ownerRead } from "@/server/auth/owner";
+import * as expenses from "@/server/office-expenses/service";
 import { ExpensesList } from "./expenses-list";
-import type { OfficeExpense, OfficeExpenseTemplate, CompanyItemsSummary } from "@/lib/types";
 
 export default async function ExpensesPage() {
-  const supabase = await createClient();
-
-  // Creates this month's reminders first, so the list and totals include them.
-  const generated = await supabase.rpc("generate_due_office_expenses");
-
-  const [expensesRes, templatesRes, summaryRes] = await Promise.all([
-    supabase
-      .from("office_expenses")
-      .select("*")
-      .is("deleted_at", null)
-      .order("due_on", { ascending: false })
-      .returns<OfficeExpense[]>(),
-    supabase
-      .from("office_expense_templates")
-      .select("*")
-      .is("deleted_at", null)
-      .order("name")
-      .returns<OfficeExpenseTemplate[]>(),
-    supabase.rpc("company_items_summary"),
-  ]);
-
-  if (expensesRes.error || templatesRes.error || summaryRes.error) {
-    throw new Error("Could not load office expenses");
-  }
-
-  const summary = summaryRes.data as CompanyItemsSummary;
+  const { remindersFailed, ...data } = await ownerRead(async (ctx) => {
+    // Creates this month's reminders first, so the list and totals include them.
+    let remindersFailed = false;
+    try {
+      await expenses.generateDue(ctx);
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error(error);
+      remindersFailed = true;
+    }
+    return { ...(await expenses.list(ctx)), remindersFailed };
+  });
 
   return (
     <ExpensesList
-      expenses={expensesRes.data ?? []}
-      templates={templatesRes.data ?? []}
-      totalUnpaid={summary.expenses_unpaid}
-      totalPaid={summary.expenses_paid}
-      remindersFailed={!!generated.error}
+      expenses={data.expenses}
+      templates={data.templates}
+      totalUnpaid={data.unpaid}
+      totalPaid={data.paid}
+      remindersFailed={remindersFailed}
     />
   );
 }

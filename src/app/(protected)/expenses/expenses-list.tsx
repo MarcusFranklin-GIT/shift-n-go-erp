@@ -16,7 +16,7 @@ import { SplitConfirmForm } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { markExpensePaid, markExpenseUnpaid } from "@/server/office-expenses/actions";
 import type { OfficeExpense, OfficeExpenseTemplate } from "@/lib/types";
 import { ExpenseForm } from "./expense-form";
 import { TemplateManager } from "./template-manager";
@@ -44,13 +44,7 @@ export function ExpensesList({
   const overdue = (e: OfficeExpense) => !e.paid && e.due_on < today;
 
   function markUnpaid(expense: OfficeExpense) {
-    return run(() =>
-      createClient()
-        .from("office_expenses")
-        .update({ paid: false, paid_on: null, updated_at: new Date().toISOString() })
-        .eq("id", expense.id)
-        .eq("paid", true),
-    );
+    return run(() => markExpenseUnpaid({ id: expense.id }));
   }
 
   const table = (title: string, paid: boolean) => (
@@ -155,19 +149,7 @@ export function ExpensesList({
               paying.close();
               router.refresh();
             }}
-            write={({ cash, bank }) =>
-              createClient()
-                .from("office_expenses")
-                .update({
-                  paid: true,
-                  paid_on: todayIST(),
-                  cash_amount: cash,
-                  bank_amount: bank,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq("id", paying.item!.id)
-                .eq("paid", false)
-            }
+            write={({ cash, bank }) => markExpensePaid({ id: paying.item!.id, cash, bank })}
           />
         )}
       </Drawer>

@@ -14,7 +14,12 @@ import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
-import { createClient } from "@/lib/supabase/client";
+import {
+  createTemplate,
+  deleteTemplate,
+  setTemplateActive,
+  updateTemplate,
+} from "@/server/office-expenses/actions";
 import type { OfficeExpenseTemplate } from "@/lib/types";
 
 export function TemplateManager({ templates }: { templates: OfficeExpenseTemplate[] }) {
@@ -54,12 +59,7 @@ export function TemplateManager({ templates }: { templates: OfficeExpenseTemplat
                       className="h-11"
                       disabled={toggle.pending}
                       onClick={() =>
-                        toggle.run(() =>
-                          createClient()
-                            .from("office_expense_templates")
-                            .update({ active: !t.active, updated_at: new Date().toISOString() })
-                            .eq("id", t.id),
-                        )
+                        toggle.run(() => setTemplateActive({ id: t.id, active: !t.active }))
                       }
                     >
                       {t.active ? "Disable" : "Enable"}
@@ -91,12 +91,7 @@ export function TemplateManager({ templates }: { templates: OfficeExpenseTemplat
         confirmLabel="Delete template"
         onConfirm={async () => {
           const id = deleting.item!.id;
-          const message = await remove.run(() =>
-            createClient()
-              .from("office_expense_templates")
-              .update({ deleted_at: new Date().toISOString(), active: false })
-              .eq("id", id),
-          );
+          const message = await remove.run(() => deleteTemplate({ id }));
           if (message === null && editing?.id === id) resetForm(null);
           return message;
         }}
@@ -126,12 +121,7 @@ function TemplateForm({ item, onDone }: { item: OfficeExpenseTemplate | null; on
     if (!value || !trimmed || !validDay) return;
 
     const row = { name: trimmed, amount: value, day_of_month: dayOfMonth };
-    const table = createClient().from("office_expense_templates");
-    await run(() =>
-      item
-        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
-        : table.insert(row),
-    );
+    await run(() => (item ? updateTemplate({ ...row, id: item.id }) : createTemplate(row)));
   }
 
   return (
