@@ -21,8 +21,14 @@ import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
 import type { ReceivablePayable, RPDirection } from "@/lib/types";
+import {
+  createEntry,
+  deleteEntry,
+  reopenEntry,
+  settleEntry,
+  updateEntry,
+} from "@/server/receivables-payables/actions";
 
 type Action = { kind: "unsettle" | "delete"; entry: ReceivablePayable };
 
@@ -49,10 +55,8 @@ export function RPList({
   const overdue = (r: ReceivablePayable) => !r.settled && !!r.due_on && r.due_on < today;
 
   function apply({ kind, entry }: Action) {
-    const now = new Date().toISOString();
-    const patch =
-      kind === "delete" ? { deleted_at: now } : { settled: false, settled_on: null, updated_at: now };
-    return run(() => createClient().from("receivables_payables").update(patch).eq("id", entry.id));
+    const write = kind === "delete" ? deleteEntry : reopenEntry;
+    return run(() => write({ id: entry.id }));
   }
 
   const table = (title: string, direction: RPDirection) => (
@@ -148,19 +152,7 @@ export function RPList({
               settling.close();
               router.refresh();
             }}
-            write={({ cash, bank }) =>
-              createClient()
-                .from("receivables_payables")
-                .update({
-                  settled: true,
-                  settled_on: todayIST(),
-                  cash_amount: cash,
-                  bank_amount: bank,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq("id", settling.item!.id)
-                .eq("settled", false)
-            }
+            write={({ cash, bank }) => settleEntry({ id: settling.item!.id, cash, bank })}
           />
         )}
       </Drawer>
@@ -203,24 +195,17 @@ function RPForm({ item, onDone }: { item: ReceivablePayable | null; onDone: () =
     if (item?.settled && splitError(split, amount)) return;
 
     const row = {
-      direction,
+      direction: direction as RPDirection,
       counterparty: name,
       description: description.trim() || null,
       amount: value,
       due_on: dueOn || null,
     };
     const { cash, bank } = splitValues(split);
-    const table = createClient().from("receivables_payables");
     await run(() =>
       item
-        ? table
-            .update({
-              ...row,
-              ...(item.settled && { cash_amount: cash, bank_amount: bank }),
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", item.id)
-        : table.insert(row),
+        ? updateEntry({ ...row, id: item.id, ...(item.settled && { cash, bank }) })
+        : createEntry(row),
     );
   }
 

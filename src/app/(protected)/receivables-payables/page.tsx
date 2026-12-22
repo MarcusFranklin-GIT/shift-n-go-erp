@@ -1,29 +1,17 @@
-import { createClient } from "@/lib/supabase/server";
+import { ownerRead } from "@/server/auth/owner";
+import * as entries from "@/server/receivables-payables/service";
 import { RPList } from "./rp-list";
-import type { ReceivablePayable, CompanyItemsSummary } from "@/lib/types";
 
 export default async function ReceivablesPayablesPage() {
-  const supabase = await createClient();
-  const [dataRes, summaryRes] = await Promise.all([
-    supabase
-      .from("receivables_payables")
-      .select("*")
-      .is("deleted_at", null)
-      .order("settled")
-      .order("due_on", { nullsFirst: false })
-      .returns<ReceivablePayable[]>(),
-    supabase.rpc("company_items_summary"),
-  ]);
-
-  if (dataRes.error || summaryRes.error) throw new Error("Could not load receivables and payables");
-
-  const summary = summaryRes.data as CompanyItemsSummary;
+  const [rows, totals] = await ownerRead((ctx) =>
+    Promise.all([entries.list(ctx), entries.openTotals(ctx)])
+  );
 
   return (
     <RPList
-      entries={dataRes.data ?? []}
-      totalReceivable={summary.receivables_open}
-      totalPayable={summary.payables_open}
+      entries={rows}
+      totalReceivable={totals.receivables_open}
+      totalPayable={totals.payables_open}
     />
   );
 }
