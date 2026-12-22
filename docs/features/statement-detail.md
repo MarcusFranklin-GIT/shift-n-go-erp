@@ -6,13 +6,14 @@
 Investor, period, status, opening and closing balance, rows with running balance, Approve (drafts, with confirm; disabled with "Can approve on <date>" while the period ends after today IST), Print (browser print, table layout).
 
 ## Data
-Approved: `statement_lines` + totals on `statements`. Draft: live `ledger_entries` for the period, opening and closing from `investor_report()`. `approve_statement()`.
+MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveStatement` action. Approved: `statement_lines` (ordered by date, `line_no`) + totals on `statements`. Draft: live `ledger_entries` for the period, opening and closing from `report`. `approve`.
 
 ## Rules
 - An approved statement renders only from the snapshot.
 - Edits to old sales are dated after every approved period of the affected investors, so they appear as reversal and new lines in a later statement.
 - A statement whose period ends after today (IST) cannot be approved (W16).
 - No confidential profit.
+- Approval locks the investor (not company capital); rows of one date keep ledger order.
 
 ## Known issues
 - Edited sales show as reversal rows labelled "Adjustment" plus new rows, not one net line (W9).
@@ -23,3 +24,5 @@ Approved: `statement_lines` + totals on `statements`. Draft: live `ledger_entrie
 - 2026-12-15: sale edits can no longer be dated inside or before an approved period.
 - 2026-12-14: sale edits now land in the period of the edit (database fix); draft opening balance confirmed as a UI bug.
 - 2026-12-14: drafts now include the opening balance; reversal rows labelled.
+- 2026-12-22: statement service ported to MongoDB (step 12); `statement_lines.line_no` added.
+- 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.

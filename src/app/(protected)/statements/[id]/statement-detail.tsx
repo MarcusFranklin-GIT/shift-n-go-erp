@@ -2,6 +2,7 @@
 
 import { Printer } from "lucide-react";
 import type { Party, Statement } from "@/lib/types";
+import type { StatementDetailRow } from "@/server/statements/service";
 import { formatDate } from "@/lib/format";
 import { ledgerLabel } from "@/lib/ledger";
 import { fromPaise, toPaise } from "@/lib/paise";
@@ -13,14 +14,6 @@ import { StatCard } from "@/components/app/stat-card";
 import { SurfaceCard } from "@/components/app/surface-card";
 import { ApproveButton } from "../approve-button";
 import { StatementStatus } from "../status-badge";
-
-export interface StatementDetailRow {
-  id: string;
-  date: string;
-  type: string;
-  amount: number;
-  note: string | null;
-}
 
 export function StatementDetail({
   statement,

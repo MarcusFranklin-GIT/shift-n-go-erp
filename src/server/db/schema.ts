@@ -333,15 +333,18 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
   },
   statement_lines: {
     access: "append",
-    validator: strict({
-      statement_id: uuid,
-      date: day,
-      type: text,
-      car_id: uuidOrNull,
-      description: textOrNull,
-      amount: money(),
-      created_at: time,
-    }),
+    validator: strict(
+      {
+        statement_id: uuid,
+        date: day,
+        type: text,
+        car_id: uuidOrNull,
+        description: textOrNull,
+        amount: money(),
+        created_at: time,
+      },
+      { optional: { line_no: int(0) } } // ledger order within one date
+    ),
     indexes: [index({ statement_id: 1 })],
   },
   capital_entries: {

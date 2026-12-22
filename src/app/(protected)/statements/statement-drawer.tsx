@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { periodIST, todayIST, type DateRange } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { FormDrawer } from "@/components/app/form-drawer";
 import { DateField } from "@/components/app/form-field";
 import { SelectField } from "@/components/app/select-field";
 import { useAction } from "@/components/app/use-action";
+import { createStatement } from "@/server/statements/actions";
 
 function lastYear(): DateRange {
   const year = Number(todayIST().slice(0, 4)) - 1;
@@ -43,13 +43,7 @@ export function StatementDrawer({
   async function submit() {
     setSubmitted(true);
     if (!partyId || !from || toError) return;
-    await run(() =>
-      createClient().rpc("create_statement", {
-        p_party_id: partyId,
-        p_period_from: from,
-        p_period_to: to,
-      }),
-    );
+    await run(() => createStatement({ party_id: partyId, period_from: from, period_to: to }));
   }
 
   return (

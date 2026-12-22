@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { useAction } from "@/components/app/use-action";
+import { approveStatement } from "@/server/statements/actions";
 
 export function ApproveButton({
   statementId,
@@ -23,7 +23,7 @@ export function ApproveButton({
 }) {
   const [open, setOpen] = useState(false);
   const { run } = useAction();
-  // SQL refuses this too: entries could still be added to an unfinished period.
+  // The server refuses this too: entries could still be added to an unfinished period.
   const unfinished = to > todayIST();
 
   return (
@@ -43,7 +43,7 @@ export function ApproveButton({
         description={`${investor}, ${formatDate(from)} to ${formatDate(to)}, closing balance ${formatINR(closing ?? 0)}. An approved statement is frozen and cannot be changed.`}
         confirmLabel="Approve statement"
         onConfirm={() =>
-          run(() => createClient().rpc("approve_statement", { p_statement_id: statementId }))
+          run(() => approveStatement({ statementId }))
         }
       />
     </>

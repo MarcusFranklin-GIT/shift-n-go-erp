@@ -114,7 +114,7 @@ function plain(row: Row): Row {
 const withoutUndefined = (values: Document): Document =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 
-/** Insert one row. `_id`, the timestamps and a ledger row's `line_no` are filled in. */
+/** Insert one row. `_id`, the timestamps and `line_no` (where the collection has one) are filled in. */
 export async function insert(tx: Tx, name: string, values: Document): Promise<Row> {
   const { fields } = spec(name);
   const row: Document = { _id: randomUUID() };

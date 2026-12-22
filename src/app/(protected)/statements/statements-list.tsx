@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { InvestorPosition, Statement } from "@/lib/types";
+import type { InvestorPosition } from "@/lib/types";
+import type { StatementRow } from "@/server/statements/service";
 import { formatDate } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DataTable } from "@/components/app/data-table";
@@ -12,8 +13,6 @@ import { MoneyMovementDrawer } from "../investors/money-movement-drawer";
 import { ApproveButton } from "./approve-button";
 import { StatementDrawer } from "./statement-drawer";
 import { StatementStatus } from "./status-badge";
-
-export type StatementRow = Statement & { investor: string; closing: number | null };
 
 export function StatementsList({
   rows,
