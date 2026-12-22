@@ -51,7 +51,7 @@ export function DashboardView({
 
       <StatCard
         href="/capital"
-        label="Company capital"
+        label="Company free balance"
         value={capital === null ? "—" : <Money amount={capital.total} />}
         sub={
           capital === null ? (

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { CapitalView } from "./capital-view";
 import { CAPITAL_CATEGORIES } from "./categories";
-import type { CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import type { CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
 
 const PAGE_SIZE = 25;
 
@@ -24,8 +24,8 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   const account = ["cash", "bank"].includes(one(sp.account)) ? one(sp.account) : "";
 
   const supabase = await createClient();
-  const [accountsRes, logRes] = await Promise.all([
-    supabase.rpc("company_capital_accounts"),
+  const [positionRes, logRes] = await Promise.all([
+    supabase.rpc("company_capital_position"),
     supabase.rpc("capital_log", {
       p_categories: category ? [category] : null,
       p_from: from || null,
@@ -36,14 +36,14 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
     }),
   ]);
 
-  const accounts = ((accountsRes.data ?? []) as CompanyCapitalAccounts[])[0] ?? null;
+  const position = ((positionRes.data ?? []) as CompanyCapitalPosition[])[0] ?? null;
 
   return (
     <CapitalView
       key={`${category}|${from}|${to}|${account}`}
-      accounts={accounts}
+      position={position}
       rows={(logRes.data ?? []) as CapitalLogRow[]}
-      loadError={accountsRes.error?.message ?? logRes.error?.message ?? null}
+      loadError={positionRes.error?.message ?? logRes.error?.message ?? null}
       page={page}
       pageSize={PAGE_SIZE}
       filters={{ category, from, to, account }}

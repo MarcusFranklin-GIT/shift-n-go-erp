@@ -253,6 +253,14 @@ export interface InvestorPosition {
   net_value: number;
 }
 
+/** One row over all investors, from investor_totals(). */
+export interface InvestorTotals {
+  deposited: number;
+  profit: number;
+  loss: number;
+  net_return: number;
+}
+
 export interface InvestorFreeBalance {
   party_id: string;
   party_name: string;
@@ -322,6 +330,19 @@ export interface CompanyCapitalAccounts {
   cash: number;
   bank: number;
   total: number;
+}
+
+export interface CompanyCapitalPosition {
+  deposited: number;
+  withdrawn: number;
+  profit: number;
+  loss: number;
+  total_capital: number;
+  in_cars: number;
+  free_balance: number;
+  net_value: number;
+  cash: number;
+  bank: number;
 }
 
 export interface CapitalLogRow {

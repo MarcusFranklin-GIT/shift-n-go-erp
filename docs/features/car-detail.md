@@ -14,7 +14,7 @@ Sale section: [car-sale.md](car-sale.md).
 
 ## Rules
 - Car cost = purchase price funding + expenses.
-- Investor money in (contribution or expense) needs enough free balance.
+- Investor money in (contribution or expense) needs enough free balance. Expenses can only be paid by investors who have capital in this car; contributions can come from any investor.
 - Company money in (contribution or expense) lowers [company capital](capital.md) and is blocked if there is not enough. Removing it gives it back. Investor money is never logged.
 - A blocked or failed save shows the message and keeps the drawer open.
 - Company contributions and company-paid expenses take a Cash + Bank split on add and edit (empty = all cash).
@@ -31,3 +31,4 @@ Sale section: [car-sale.md](car-sale.md).
 - 2026-12-14: edit/remove for contributions and expenses; total cost from SQL; drawers, commas, IST dates.
 - 2026-12-14: company funding and expenses move company capital; inline errors; commas accepted.
 - 2026-12-15: company contributions and expenses take a Cash + Bank split. Not yet checked in a browser.
+- 2026-12-22: Expense "Paid by" dropdown now shows only the company and investors who have capital in this car (filtered via `car_capital_summary`). Contributions still accept any investor.

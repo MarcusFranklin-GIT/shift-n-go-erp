@@ -8,13 +8,15 @@ import { DataTable } from "@/components/app/data-table";
 import { DateField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
+import { PercentBadge } from "@/components/app/percent-badge";
 import { SelectField } from "@/components/app/select-field";
 import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useDialog } from "@/components/app/use-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
-import type { CapitalAccount, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import { rupeeDiff } from "@/lib/paise";
+import type { CapitalAccount, CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
 import { DepositDrawer, ReverseDrawer, TransferDrawer, WithdrawDrawer } from "./capital-forms";
 import { CAPITAL_CATEGORIES } from "./categories";
 
@@ -39,14 +41,14 @@ function href(filters: Filters, page: number): string {
 }
 
 export function CapitalView({
-  accounts,
+  position,
   rows,
   loadError,
   page,
   pageSize,
   filters,
 }: {
-  accounts: CompanyCapitalAccounts | null;
+  position: CompanyCapitalPosition | null;
   rows: CapitalLogRow[];
   loadError: string | null;
   page: number;
@@ -54,6 +56,7 @@ export function CapitalView({
   filters: Filters;
 }) {
   const router = useRouter();
+  const netReturn = position ? rupeeDiff(position.profit, position.loss) : 0;
   // The item is a fresh key per opening, so each form starts empty.
   const deposit = useDialog<number>();
   const withdraw = useDialog<number>();
@@ -95,10 +98,46 @@ export function CapitalView({
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Cash" value={accounts ? <Money amount={accounts.cash} /> : "—"} />
-        <StatCard label="Bank" value={accounts ? <Money amount={accounts.bank} /> : "—"} />
-        <StatCard label="Total capital" value={accounts ? <Money amount={accounts.total} /> : "—"} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total capital" value={position ? <Money amount={position.total_capital} /> : "—"} />
+        <StatCard label="In cars" value={position ? <Money amount={position.in_cars} /> : "—"} />
+        <StatCard
+          label="Free balance"
+          tone={position && position.free_balance < 0 ? "warning" : undefined}
+          value={position ? <Money amount={position.free_balance} /> : "—"}
+        />
+        <StatCard label="Net value" value={position ? <Money amount={position.net_value} /> : "—"} />
+        <StatCard label="Deposited" value={position ? <Money amount={position.deposited} /> : "—"} />
+        <StatCard label="Withdrawn" value={position ? <Money amount={position.withdrawn} /> : "—"} />
+        <StatCard
+          label="Profit"
+          tone="success"
+          value={position ? <Money amount={position.profit} /> : "—"}
+          badge={position && <PercentBadge value={position.profit} base={position.deposited} tone="success" />}
+        />
+        <StatCard
+          label="Loss"
+          tone="danger"
+          value={position ? <Money amount={position.loss} /> : "—"}
+          badge={position && <PercentBadge value={position.loss} base={position.deposited} tone="danger" />}
+        />
+        <StatCard label="Cash" value={position ? <Money amount={position.cash} /> : "—"} />
+        <StatCard label="Bank" value={position ? <Money amount={position.bank} /> : "—"} />
+        {position && Number(position.deposited) > 0 && (
+          <StatCard
+            label="Net return"
+            tone={netReturn >= 0 ? "success" : "danger"}
+            value={<Money amount={netReturn} sign />}
+            badge={
+              <PercentBadge
+                value={netReturn}
+                base={position.deposited}
+                tone={netReturn >= 0 ? "success" : "danger"}
+              />
+            }
+            className="col-span-2"
+          />
+        )}
       </div>
 
       <FilterBar filters={filters} filtered={filtered} onApply={(next) => go(href(next, 1))} />

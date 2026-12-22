@@ -5,11 +5,13 @@ import { Minus, Plus } from "lucide-react";
 import type { InvestorPosition, LedgerEntry, Party } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { ledgerLabel, ledgerNote } from "@/lib/ledger";
+import { rupeeDiff } from "@/lib/paise";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/app/alert";
 import { DataTable } from "@/components/app/data-table";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
+import { PercentBadge } from "@/components/app/percent-badge";
 import { Section } from "@/components/app/section";
 import { StatCard } from "@/components/app/stat-card";
 import { MoneyMovementDrawer } from "../money-movement-drawer";
@@ -29,6 +31,8 @@ export function InvestorDetail({
   const [kind, setKind] = useState<"deposit" | "withdrawal">("deposit");
   const [session, setSession] = useState(0);
   const free = Number(position.free_balance);
+  const deposited = Number(position.deposited);
+  const netReturn = rupeeDiff(position.profit, position.loss);
 
   function openForm(next: "deposit" | "withdrawal") {
     setKind(next);
@@ -80,8 +84,33 @@ export function InvestorDetail({
         <StatCard label="Net value" value={<Money amount={position.net_value} />} />
         <StatCard label="Deposited" value={<Money amount={position.deposited} />} />
         <StatCard label="Withdrawn" value={<Money amount={position.withdrawn} />} />
-        <StatCard label="Profit" value={<Money amount={position.profit} />} />
-        <StatCard label="Loss" value={<Money amount={position.loss} />} />
+        <StatCard
+          label="Profit"
+          tone="success"
+          value={<Money amount={position.profit} />}
+          badge={<PercentBadge value={position.profit} base={position.deposited} tone="success" />}
+        />
+        <StatCard
+          label="Loss"
+          tone="danger"
+          value={<Money amount={position.loss} />}
+          badge={<PercentBadge value={position.loss} base={position.deposited} tone="danger" />}
+        />
+        {deposited > 0 && (
+          <StatCard
+            label="Net return"
+            tone={netReturn >= 0 ? "success" : "danger"}
+            value={<Money amount={netReturn} sign />}
+            badge={
+              <PercentBadge
+                value={netReturn}
+                base={position.deposited}
+                tone={netReturn >= 0 ? "success" : "danger"}
+              />
+            }
+            className="col-span-2 lg:col-span-4"
+          />
+        )}
       </div>
 
       <Section title="History">

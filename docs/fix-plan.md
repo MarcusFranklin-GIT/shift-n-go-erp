@@ -353,6 +353,20 @@ Company capital is two accounts, Cash and Bank (below C = cash, B = bank, T = to
 - **B11** Investor money: Ravi deposit, withdrawal and an investor funding element carrying cash/bank values log nothing; the contribution's split is empty. A confidential account other than cash or bank fails.
 - **B12** Defaults: a deposit of 1,000 with no split is all cash; a seed row without a bank amount is all cash; an all-cash commission edited 10,000 to 5,000 follows the amount.
 
+### Company capital: Position
+
+Position on `/capital`: free = cash + bank, total = net value = free + in cars. Profit and loss are trading only; reversed and replaced entries net to zero. All cash unless said. CP1-CP9 run on from one another.
+
+- **CP1** Deposit 10,00,000. Ravi deposits 5,00,000. KA-01 bought 4,00,000 (company 2,00,000, Ravi 2,00,000), company repairs 15,000, Ravi RTO 5,000: in cars 2,15,000, free 7,85,000, total = net value = 10,00,000, profit 0, loss 0.
+- **CP2** Sold 5,00,000, company 40,000 / Ravi 40,000 (company gets 2,55,000, Ravi 2,45,000): in cars 0, free = total = 10,40,000, profit 40,000.
+- **CP3** Sale edited to company 50,000 / Ravi 30,000 (company 2,65,000, Ravi 2,35,000): profit 50,000, total 10,50,000.
+- **CP4** MH-01 bought 4,20,000 (2,10,000 each), sold 3,90,000, loss 15,000 each (1,95,000 each): loss 15,000, total 10,35,000. Edited to company 10,000 / Ravi 20,000 (company 2,00,000, Ravi 1,90,000): loss 10,000 (not 40,000), total 10,40,000. Edited to price 4,40,000, profit 10,000 each (2,20,000 each): loss 0, profit 60,000, total 10,60,000.
+- **CP5** Commission 10,000 edited to 8,000: profit 68,000. Park & Sell 4,00,000 to 4,30,000: profit 98,000; cancelled: 68,000. Rent 25,000 paid, then edited to 27,000: loss 27,000. Net return 41,000, total 10,41,000. A Park & Sell car (owner 4,00,000) sold 3,90,000 lowers profit to 58,000, loss stays 27,000, total 10,31,000; cancelled: profit 68,000, total 10,41,000.
+- **CP6** Receivable 20,000 and payable 12,000 settled: profit 68,000 and loss 27,000 unchanged, total 10,49,000.
+- **CP7** Deposit 1,00,000 then reversed: deposited 10,00,000. Withdrawal 40,000 then reversed: withdrawn 0. Withdrawal 49,000: withdrawn 49,000, total 10,00,000. Transfer 3,00,000 to bank: cash 7,00,000 + bank 3,00,000 = free 10,00,000.
+- **CP8** Confidential 25,000 (cash): free and total 10,25,000; deposited, profit and loss unchanged.
+- **CP9** Investor totals: Ravi deposited 5,00,000 (profit 40,000 after CP3-CP4). Meena deposited 1,00,000, Meena-only car 1,00,000 sold 90,000 (Meena gets 90,000). Totals: deposited 6,00,000, profit 40,000, loss 10,000, net return 30,000.
+
 ## 8. How to work in this repo
 
 The repo has a token-saving Claude Code setup in `.claude/` (agents, commands, skills, hooks). Full details: [`docs/token-workflow.md`](token-workflow.md).

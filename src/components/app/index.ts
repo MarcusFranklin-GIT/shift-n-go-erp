@@ -16,6 +16,7 @@ export { Modal } from "./modal";
 export { Money } from "./money";
 export { MoneyInput } from "./money-input";
 export { PageHeader } from "./page-header";
+export { PercentBadge } from "./percent-badge";
 export { Section } from "./section";
 export { SelectField } from "./select-field";
 export { Sidebar } from "./sidebar";
