@@ -9,15 +9,15 @@ platforms:          RESPONSIVE WEB (mobile-first; installable PWA optional later
 personality:        calm, precise, trustworthy
 density:            COMFORTABLE on phone; slightly more compact tables on laptop (lg and up)
 
-brand_color:        "#0F766E"   # deep teal (Tailwind teal-700). Editable. Must pass 4.5:1 with white text.
-neutral_family:     cool         # slate-like greys; matches teal
+brand_color:        "#dc2626"   # brand red (Tailwind red-600). Editable. 4.8:1 with white text.
+neutral_family:     cool         # slate greys; matches the dark frame
 status_colors:      success green, warning amber, danger red, info blue; profit shown in success, loss in danger, always with a +/− sign (never colour alone)
-type_family_ui:     Geist        # already loaded in src/app/layout.tsx. Editable.
+type_family_ui:     Inter        # loaded in src/app/layout.tsx. Editable.
 type_family_alt:    NONE         # Geist Mono only for codes (registration numbers, IDs), not labels
 numerals:           tabular-nums for every money and count column
 type_scale_ratio:   1.2
 radius_character:   SOFT         # --radius 0.5rem; smaller on inputs/badges, larger on sheets. Editable.
-elevation_style:    FLAT/BORDERED  # borders and surface tints; shadow only on popovers, sheets and dialogs
+elevation_style:    BORDERED+SHADOW  # 1px border + shadow-sm on cards; shadow-md on popovers and dialogs
 motion_character:   MINIMAL      # 150–200ms fades/slides for sheets and toasts; nothing on page load
 
 icon_set:           lucide-react (already installed; no other icon library)
