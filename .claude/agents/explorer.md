@@ -8,5 +8,5 @@ maxTurns: 10
 omitClaudeMd: true
 ---
 Answer the question with paths and line numbers. Grep/Glob first, Read only small ranges.
-Skip node_modules, .next, coverage, lockfiles, supabase/.temp.
+Skip node_modules, .next, coverage, lockfiles, .env files.
 Reply in at most 10 lines. No code dumps longer than 10 lines.

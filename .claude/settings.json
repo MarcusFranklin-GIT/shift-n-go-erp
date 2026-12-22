@@ -18,6 +18,7 @@
       "Bash(git log:*)"
     ],
     "ask": [
+      "Bash(pnpm db:*)",
       "Bash(supabase db push:*)",
       "Bash(supabase link:*)",
       "Bash(git push:*)",

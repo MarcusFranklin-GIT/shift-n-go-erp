@@ -8,5 +8,5 @@ maxTurns: 8
 omitClaudeMd: true
 ---
 Make exactly the requested change and nothing else. Read only the lines you edit.
-Never touch `supabase/migrations/`, money SQL, or RLS. If the change needs those, stop and say "needs db-builder".
+Never touch `src/server/db/schema.ts`, money code in `src/server`, or the owner gate. If the change needs those, stop and say "needs db-builder".
 Reply in 3 lines: file(s) changed and what.

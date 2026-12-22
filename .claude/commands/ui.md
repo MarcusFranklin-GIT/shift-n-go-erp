@@ -26,7 +26,7 @@ Work on ONE screen. Keep token use low: grep headings and read line ranges, neve
    classes backed by the CSS variables in `src/app/globals.css` and the 4px spacing scale; no raw hex,
    px or ms values in components. If a token is missing, add it to `globals.css` for light and dark.
    Build every state from step 4. Sentence case for all text. Use the `inr-money` skill for amounts.
-   Money writes call the SQL functions with `supabase.rpc`; never compute totals client-side.
+   Money writes call the Server Actions in `src/server/<component>/actions.ts` through `useAction`; never compute totals client-side.
 7. **Verify** with the test-runner agent: `pnpm lint` and `pnpm typecheck` (failures only).
 8. **QA pass:** go through ui-contract §23 line by line for this screen. Mark each item pass, fail
    (then fix it) or n/a (sections listed as not applicable in the README).
