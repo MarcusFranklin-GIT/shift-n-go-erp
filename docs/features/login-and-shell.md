@@ -26,3 +26,4 @@
 - 2026-12-14: shared loading and error states for protected screens (`(protected)/{loading,error}.tsx`); `/more` uses `ListCard`.
 - 2026-12-14: fixed non-owner redirect loop and open redirect in `/auth/callback`.
 - 2026-12-15: Capital added to navigation.
+- 2026-12-22: Brand refresh — red primary, Inter font, dark sidebar/header/bottom-nav with BrandMark, rounded-xl cards with shadow-sm, red accent bar under page titles, dark gradient login backdrop. Appearance only; no text, routes or behaviour changed.
