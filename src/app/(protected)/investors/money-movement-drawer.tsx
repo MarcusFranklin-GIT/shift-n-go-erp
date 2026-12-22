@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { recordInvestorDeposit, recordInvestorWithdrawal } from "@/server/investors/actions";
 import { formatDate, formatINR, toRupeeString } from "@/lib/format";
 import { amountError, toPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -18,7 +18,7 @@ export interface MovementInvestor {
 }
 
 /**
- * Deposit, or withdrawal/payout (same SQL function; limited to the free balance and
+ * Deposit, or withdrawal/payout (same action; limited to the free balance and
  * confirmed first). Pass one investor to fix the choice.
  */
 export function MoneyMovementDrawer({
@@ -55,14 +55,8 @@ export function MoneyMovementDrawer({
   }[kind];
 
   function save() {
-    return run(() =>
-      createClient().rpc(out ? "record_investor_withdrawal" : "record_investor_deposit", {
-        p_party_id: partyId,
-        p_amount: value,
-        p_date: date,
-        p_note: note.trim() || null,
-      }),
-    );
+    const record = out ? recordInvestorWithdrawal : recordInvestorDeposit;
+    return run(() => record({ party_id: partyId, amount: value ?? "", date, note }));
   }
 
   async function submit() {

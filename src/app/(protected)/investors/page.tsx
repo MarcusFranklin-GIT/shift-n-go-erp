@@ -1,11 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
+import { ownerRead } from "@/server/auth/owner";
+import * as investors from "@/server/investors/service";
 import { InvestorsList } from "./investors-list";
-import type { InvestorPosition } from "@/lib/types";
 
 export default async function InvestorsPage() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("investor_positions");
-  if (error) throw new Error(error.message);
+  const positions = await ownerRead((ctx) => investors.positions(ctx));
 
-  return <InvestorsList positions={(data ?? []) as InvestorPosition[]} />;
+  return <InvestorsList positions={positions} />;
 }

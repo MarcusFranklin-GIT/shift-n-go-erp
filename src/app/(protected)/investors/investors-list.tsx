@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createInvestor } from "@/server/investors/actions";
 import type { InvestorPosition } from "@/lib/types";
 import { toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
@@ -101,12 +101,12 @@ function AddInvestorDrawer({
     setSubmitted(true);
     if (!name.trim() || initialError) return;
     await run(() =>
-      createClient().rpc("create_investor", {
-        p_name: name.trim(),
-        p_phone: phone.trim() || null,
-        p_notes: notes.trim() || null,
-        p_initial_amount: initialValue,
-        p_date: todayIST(),
+      createInvestor({
+        name,
+        phone,
+        notes,
+        initial: initialValue ?? "",
+        date: todayIST(),
       }),
     );
   }
