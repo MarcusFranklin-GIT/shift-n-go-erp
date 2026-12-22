@@ -14,6 +14,8 @@ export interface Tx {
   now: Date;
   /** Order of the ledger rows written by this transaction, from 0. */
   nextLine(): number;
+  /** Run `task` when the work is done, just before commit; one per `key`. */
+  beforeCommit(key: string, task: () => Promise<void>): void;
 }
 
 /**
@@ -26,9 +28,19 @@ export async function runTx<T>(
 ): Promise<T> {
   return client.withSession((session) =>
     session.withTransaction(
-      () => {
+      async () => {
         let line = 0;
-        return work({ db, session, userId, now: clock.now(), nextLine: () => line++ });
+        const queued = new Map<string, () => Promise<void>>();
+        const result = await work({
+          db,
+          session,
+          userId,
+          now: clock.now(),
+          nextLine: () => line++,
+          beforeCommit: (key, task) => void queued.set(key, task),
+        });
+        for (const task of queued.values()) await task();
+        return result;
       },
       { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } }
     )

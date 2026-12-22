@@ -20,3 +20,16 @@ export async function lock(
   for (const party of [...new Set(parties)].sort()) await bump("parties", party);
   if (capital) await bump("locks", "company_capital");
 }
+
+/** The next capital log number. It rolls back with the transaction, so there are no gaps. */
+export async function nextCapitalSeq({ db, session }: Tx): Promise<number> {
+  const row = await db
+    .collection<{ _id: string; seq: number }>("locks")
+    .findOneAndUpdate(
+      { _id: "company_capital" },
+      { $inc: { seq: 1 } },
+      { session, returnDocument: "after" }
+    );
+  if (!row) throw new Error("run pnpm db:setup: the company_capital lock is missing");
+  return row.seq;
+}

@@ -18,6 +18,13 @@
 Cash/Bank: `company_capital_accounts()`, `record_capital_transfer()`; `capital_entries.cash_amount`/`bank_amount`; deposit and withdrawal take `p_cash`, `p_bank`; `capital_log()` returns the split and balances after and takes `p_account`; SQL in `supabase/migrations/*capital_cash_bank*.sql`.
 `company_capital()`, `capital_log()`, `record_capital_deposit()`, `record_capital_withdrawal()`, `reverse_capital_entry()`; table `capital_entries` (select only).
 
+### MongoDB port (built, not yet used by the screen)
+`/capital` still reads and writes Supabase; step 6 of `docs/plans/mongodb-migration.md` switches it.
+- `src/server/capital/service.ts`: split, check, post, accounts, log, deposit, withdrawal, transfer, reverse; amounts in as integer paise, out as rupees. Collections `capital_entries` (insert only, `seq` from `locks/company_capital`, writer supplies `cash_amount` and `direction`), `confidential_profits`, `locks`.
+- `src/server/capital/hooks.ts`, run by `src/server/db/write.ts`: Cash/Bank split on the 6 source tables and log sync for the 7 (sale sync just before commit).
+- Same rules and wording as below, with automatic dates (reversals, undated posts) in India time.
+- Writers of source rows lock the car, then parties; capital is locked by check and post.
+
 ## What moves capital
 | Event | Effect | Entry date |
 | --- | --- | --- |
@@ -49,6 +56,7 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - A manual reversal is dated with the database date (UTC).
 - Soft-deleting a car does not change capital (no screen does it).
 - Cash/Bank screens are not yet checked in a browser.
+- MongoDB service is not used by the screen yet, so it and the screen show different data. The UTC reversal date above applies to the screen only.
 
 ## Change log
 - 2026-12-14: written from the plan and migration; screen not yet checked against the code.
@@ -58,3 +66,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-15: Cash/Bank UI added to `/capital` (cards, split inputs, Transfer dialog, log split and account filter); screens not yet checked in a browser. Car contributions and expenses take the split on add only; paid office expenses gained an Edit button.
 - 2026-12-15: moved to shared drawers, confirms and table; withdrawal confirm, amount and date-range validation.
 - 2026-12-15: Cash/Bank split, transfer and account filter on the shared components.
+- 2026-12-22: capital engine ported to MongoDB (service and write-gateway hooks); screen unchanged.

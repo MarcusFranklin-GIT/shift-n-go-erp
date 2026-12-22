@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { Long, type Document } from "mongodb";
 
+import { fillSplit, syncCapital } from "../capital/hooks";
 import { UserError } from "../errors";
 import { COLLECTIONS, DAY_PATTERN } from "./schema";
 import type { Tx } from "./tx";
@@ -125,10 +126,13 @@ export async function insert(tx: Tx, name: string, values: Document): Promise<Ro
 
   checkDates(fields, row);
   await blockIfCarSold(tx, name, row.car_id);
+  Object.assign(row, await fillSplit(tx, name, plain(row as Row), null));
   // A copy: the driver adds nothing to it, and the caller's object stays as it was.
   await tx.db.collection<Row>(name).insertOne({ ...row } as Row, { session: tx.session });
   await audit(tx, name, null, row as Row);
-  return plain(row as Row);
+  const saved = plain(row as Row);
+  await syncCapital(tx, name, saved, null);
+  return saved;
 }
 
 /**
@@ -160,6 +164,8 @@ export async function update(
 
   await blockIfCarSold(tx, name, patch.car_id ?? before.car_id);
   if (name === "cars" && !bySale) protectCarFields(before, patch);
+  const old = plain(before);
+  Object.assign(patch, await fillSplit(tx, name, plain({ ...before, ...patch }), old));
 
   const after = await rows.findOneAndUpdate(
     { _id: id },
@@ -168,5 +174,7 @@ export async function update(
   );
   if (!after) return null;
   await audit(tx, name, before, after);
-  return plain(after);
+  const saved = plain(after);
+  await syncCapital(tx, name, saved, old);
+  return saved;
 }
