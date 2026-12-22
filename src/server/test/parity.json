@@ -1,0 +1,376 @@
+{
+  "_source": "Supabase answers for scripts/db/seed-sample-data.sql (clean database, amounts in rupees, ids and timestamps removed). generate_due_office_expenses was not run (depends on today's date); sold_this_month depends on the current month. capital_log seq is renumbered from 1.",
+  "cars": [
+    {
+      "kind": "investor_funded",
+      "sale": {
+        "buyer": "Sample Buyer",
+        "shares": [
+          {
+            "amount": 40000,
+            "version": 1,
+            "party_name": "Ravi"
+          },
+          {
+            "amount": 40000,
+            "version": 1,
+            "party_name": "Shift N GO"
+          }
+        ],
+        "sold_on": "2025-02-01",
+        "version": 1,
+        "sale_price": 500000,
+        "return_bank": 0,
+        "return_cash": 255000
+      },
+      "reg_no": "KA-01",
+      "status": "Sold",
+      "purchase_price": 400000,
+      "capital_summary": [
+        {
+          "expenses": 5000,
+          "party_kind": "investor",
+          "party_name": "Ravi",
+          "contributions": 200000,
+          "total_capital": 205000
+        },
+        {
+          "expenses": 15000,
+          "party_kind": "company",
+          "party_name": "Shift N GO",
+          "contributions": 200000,
+          "total_capital": 215000
+        }
+      ]
+    },
+    {
+      "kind": "investor_funded",
+      "sale": null,
+      "reg_no": "MH-01",
+      "status": "Available",
+      "purchase_price": 300000,
+      "capital_summary": [
+        {
+          "expenses": 0,
+          "party_kind": "investor",
+          "party_name": "Meena",
+          "contributions": 100000,
+          "total_capital": 100000
+        },
+        {
+          "expenses": 0,
+          "party_kind": "company",
+          "party_name": "Shift N GO",
+          "contributions": 200000,
+          "total_capital": 200000
+        }
+      ]
+    }
+  ],
+  "statements": [
+    {
+      "lines": [
+        {
+          "date": "2025-01-01",
+          "type": "deposit",
+          "amount": 500000,
+          "reg_no": null,
+          "description": "initial_deposit"
+        },
+        {
+          "date": "2025-02-01",
+          "type": "profit_share",
+          "amount": 40000,
+          "reg_no": "KA-01",
+          "description": "KA-01"
+        }
+      ],
+      "status": "approved",
+      "period_to": "2025-02-28",
+      "party_name": "Ravi",
+      "period_from": "2025-01-01",
+      "closing_total_capital": 540000,
+      "opening_total_capital": 0
+    }
+  ],
+  "capital_log": [
+    {
+      "seq": 1,
+      "note": "sample opening cash",
+      "amount": 2000000,
+      "reason": "owner_funds",
+      "category": "deposit",
+      "direction": "in",
+      "bank_after": 0,
+      "cash_after": 2025000,
+      "entry_date": "2025-01-02",
+      "bank_amount": 0,
+      "cash_amount": 2000000,
+      "is_reversed": false,
+      "total_count": 5,
+      "counterparty": null,
+      "source_label": "Deposit: owner funds",
+      "balance_after": 2025000,
+      "corrects_label": null
+    },
+    {
+      "seq": 2,
+      "note": null,
+      "amount": -200000,
+      "reason": null,
+      "category": "car_purchase",
+      "direction": "out",
+      "bank_after": 0,
+      "cash_after": 1825000,
+      "entry_date": "2025-01-15",
+      "bank_amount": 0,
+      "cash_amount": -200000,
+      "is_reversed": false,
+      "total_count": 5,
+      "counterparty": null,
+      "source_label": "KA-01: company funding",
+      "balance_after": 1825000,
+      "corrects_label": null
+    },
+    {
+      "seq": 3,
+      "note": null,
+      "amount": -15000,
+      "reason": null,
+      "category": "car_expense",
+      "direction": "out",
+      "bank_after": 0,
+      "cash_after": 1810000,
+      "entry_date": "2025-01-16",
+      "bank_amount": 0,
+      "cash_amount": -15000,
+      "is_reversed": false,
+      "total_count": 5,
+      "counterparty": null,
+      "source_label": "KA-01: repairs",
+      "balance_after": 1810000,
+      "corrects_label": null
+    },
+    {
+      "seq": 4,
+      "note": null,
+      "amount": -200000,
+      "reason": null,
+      "category": "car_purchase",
+      "direction": "out",
+      "bank_after": 0,
+      "cash_after": 1610000,
+      "entry_date": "2025-03-01",
+      "bank_amount": 0,
+      "cash_amount": -200000,
+      "is_reversed": false,
+      "total_count": 5,
+      "counterparty": null,
+      "source_label": "MH-01: company funding",
+      "balance_after": 1610000,
+      "corrects_label": null
+    },
+    {
+      "seq": 5,
+      "note": null,
+      "amount": 8000,
+      "reason": null,
+      "category": "commission",
+      "direction": "in",
+      "bank_after": 0,
+      "cash_after": 1618000,
+      "entry_date": "2025-02-10",
+      "bank_amount": 0,
+      "cash_amount": 8000,
+      "is_reversed": false,
+      "total_count": 5,
+      "counterparty": null,
+      "source_label": "Buyer commission: sample commission",
+      "balance_after": 1618000,
+      "corrects_label": null
+    }
+  ],
+  "company_capital": 1618000,
+  "capital_accounts": {
+    "bank": 0,
+    "cash": 1618000,
+    "total": 1618000
+  },
+  "investor_ledgers": {
+    "Asha": [
+      {
+        "date": "2025-01-01",
+        "type": "deposit",
+        "amount": 200000,
+        "reg_no": null
+      }
+    ],
+    "Ravi": [
+      {
+        "date": "2025-01-01",
+        "type": "deposit",
+        "amount": 500000,
+        "reg_no": null
+      },
+      {
+        "date": "2025-02-01",
+        "type": "profit_share",
+        "amount": 40000,
+        "reg_no": "KA-01"
+      }
+    ],
+    "Meena": [
+      {
+        "date": "2025-01-01",
+        "type": "deposit",
+        "amount": 300000,
+        "reg_no": null
+      }
+    ],
+    "Shift N GO": [
+      {
+        "date": "2025-02-01",
+        "type": "profit_share",
+        "amount": 40000,
+        "reg_no": "KA-01"
+      }
+    ]
+  },
+  "investor_reports": {
+    "Asha": {
+      "loss": 0,
+      "profit": 0,
+      "in_cars": 0,
+      "deposited": 200000,
+      "period_to": "2025-02-28",
+      "withdrawn": 0,
+      "party_name": "Asha",
+      "car_results": [],
+      "period_from": "2025-01-01",
+      "free_balance": 200000,
+      "closing_total_capital": 200000,
+      "opening_total_capital": 0
+    },
+    "Ravi": {
+      "loss": 0,
+      "profit": 40000,
+      "in_cars": 0,
+      "deposited": 500000,
+      "period_to": "2025-02-28",
+      "withdrawn": 0,
+      "party_name": "Ravi",
+      "car_results": [
+        {
+          "make": null,
+          "type": "profit_share",
+          "model": null,
+          "amount": 40000,
+          "reg_no": "KA-01"
+        }
+      ],
+      "period_from": "2025-01-01",
+      "free_balance": 540000,
+      "closing_total_capital": 540000,
+      "opening_total_capital": 0
+    },
+    "Meena": {
+      "loss": 0,
+      "profit": 0,
+      "in_cars": 100000,
+      "deposited": 300000,
+      "period_to": "2025-02-28",
+      "withdrawn": 0,
+      "party_name": "Meena",
+      "car_results": [],
+      "period_from": "2025-01-01",
+      "free_balance": 200000,
+      "closing_total_capital": 300000,
+      "opening_total_capital": 0
+    }
+  },
+  "dashboard_summary": {
+    "ps_sold": 0,
+    "payables": 0,
+    "cars_sold": 1,
+    "ps_income": 0,
+    "receivables": 0,
+    "due_expenses": [],
+    "ps_available": 1,
+    "cars_reserved": 0,
+    "expenses_paid": 0,
+    "cars_available": 1,
+    "money_in_stock": 300000,
+    "expenses_unpaid": 0,
+    "sold_this_month": 0,
+    "commissions_total": 8000
+  },
+  "investor_positions": [
+    {
+      "loss": 0,
+      "profit": 0,
+      "in_cars": 0,
+      "deposited": 200000,
+      "net_value": 200000,
+      "withdrawn": 0,
+      "party_name": "Asha",
+      "free_balance": 200000,
+      "total_capital": 200000
+    },
+    {
+      "loss": 0,
+      "profit": 0,
+      "in_cars": 100000,
+      "deposited": 300000,
+      "net_value": 300000,
+      "withdrawn": 0,
+      "party_name": "Meena",
+      "free_balance": 200000,
+      "total_capital": 300000
+    },
+    {
+      "loss": 0,
+      "profit": 40000,
+      "in_cars": 0,
+      "deposited": 500000,
+      "net_value": 540000,
+      "withdrawn": 0,
+      "party_name": "Ravi",
+      "free_balance": 540000,
+      "total_capital": 540000
+    }
+  ],
+  "confidential_profits": [
+    {
+      "date": "2025-02-02",
+      "note": "sample",
+      "amount": 25000,
+      "account": "cash"
+    }
+  ],
+  "company_items_summary": {
+    "ps_income": 0,
+    "expenses_paid": 0,
+    "payables_open": 0,
+    "expenses_unpaid": 0,
+    "receivables_open": 0,
+    "commissions_total": 8000
+  },
+  "company_earnings_private": {
+    "count": 1,
+    "total_confidential": 25000
+  },
+  "investors_with_free_balance": [
+    {
+      "party_name": "Asha",
+      "free_balance": 200000
+    },
+    {
+      "party_name": "Meena",
+      "free_balance": 200000
+    },
+    {
+      "party_name": "Ravi",
+      "free_balance": 540000
+    }
+  ]
+}
