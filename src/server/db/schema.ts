@@ -494,12 +494,25 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
     validator: strict({ seq: counter, lock_v: counter }, { id: oneOf("company_capital") }),
   },
 
-  // better-auth owns the shape of these.
-  user: { access: "auth" },
-  session: { access: "auth" },
-  account: { access: "auth" },
-  verification: { access: "auth" },
-  rateLimit: { access: "auth" },
+  // better-auth owns the shape of these, but its adapter creates no indexes.
+  user: { access: "auth", indexes: [index({ email: 1 }, { unique: true })] },
+  session: {
+    access: "auth",
+    indexes: [
+      index({ token: 1 }, { unique: true }),
+      index({ userId: 1 }),
+      index({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    ],
+  },
+  account: {
+    access: "auth",
+    indexes: [index({ userId: 1 }), index({ providerId: 1, accountId: 1 }, { unique: true })],
+  },
+  verification: {
+    access: "auth",
+    indexes: [index({ identifier: 1 }), index({ expiresAt: 1 }, { expireAfterSeconds: 0 })],
+  },
+  rateLimit: { access: "auth", indexes: [index({ key: 1 }, { unique: true })] },
 };
 
 // --- apply -------------------------------------------------------------------

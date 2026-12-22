@@ -1,15 +1,15 @@
+import { redirect } from "next/navigation";
+import { ownerState } from "@/server/auth/owner";
 import { LoginForm } from "./login-form";
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
-  const { error } = await searchParams;
+export default async function LoginPage() {
+  // The real "already signed in" check; the proxy only sees that a cookie exists.
+  const { status } = await ownerState();
+  if (status === "owner") redirect("/");
 
   return (
     <div className="flex flex-1 items-center justify-center p-4">
-      <LoginForm notOwner={error === "not_owner"} />
+      <LoginForm notOwner={status === "not_owner"} />
     </div>
   );
 }

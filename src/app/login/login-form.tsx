@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/app/alert";
 import { TextField } from "@/components/app/form-field";
 import { SurfaceCard } from "@/components/app/surface-card";
+import { SignOutButton } from "../(protected)/sign-out-button";
+
+const OFFLINE = "Could not sign in. Check your connection and try again.";
 
 export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
   const [email, setEmail] = useState("");
@@ -20,23 +23,21 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
     setError(null);
     setLoading(true);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    let failed: string | null = OFFLINE;
+    try {
+      const { error } = await authClient.signIn.email({ email, password });
+      failed = error ? error.message || OFFLINE : null;
+    } catch {
+      // No answer from the server.
+    }
 
-    if (error) {
-      setError(error.message);
+    if (failed) {
+      setError(failed);
       setLoading(false);
       return;
     }
 
     router.push("/");
-    router.refresh();
-  }
-
-  async function handleSignOut() {
-    const { error } = await createClient().auth.signOut();
-    if (error) return setError(error.message);
-    router.replace("/login");
     router.refresh();
   }
 
@@ -46,9 +47,9 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
       {notOwner && (
         <Alert tone="warning" title="This account cannot open the app">
           <p>Only the owner can use it. Sign in with the owner account.</p>
-          <Button variant="outline" className="mt-2 h-11" onClick={handleSignOut}>
-            Sign out
-          </Button>
+          <div className="mt-2 flex">
+            <SignOutButton />
+          </div>
         </Alert>
       )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">

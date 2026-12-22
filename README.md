@@ -31,6 +31,22 @@ A private, owner-only ERP for a used-car business. It tracks every car, who fund
 - **Tests**: pgTAP (SQL), Vitest (TypeScript), Playwright (screens)
 - **Hosting**: Vercel
 
+## Environment variables
+
+Set them in `.env.local` (local) and in Vercel. Never commit them.
+
+| Name | What it is |
+| --- | --- |
+| `MONGODB_URI` | Connection string of the app's database user (holds only the app role) |
+| `MONGODB_DB` | Database name |
+| `BETTER_AUTH_SECRET` | Random string of at least 32 characters that signs session cookies, for example from `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | The address the app is opened at, such as `http://localhost:3000`; sign-in from any other address is refused |
+| `MONGODB_ADMIN_URI` | Only on the machine that runs `pnpm db:setup` and `pnpm db:create-owner`; never on Vercel |
+
+First run: `pnpm db:up`, `pnpm db:setup`, `pnpm db:create-owner`, `pnpm dev`. The local connection strings are in `docker-compose.yml`.
+
+The end-to-end tests sign in as the owner: set `E2E_EMAIL` and `E2E_PASSWORD`.
+
 ## Fix milestones at a glance
 
 | Milestone | What |

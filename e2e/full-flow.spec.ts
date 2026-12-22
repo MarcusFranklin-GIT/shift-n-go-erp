@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// E2E credentials — set via env vars or use defaults for local dev
-const EMAIL = process.env.E2E_EMAIL ?? "owner@shiftngo.local";
-const PASSWORD = process.env.E2E_PASSWORD ?? "test1234";
+// The owner made with `pnpm db:create-owner`. No default: there is no shared password.
+// Each test signs in; the app allows 5 tries a minute, so wait a minute before a second run.
+const EMAIL = process.env.E2E_EMAIL ?? "";
+const PASSWORD = process.env.E2E_PASSWORD ?? "";
 
 // Unique per run so earlier data does not make names ambiguous.
 const RUN = String(Date.now()).slice(-6);
@@ -17,6 +18,10 @@ async function openInvestor(page: Page) {
 }
 
 test.describe.serial("Full owner flow at phone viewport", () => {
+  test.beforeAll(() => {
+    if (!EMAIL || !PASSWORD) throw new Error("Set E2E_EMAIL and E2E_PASSWORD");
+  });
+
   test.beforeEach(async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill(EMAIL);

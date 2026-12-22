@@ -1,40 +1,42 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { insert } from "../db/write";
 import { UserError } from "../errors";
+import { addOtherUser, addOwner, browser, signIn, useAppUser } from "../test/auth";
 import { testDb } from "../test/db";
 import { goodRows } from "../test/rows";
 import { isOwnerAction, ownerAction } from "./action";
 import { ownerRead, requireOwner } from "./owner";
 
-const login = vi.hoisted(() => ({ user: null as { id: string } | null, owner: "owner-user" }));
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: login.user } }) },
-    from: () => ({
-      select: () => ({
-        eq: (_column: string, id: string) => ({
-          single: async () => ({ data: id === login.owner ? { id: "row" } : null }),
-        }),
-      }),
-    }),
-  }),
-}));
-
-const { db } = testDb();
-
-beforeAll(() => {
-  vi.stubEnv("MONGODB_URI", inject("mongoUri"));
-  vi.stubEnv("MONGODB_DB", db.databaseName);
+vi.mock("next/headers", async () => {
+  const { browser } = await import("../test/auth");
+  return { headers: async () => new Headers(browser.cookie ? { cookie: browser.cookie } : {}) };
 });
 
-beforeEach(() => {
-  login.user = { id: "owner-user" };
+const { db, client: admin } = testDb();
+let ownerId: string;
+/** Session cookies of the owner and of another login, made afresh for each test. */
+let cookies: Record<"owner" | "other", string>;
+
+beforeAll(async () => {
+  await useAppUser(admin, db);
+});
+
+beforeEach(async () => {
+  browser.cookie = "";
+  await addOwner(admin, db);
+  ownerId = String((await db.collection("user").findOne({}))!._id);
+  await signIn();
+  const owner = browser.cookie;
+  await addOtherUser("other@example.test");
+  browser.cookie = "";
+  await signIn("other@example.test");
+  cookies = { owner, other: browser.cookie };
+  browser.cookie = owner;
 });
 
 const handler = vi.fn(async ({ name }: { name: string }) => name);
@@ -49,10 +51,10 @@ const addParty = ownerAction(z.object({ fail: z.boolean() }), ({ fail }, { write
 
 describe.each([
   ["signed out", null],
-  ["not the owner", { id: "someone-else" }],
+  ["not the owner", "other" as const],
 ])("%s", (_label, user) => {
   beforeEach(() => {
-    login.user = user;
+    browser.cookie = user ? cookies[user] : "";
     handler.mockClear();
   });
 
@@ -68,7 +70,7 @@ describe.each([
 
 describe("owner", () => {
   it("reads and runs actions", async () => {
-    expect(await ownerRead(async ({ userId }) => userId)).toBe("owner-user");
+    expect(await ownerRead(async ({ userId }) => userId)).toBe(ownerId);
     expect(await action({ name: "x" })).toEqual({ data: "x", error: null });
   });
 
@@ -86,8 +88,8 @@ describe("owner", () => {
     expect(await db.collection("parties").countDocuments({ kind: "investor" })).toBe(0);
 
     expect((await addParty({ fail: false })).error).toBeNull();
-    expect(await db.collection("audit_log").findOne({})).toMatchObject({
-      changed_by: "owner-user",
+    expect(await db.collection("audit_log").findOne({ table_name: "parties" })).toMatchObject({
+      changed_by: ownerId,
     });
   });
 

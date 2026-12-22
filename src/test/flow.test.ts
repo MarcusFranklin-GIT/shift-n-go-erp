@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { amountError, fromPaise, toPaise, typedPaise } from "@/lib/paise";
 import { saleParties } from "@/lib/sale";
 import { ledgerLabel, ledgerNote } from "@/lib/ledger";
-import { safeNextPath } from "@/lib/safe-path";
 
 describe("paise", () => {
   it("adds without float drift", () => {
@@ -43,17 +42,5 @@ describe("ledger text", () => {
     expect(ledgerNote("deposit")).toBeNull();
     expect(ledgerNote("initial_deposit")).toBe("Initial investment");
     expect(ledgerNote("KA-01")).toBe("KA-01");
-  });
-});
-
-describe("safeNextPath", () => {
-  it("keeps local paths", () => {
-    expect(safeNextPath("/cars?x=1")).toBe("/cars?x=1");
-  });
-
-  it("rejects anything that could leave the site", () => {
-    for (const bad of [null, "", "https://evil.test", "//evil.test", "/\\evil.test", "@evil.test", "/..//evil.test"]) {
-      expect(safeNextPath(bad), String(bad)).toBe("/");
-    }
   });
 });

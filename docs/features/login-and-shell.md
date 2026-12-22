@@ -1,26 +1,35 @@
 # Login and app shell
-**Routes:** `/login`, `/auth/callback`, `/` (redirects to `/dashboard`), `/more`
-**Files:** `src/app/login/*`, `src/app/auth/callback/route.ts`, `src/middleware.ts`, `src/lib/supabase/*`, `src/app/(protected)/{layout,sign-out-button}.tsx`, `src/app/(protected)/more/page.tsx`, `src/components/app/{app-shell,sidebar,bottom-nav}.tsx`, `src/lib/nav.ts`
+**Routes:** `/login`, `/api/auth/*`, `/` (redirects to `/dashboard`), `/more`
+**Files:** `src/app/login/*`, `src/app/api/auth/[...all]/route.ts`, `src/proxy.ts`, `src/lib/auth-client.ts`, `src/server/auth/*`, `scripts/db/create-owner.ts`, `src/app/(protected)/{layout,sign-out-button}.tsx`, `src/app/(protected)/more/page.tsx`, `src/components/app/{app-shell,sidebar,bottom-nav}.tsx`, `src/lib/nav.ts`
 
 ## Today
-- Email and password sign in. No sign up.
-- Middleware sends signed-out users to `/login`; the protected layout also requires a row in `app_owner`. A signed-in non-owner lands on `/login?error=not_owner` with a message and Sign out.
-- `/auth/callback` only redirects to a path on this site.
+- Email and password sign in (better-auth). No sign up.
+- A session lasts 7 days from sign-in, then sign in again.
+- After 5 sign-in tries in a minute from one address, more are refused for the rest of the minute.
+- `src/proxy.ts` sends a visitor with no session cookie to `/login`. It only looks for the cookie. The protected layout checks the session and the owner row, and `/login` sends a signed-in owner on to `/`.
+- A signed-in non-owner lands on `/login` with a message and Sign out.
+- There is no password reset or change screen.
 - Signed-in screens share a loading skeleton and an error state with retry.
 - Phone: sticky header with Sign out; bottom bar Home, Cars, Investors, Commissions, More (More is highlighted on the screens it lists). `/more` lists the screens without a bottom tab. Laptop (lg+): sticky sidebar with all screens.
 - [Capital](capital.md) (`/capital`) is in the sidebar and on More.
 
 ## Data
-`supabase.auth`, table `app_owner` (select only; the owner row is added by hand).
-Server code for the MongoDB port (no screen uses it yet): `src/server/auth/{owner,action}.ts`. `requireOwner()` reads this same Supabase login and `app_owner` row until the login step.
+MongoDB: better-auth collections `user`, `account` (password hash), `session` (expired rows removed by a TTL index), `verification`, `rateLimit`; `app_owner` (one row, `_id: "owner"`). Indexes are in `src/server/db/schema.ts` (`pnpm db:setup`).
+The owner login is made once with `pnpm db:create-owner` (admin connection; asks for email and password, password hidden).
+Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (see the root README).
 
 ## Rules
-- Only the owner gets in; the database enforces it, not just the layout.
+- Only the owner gets in. The server enforces it: every page read and every action checks the session and `app_owner` in the database; the proxy is not a check.
+- Sign-up is off; the password needs 12 to 128 characters.
 - MongoDB data has no row rules: it is read only through `ownerRead()` and written only through an `ownerAction()`, which check the owner first. Writes go through `src/server/db/write.ts` (audit row, fixed id, sold-car lock, car price and Sold status guard, real calendar dates) in one transaction.
 - A new screen is added once, in `src/lib/nav.ts` (`showInBottomNav` picks bottom tab or `/more`).
 
 ## Known issues
 - MFA is described in `docs/security.md` but not built.
+- A forgotten password cannot be reset from the app, and `db:create-owner` refuses when an owner exists.
+- The sign-in limit is per network address; tries spread over many addresses are not limited together.
+- `BETTER_AUTH_URL` is the one address sign-in works from, so Vercel preview addresses are refused.
+- `src/lib/supabase/*` is no longer used; it goes when Supabase is removed.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -29,3 +38,4 @@ Server code for the MongoDB port (no screen uses it yet): `src/server/auth/{owne
 - 2026-12-14: fixed non-owner redirect loop and open redirect in `/auth/callback`.
 - 2026-12-15: Capital added to navigation.
 - 2026-12-22: MongoDB port step 3: owner gate, transactions, locks and write gateway added; screens unchanged.
+- 2026-12-22: MongoDB port step 21: login moved to better-auth (database sessions, sign-up off, rate limit); `middleware.ts` became `proxy.ts`; `/auth/callback` removed.

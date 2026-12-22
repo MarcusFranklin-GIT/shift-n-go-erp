@@ -14,7 +14,8 @@
     "test:db": "supabase test db",
     "test:e2e": "playwright test",
     "db:up": "docker compose up -d --wait",
-    "db:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/setup.ts"
+    "db:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/setup.ts",
+    "db:create-owner": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/create-owner.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
