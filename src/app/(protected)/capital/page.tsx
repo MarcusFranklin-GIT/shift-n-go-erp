@@ -1,7 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
+import { unstable_rethrow } from "next/navigation";
+import { ownerRead } from "@/server/auth/owner";
+import * as capital from "@/server/capital/service";
+import { UserError } from "@/server/errors";
 import { CapitalView } from "./capital-view";
 import { CAPITAL_CATEGORIES } from "./categories";
-import type { CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import type { CapitalAccount, CapitalCategory, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
 
 const PAGE_SIZE = 25;
 
@@ -23,27 +26,36 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   const to = asDate(one(sp.to));
   const account = ["cash", "bank"].includes(one(sp.account)) ? one(sp.account) : "";
 
-  const supabase = await createClient();
-  const [accountsRes, logRes] = await Promise.all([
-    supabase.rpc("company_capital_accounts"),
-    supabase.rpc("capital_log", {
-      p_categories: category ? [category] : null,
-      p_from: from || null,
-      p_to: to || null,
-      p_limit: PAGE_SIZE,
-      p_offset: (page - 1) * PAGE_SIZE,
-      p_account: account || null,
-    }),
-  ]);
-
-  const accounts = ((accountsRes.data ?? []) as CompanyCapitalAccounts[])[0] ?? null;
+  let accounts: CompanyCapitalAccounts | null = null;
+  let rows: CapitalLogRow[] = [];
+  let loadError: string | null = null;
+  try {
+    [accounts, rows] = await ownerRead((ctx) =>
+      Promise.all([
+        capital.accounts(ctx),
+        capital.log(ctx, {
+          categories: category ? [category as CapitalCategory] : null,
+          from: from || null,
+          to: to || null,
+          limit: PAGE_SIZE,
+          offset: (page - 1) * PAGE_SIZE,
+          account: (account || null) as CapitalAccount | null,
+        }),
+      ]),
+    );
+  } catch (error) {
+    // Next's own signals (reading cookies, redirects) must pass through.
+    unstable_rethrow(error);
+    if (!(error instanceof UserError)) console.error(error);
+    loadError = error instanceof UserError ? error.message : "Something went wrong. Please try again.";
+  }
 
   return (
     <CapitalView
       key={`${category}|${from}|${to}|${account}`}
       accounts={accounts}
-      rows={(logRes.data ?? []) as CapitalLogRow[]}
-      loadError={accountsRes.error?.message ?? logRes.error?.message ?? null}
+      rows={rows}
+      loadError={loadError}
       page={page}
       pageSize={PAGE_SIZE}
       filters={{ category, from, to, account }}

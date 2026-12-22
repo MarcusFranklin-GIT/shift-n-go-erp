@@ -11,8 +11,13 @@ import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues, type Split } from 
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
 import type { CapitalAccount, CapitalLogRow } from "@/lib/types";
+import {
+  recordCapitalDeposit,
+  recordCapitalTransfer,
+  recordCapitalWithdrawal,
+  reverseCapitalEntry,
+} from "@/server/capital/actions";
 
 const DEPOSIT_SOURCES = [
   { value: "owner_funds", label: "Owner funds" },
@@ -62,14 +67,14 @@ export function DepositDrawer({ open, onOpenChange, onDone }: DrawerState) {
 
     const { cash, bank } = splitValues(split);
     await run(() =>
-      createClient().rpc("record_capital_deposit", {
-        p_amount: value,
-        p_date: date,
-        p_source: source,
-        p_note: note.trim() || null,
-        p_received_from: from.trim() || null,
-        p_cash: cash,
-        p_bank: bank,
+      recordCapitalDeposit({
+        amount: value,
+        date,
+        source: source as "owner_funds" | "bank_loan" | "other",
+        note: note.trim() || null,
+        received_from: from.trim() || null,
+        cash,
+        bank,
       }),
     );
   }
@@ -152,14 +157,14 @@ export function WithdrawDrawer({ open, onOpenChange, onDone }: DrawerState) {
           confirmLabel="Withdraw"
           onConfirm={() =>
             run(() =>
-              createClient().rpc("record_capital_withdrawal", {
-                p_amount: confirm.item,
-                p_date: date,
-                p_reason: reason,
-                p_paid_to: paidTo.trim() || null,
-                p_note: note.trim() || null,
-                p_cash: cash,
-                p_bank: bank,
+              recordCapitalWithdrawal({
+                amount: confirm.item ?? "",
+                date,
+                reason: reason as "salary" | "other",
+                paid_to: paidTo.trim() || null,
+                note: note.trim() || null,
+                cash,
+                bank,
               }),
             )
           }
@@ -201,11 +206,11 @@ export function TransferDrawer({ open, onOpenChange, onDone }: DrawerState) {
     if (!value || !date) return;
 
     await run(() =>
-      createClient().rpc("record_capital_transfer", {
-        p_amount: value,
-        p_date: date,
-        p_from: source,
-        p_note: note.trim() || null,
+      recordCapitalTransfer({
+        amount: value,
+        date,
+        from: source as CapitalAccount,
+        note: note.trim() || null,
       }),
     );
   }
@@ -265,7 +270,7 @@ export function ReverseDrawer({ row, open, onOpenChange, onDone }: DrawerState &
           confirmLabel={`Reverse ${amount}`}
           onConfirm={() =>
             run(() =>
-              createClient().rpc("reverse_capital_entry", { p_entry_id: row.id, p_note: note.trim() || null }),
+              reverseCapitalEntry({ entry_id: row.id, note: note.trim() || null }),
             )
           }
         />
