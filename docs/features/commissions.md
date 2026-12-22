@@ -1,12 +1,12 @@
 # Commissions
 **Route:** `/commissions` (a bottom tab)
-**Files:** `src/app/(protected)/commissions/{page,commissions-list}.tsx`
+**Files:** `src/app/(protected)/commissions/{page,commissions-list}.tsx`, `src/server/commissions/{service,actions}.ts`
 
 ## Today
 Total, list (cards on phone, table at lg+) of date, type, description, amount. Add and edit in a drawer; delete behind a confirm. Types: car deal buyer, car deal seller, loan.
 
 ## Data
-`commissions` (direct insert/update; delete sets `deleted_at`), `company_items_summary()`.
+MongoDB `commissions` (amounts in int64 paise). Read by `commissions.list` (live rows, latest received first, and their total). Written by the `createCommission`, `updateCommission` and `deleteCommission` actions (delete sets `deleted_at`), through the write gateway, which keeps the capital log in step.
 
 ## Rules
 Company only, recorded when received, no investor split.
@@ -22,3 +22,4 @@ Company only, recorded when received, no investor split.
 - 2026-12-14: delete with confirm, phone cards, shared components, IST dates, comma-safe amounts, load and save errors shown.
 - 2026-12-15: delete reverses the capital entry; merged with the company capital change.
 - 2026-12-15: Cash + Bank split on add and edit.
+- 2026-12-22: moved from Supabase to MongoDB; same behaviour.

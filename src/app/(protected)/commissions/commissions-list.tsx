@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { createCommission, deleteCommission, updateCommission } from "@/server/commissions/actions";
 import type { Commission, CommissionKind } from "@/lib/types";
 
 const KIND_LABELS: Record<CommissionKind, string> = {
@@ -100,14 +100,7 @@ export function CommissionsList({ commissions, total }: { commissions: Commissio
           `${KIND_LABELS[deleting.item.kind]}, ${formatINR(deleting.item.amount)}, received ${formatDate(deleting.item.received_on)}. It will be removed from the total.`
         }
         confirmLabel="Delete commission"
-        onConfirm={() =>
-          run(() =>
-            createClient()
-              .from("commissions")
-              .update({ deleted_at: new Date().toISOString() })
-              .eq("id", deleting.item!.id),
-          )
-        }
+        onConfirm={() => run(() => deleteCommission({ id: deleting.item!.id }))}
       />
     </div>
   );
@@ -130,19 +123,14 @@ function CommissionForm({ item, onDone }: { item: Commission | null; onDone: () 
 
     const { cash, bank } = splitValues(split);
     const row = {
-      cash_amount: cash,
-      bank_amount: bank,
-      kind,
-      description: description.trim() || null,
+      cash,
+      bank,
+      kind: kind as CommissionKind,
+      description,
       amount: value,
       received_on: receivedOn,
     };
-    const table = createClient().from("commissions");
-    await run(() =>
-      item
-        ? table.update({ ...row, updated_at: new Date().toISOString() }).eq("id", item.id)
-        : table.insert(row),
-    );
+    await run(() => (item ? updateCommission({ ...row, id: item.id }) : createCommission(row)));
   }
 
   return (
