@@ -40,10 +40,9 @@ const uuid: Rule = {
   pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
 };
 const uuidOrNull = nullable(uuid);
-const day: Rule = {
-  bsonType: "string",
-  pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-};
+/** The shape only; the write gateway also checks that the date exists. */
+export const DAY_PATTERN = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$";
+const day: Rule = { bsonType: "string", pattern: DAY_PATTERN };
 const time: Rule = { bsonType: "date" };
 const timeOrNull = nullable(time);
 const objectOrNull: Rule = { bsonType: ["object", "null"] };

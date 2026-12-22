@@ -12,9 +12,11 @@
 
 ## Data
 `supabase.auth`, table `app_owner` (select only; the owner row is added by hand).
+Server code for the MongoDB port (no screen uses it yet): `src/server/auth/{owner,action}.ts`. `requireOwner()` reads this same Supabase login and `app_owner` row until the login step.
 
 ## Rules
 - Only the owner gets in; the database enforces it, not just the layout.
+- MongoDB data has no row rules: it is read only through `ownerRead()` and written only through an `ownerAction()`, which check the owner first. Writes go through `src/server/db/write.ts` (audit row, fixed id, sold-car lock, car price and Sold status guard, real calendar dates) in one transaction.
 - A new screen is added once, in `src/lib/nav.ts` (`showInBottomNav` picks bottom tab or `/more`).
 
 ## Known issues
@@ -26,3 +28,4 @@
 - 2026-12-14: shared loading and error states for protected screens (`(protected)/{loading,error}.tsx`); `/more` uses `ListCard`.
 - 2026-12-14: fixed non-owner redirect loop and open redirect in `/auth/callback`.
 - 2026-12-15: Capital added to navigation.
+- 2026-12-22: MongoDB port step 3: owner gate, transactions, locks and write gateway added; screens unchanged.
