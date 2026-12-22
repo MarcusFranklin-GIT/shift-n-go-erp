@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { InvestorFreeBalance } from "@/lib/types";
-import { formatINR, toRupeeString } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
+import { createCar } from "@/server/cars/actions";
 import { Button } from "@/components/ui/button";
 import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
 import { Alert } from "@/components/app/alert";
@@ -89,26 +89,26 @@ export function AddCarForm({
         const { cash, bank } = splitValues(companySplit);
         return {
           party_id: row.partyId,
-          amount: toRupeeString(row.amount),
+          amount: row.amount,
           ...(row.partyId === company.id && cash !== null && { cash, bank }),
         };
       });
 
     let carId = "";
     const message = await run(async () => {
-      const result = await createClient().rpc("create_car", {
-        p_car: {
+      const result = await createCar({
+        car: {
           reg_no: regNo.trim() || null,
           make: make.trim() || null,
           model: model.trim() || null,
           year: year ? Number(year) : null,
-          purchase_price: toRupeeString(purchasePrice),
-          listed_price: listedPrice.trim() ? toRupeeString(listedPrice) : null,
+          purchase_price: purchasePrice,
+          listed_price: listedPrice.trim() || null,
           purchased_on: purchasedOn,
         },
-        p_funding: funding,
+        funding,
       });
-      carId = result.data as string;
+      carId = result.data ?? "";
       return result;
     });
     if (message === null) {

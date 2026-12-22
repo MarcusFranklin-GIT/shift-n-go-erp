@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { CarContribution } from "@/lib/types";
-import { formatDate, formatINR, toRupeeString } from "@/lib/format";
+import { formatDate, formatINR } from "@/lib/format";
 import { amountError } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
+import {
+  addCarContribution,
+  removeCarContribution,
+  updateCarContribution,
+} from "@/server/cars/actions";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/empty-state";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -69,9 +73,7 @@ export function ContributionsSection({
                       onEdit={() => openForm(row)}
                       removeDescription={`${formatINR(row.amount)} will no longer count in this car's cost.`}
                       onRemove={() =>
-                        run(() =>
-                          createClient().rpc("remove_car_contribution", { p_contribution_id: row.id }),
-                        )
+                        run(() => removeCarContribution({ id: row.id }))
                       }
                     />
                   )
@@ -132,23 +134,12 @@ function ContributionDrawer({
     const money = !isCompany
       ? {}
       : editing && cash === null
-        ? { p_cash: toRupeeString(amount), p_bank: "0" }
-        : { p_cash: cash, p_bank: bank };
-    const supabase = createClient();
+        ? { cash: amount, bank: "0" }
+        : { cash, bank };
     await run(() =>
       editing
-        ? supabase.rpc("update_car_contribution", {
-            p_contribution_id: editing.id,
-            p_amount: toRupeeString(amount),
-            ...money,
-          })
-        : supabase.rpc("add_car_contribution", {
-            p_car_id: carId,
-            p_party_id: partyId,
-            p_amount: toRupeeString(amount),
-            p_date: date,
-            ...money,
-          }),
+        ? updateCarContribution({ id: editing.id, amount, ...money })
+        : addCarContribution({ car_id: carId, party_id: partyId, amount, date, ...money }),
     );
   }
 

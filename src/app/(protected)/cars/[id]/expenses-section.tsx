@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { CarExpense } from "@/lib/types";
-import { formatDate, formatINR, toRupeeString } from "@/lib/format";
+import { formatDate, formatINR } from "@/lib/format";
 import { amountError } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
+import { addCarExpense, removeCarExpense, updateCarExpense } from "@/server/cars/actions";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/empty-state";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -69,7 +69,7 @@ export function ExpensesSection({
                       onEdit={() => openForm(row)}
                       removeDescription={`${formatINR(row.amount)} paid by ${party} will no longer count in this car's cost.`}
                       onRemove={() =>
-                        run(() => createClient().rpc("remove_car_expense", { p_expense_id: row.id }))
+                        run(() => removeCarExpense({ id: row.id }))
                       }
                     />
                   )
@@ -132,25 +132,24 @@ function ExpenseDrawer({
     const money = !isCompany
       ? {}
       : editing && cash === null
-        ? { p_cash: toRupeeString(amount), p_bank: "0" }
-        : { p_cash: cash, p_bank: bank };
-    const supabase = createClient();
+        ? { cash: amount, bank: "0" }
+        : { cash, bank };
     await run(() =>
       editing
-        ? supabase.rpc("update_car_expense", {
-            p_expense_id: editing.id,
-            p_amount: toRupeeString(amount),
-            p_category: category.trim(),
-            p_note: note.trim() || null,
+        ? updateCarExpense({
+            id: editing.id,
+            amount,
+            category: category.trim(),
+            note: note.trim() || null,
             ...money,
           })
-        : supabase.rpc("add_car_expense", {
-            p_car_id: carId,
-            p_paid_by_party_id: paidBy,
-            p_category: category.trim(),
-            p_amount: toRupeeString(amount),
-            p_date: date,
-            p_note: note.trim() || null,
+        : addCarExpense({
+            car_id: carId,
+            paid_by_party_id: paidBy,
+            category: category.trim(),
+            amount,
+            date,
+            note: note.trim() || null,
             ...money,
           }),
     );

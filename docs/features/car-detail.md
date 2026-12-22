@@ -10,7 +10,7 @@ Sale section: [car-sale.md](car-sale.md).
 - Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
 
 ## Data
-`cars`, `car_contributions`, `car_expenses`, `car_sales`, `car_sale_shares`, `ledger_entries` (excluding `confidential`), `car_capital_summary()`, `preview_car_sale()` (total cost), `investors_with_free_balance()`, `add_/update_/remove_car_contribution()`, `add_/update_/remove_car_expense()`.
+MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
 
 ## Rules
 - Car cost = purchase price funding + expenses.
@@ -18,12 +18,14 @@ Sale section: [car-sale.md](car-sale.md).
 - Company money in (contribution or expense) lowers [company capital](capital.md) and is blocked if there is not enough. Removing it gives it back. Investor money is never logged.
 - A blocked or failed save shows the message and keeps the drawer open.
 - Company contributions and company-paid expenses take a Cash + Bank split on add and edit (empty = all cash).
-- Nothing changes on a sold car (triggers); purchase price never changes.
+- Nothing changes on a sold car (write gateway); purchase price never changes.
 - Never show confidential profit here.
+- Every car write locks the car, then the party, then company capital, so parallel writes cannot spend the same money twice.
 
 ## Known issues
 - Adding, editing or removing a contribution can leave funding different from the purchase price; business rule to confirm.
-- `remove_car_expense` does not recompute `cars.kind` (database).
+- Removing an expense does not recompute `cars.kind`.
+- Record sale and Edit sale do not work on this branch until step 14 of the MongoDB port (the drawer still calls Supabase).
 - No tabs (Funding / Expenses / Sale / Documents) as fix-plan section 5 describes; no editing of car details.
 
 ## Change log
@@ -31,3 +33,5 @@ Sale section: [car-sale.md](car-sale.md).
 - 2026-12-14: edit/remove for contributions and expenses; total cost from SQL; drawers, commas, IST dates.
 - 2026-12-14: company funding and expenses move company capital; inline errors; commas accepted.
 - 2026-12-15: company contributions and expenses take a Cash + Bank split. Not yet checked in a browser.
+- 2026-12-22: MongoDB port step 10: reads and writes moved to the server; total cost comes from the service. Not checked in a browser.
+- 2026-12-22: MongoDB port step 9: contributions, expenses, capital summary and car page service; same rules and error messages.
