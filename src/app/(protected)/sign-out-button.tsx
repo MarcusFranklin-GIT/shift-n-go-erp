@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAction } from "@/components/app/use-action";
 import { authClient } from "@/lib/auth-client";
 
-export function SignOutButton() {
+/** onDark: the dark app frame (default); false on a light card. */
+export function SignOutButton({ onDark = true }: { onDark?: boolean }) {
   const router = useRouter();
   const { run, pending, error } = useAction({
     refresh: false,
@@ -24,7 +25,17 @@ export function SignOutButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button variant="outline" size="sm" disabled={pending} onClick={handleSignOut}>
+      <Button
+        variant={onDark ? "ghost" : "outline"}
+        size="sm"
+        disabled={pending}
+        onClick={handleSignOut}
+        className={
+          onDark
+            ? "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            : undefined
+        }
+      >
         Sign out
       </Button>
       {error && (

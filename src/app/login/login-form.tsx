@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/app/alert";
+import { BrandMark } from "@/components/app/brand-mark";
 import { TextField } from "@/components/app/form-field";
 import { SurfaceCard } from "@/components/app/surface-card";
 import { SignOutButton } from "../(protected)/sign-out-button";
@@ -47,12 +48,12 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
 
   return (
     <SurfaceCard className="flex w-full max-w-sm flex-col gap-4">
-      <h1 className="text-lg font-semibold">Shift N GO</h1>
+      <BrandMark variant="light" />
       {notOwner && (
         <Alert tone="warning" title="This account cannot open the app">
           <p>Only the owner can use it. Sign in with the owner account.</p>
           <div className="mt-2 flex">
-            <SignOutButton />
+            <SignOutButton onDark={false} />
           </div>
         </Alert>
       )}
@@ -76,7 +77,7 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
           disabled={!ready}
         />
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" className="h-11" disabled={!ready || loading}>
+        <Button type="submit" className="h-11 w-full" disabled={!ready || loading}>
           {loading ? "Signing in…" : "Sign in"}
         </Button>
       </form>

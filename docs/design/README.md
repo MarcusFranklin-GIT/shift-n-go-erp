@@ -6,6 +6,7 @@ Read these before building or changing any screen. Use `/ui <screen>` to build a
 | File | What it is | Size |
 |---|---|---|
 | `project-profile.yaml` | Shift N GO's filled-in design brief (ui-contract §27). **Read first, every time.** | small |
+| `brand-ui-rules.md` | Brand look taken from https://shift-n-go.web.app/. Wins over the other three on colour, font, frame and cards. Plan: [`../plans/ui-brand-refresh.md`](../plans/ui-brand-refresh.md) | small |
 | `ui-contract.md` | UI/UX design contract: tokens, states, components, QA checklist (§23), anti-patterns (§25) | ~1,050 lines |
 | `ux-reference.md` | UX flow reference: navigation, forms, feedback, tables, copy | ~420 lines |
 
