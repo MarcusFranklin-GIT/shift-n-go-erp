@@ -140,11 +140,16 @@ export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Pr
 
   let total = 0;
   let hasInvestor = false;
+  const listed = new Set<string>();
   for (const row of funding) {
     positive(row.amount, "each funding amount must be positive");
     const party = await live(tx, "parties", row.party_id);
     if (party.kind === "investor") hasInvestor = true;
-    // Row by row, as in the SQL.
+    // The free check is per row, so a party may have only one.
+    if (listed.has(row.party_id)) {
+      throw new UserError(`${party.name} is listed more than once in the funding`);
+    }
+    listed.add(row.party_id);
     await checkFree(tx, party, row.amount);
     total += row.amount;
   }

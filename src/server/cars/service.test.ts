@@ -766,3 +766,19 @@ describe("capital summary, list and car page", () => {
     expect(await carPage({ db }, UNKNOWN)).toBeNull();
   });
 });
+
+describe("W17: a party is listed once in the funding", () => {
+  it("rejects a repeated investor or company and creates no car", async () => {
+    await seedCapital();
+    const meena = await investor("Meena", 100_000);
+
+    await expect(newCar("KA-17", 150_000, [by(meena, 75_000), by(meena, 75_000)])).rejects.toThrow(
+      "Meena is listed more than once in the funding"
+    );
+    await expect(
+      newCar("KA-18", 150_000, [by(company, 75_000), by(company, 75_000)])
+    ).rejects.toThrow(`${companyName} is listed more than once in the funding`);
+    expect(await count("cars")).toBe(0);
+    expect(await count("car_contributions")).toBe(0);
+  });
+});

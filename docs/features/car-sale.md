@@ -16,6 +16,7 @@
 ## Rules (examples W2-W7, W9 in `docs/worked-examples.md`)
 - Result = sale price - cost. Shares are typed, each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
+- MongoDB port: a party, the company included, is listed once in the shares, in preview and record (W17).
 - Block if any investor's total capital would drop below zero; warn if free balance goes negative.
 - [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on` (after an edit, the entry date). An edit that changes the return posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the confirm dialog stays open with the message.
 - Edits add reversing rows (current net), then new rows, only for parties whose signed share changes, dated the **entry date**. Ledger rows are never changed.
@@ -26,6 +27,7 @@
 
 ## Known issues
 - The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
+- main/Supabase only: a repeated party in the shares is not rejected, so an investor's total capital can go below zero. Fixed on the MongoDB port; the drawer never repeats a party.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -39,3 +41,4 @@
 - 2026-12-15: only the company share fills in; investor-only cars type every share (`buildSaleShares`).
 - 2026-12-15: both sale-edit fixes merged onto the shared components. Not yet checked in a browser.
 - 2026-12-22: MongoDB sale service (preview, record) added; screen not yet switched.
+- 2026-12-22: MongoDB port: sale preview and record reject a party listed twice in the shares (W17).

@@ -891,3 +891,52 @@ describe("parallel", () => {
     }
   });
 });
+
+describe("W17: a party is listed once", () => {
+  const setup = async () => {
+    await seedCapital();
+    const meena = await investor("Meena", 100_000);
+    const car = await newCar("MH-12", 400_000, [by(company, 300_000), by(meena, 100_000)]);
+    const name = String((await doc("parties", company))!.name);
+    return { meena, car, name };
+  };
+
+  it("rejects a repeated investor or company in preview and record", async () => {
+    const { meena, car, name } = await setup();
+    const before = await written();
+    const cases: [Shares, string][] = [
+      [
+        [
+          [meena, 75_000],
+          [meena, 75_000],
+        ],
+        "Meena is listed more than once in the shares",
+      ],
+      [
+        [
+          [company, 75_000],
+          [company, 75_000],
+        ],
+        `${name} is listed more than once in the shares`,
+      ],
+    ];
+
+    for (const [list, message] of cases) {
+      expect((await look(car, 250_000, list)).errors[0]).toBe(message);
+      await expect(sell(car, 250_000, list)).rejects.toThrow(message);
+    }
+    expect(await written()).toEqual(before);
+  });
+
+  it("rejects it on a break-even sale too", async () => {
+    const { meena, car } = await setup();
+    const list: Shares = [
+      [meena, 0],
+      [meena, 0],
+    ];
+    const message = "Meena is listed more than once in the shares";
+
+    expect((await look(car, 400_000, list)).errors).toEqual([message]);
+    await expect(sell(car, 400_000, list)).rejects.toThrow(message);
+  });
+});

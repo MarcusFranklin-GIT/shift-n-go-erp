@@ -93,6 +93,17 @@ async function calculate(reader: Reader, input: PreviewInput): Promise<Numbers> 
   const errors: string[] = [];
   const warnings: string[] = [];
 
+  // Each row is checked alone, so a repeated party would pass limits its total breaks.
+  const repeated = shares.find(
+    ({ party_id }, index) => shares.findIndex((share) => share.party_id === party_id) < index
+  );
+  if (repeated) {
+    const party =
+      inCar.get(repeated.party_id) ??
+      (await db.collection<Row>("parties").findOne({ _id: repeated.party_id }, { session }));
+    errors.push(`${party?.name ?? repeated.party_id} is listed more than once in the shares`);
+  }
+
   // An edit to break-even still has to be checked.
   if (absResult > 0 || sale) {
     let sum = 0;
