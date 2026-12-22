@@ -25,7 +25,6 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 ## Known issues
 - Adding, editing or removing a contribution can leave funding different from the purchase price; business rule to confirm.
 - Removing an expense does not recompute `cars.kind`.
-- Record sale and Edit sale do not work on this branch until step 14 of the MongoDB port (the drawer still calls Supabase).
 - No tabs (Funding / Expenses / Sale / Documents) as fix-plan section 5 describes; no editing of car details.
 
 ## Change log

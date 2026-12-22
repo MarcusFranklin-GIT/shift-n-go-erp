@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import type { CarSale, CarSaleShare, CapitalSummaryRow, SalePreview } from "@/lib/types";
 import { formatDate, formatINR, parseAmount, toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
@@ -17,6 +16,7 @@ import { Section } from "@/components/app/section";
 import { SurfaceCard } from "@/components/app/surface-card";
 import { useAction } from "@/components/app/use-action";
 import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
+import { editSale, previewSale, recordSale, saleEntryDate } from "@/server/sales/actions";
 
 // A preview answer, tagged with the input it belongs to.
 interface Preview {
@@ -24,6 +24,9 @@ interface Preview {
   data: SalePreview | null;
   error: string | null;
 }
+
+// A call that never reaches the server throws; show it like any other failed preview.
+const unreachable = () => ({ data: null, error: { message: "Something went wrong. Please try again." } });
 
 export function SaleDrawer({
   open,
@@ -57,7 +60,7 @@ export function SaleDrawer({
   // Cost and result for a price, then the preview of the exact share list to be sent.
   const [base, setBase] = useState<Preview | null>(null);
   const [checked, setChecked] = useState<Preview | null>(null);
-  // null until the owner types an entry date; until then the SQL default is shown.
+  // null until the owner types an entry date; until then the server default is shown.
   const [typedEntryDate, setTypedEntryDate] = useState<string | null>(null);
   const [defaultEntry, setDefaultEntry] = useState<{ key: string; date: string; error: string | null } | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -89,12 +92,8 @@ export function SaleDrawer({
     if (!open || !price) return;
     let stale = false;
     const timer = setTimeout(async () => {
-      const { data, error } = await createClient().rpc("preview_car_sale", {
-        p_car_id: carId,
-        p_sale_price: price,
-        p_shares: [],
-      });
-      if (!stale) setBase({ key: price, data: data as SalePreview | null, error: error?.message ?? null });
+      const { data, error } = await previewSale({ car_id: carId, sale_price: price, shares: [] }).catch(unreachable);
+      if (!stale) setBase({ key: price, data, error: error?.message ?? null });
     }, 400);
     return () => {
       stale = true;
@@ -107,12 +106,10 @@ export function SaleDrawer({
     let stale = false;
     const timer = setTimeout(async () => {
       const [checkedPrice, shares] = JSON.parse(key) as [string, SaleShare[]];
-      const { data, error } = await createClient().rpc("preview_car_sale", {
-        p_car_id: carId,
-        p_sale_price: checkedPrice,
-        p_shares: shares,
-      });
-      if (!stale) setChecked({ key, data: data as SalePreview | null, error: error?.message ?? null });
+      const { data, error } = await previewSale({ car_id: carId, sale_price: checkedPrice, shares }).catch(
+        unreachable,
+      );
+      if (!stale) setChecked({ key, data, error: error?.message ?? null });
     }, 400);
     return () => {
       stale = true;
@@ -126,15 +123,13 @@ export function SaleDrawer({
     const timer = setTimeout(async () => {
       const [shareKey, checkedSoldOn] = JSON.parse(entryKey) as [string, string];
       const [checkedPrice, shares] = JSON.parse(shareKey) as [string, SaleShare[]];
-      const { data, error } = await createClient().rpc("edit_sale_entry_date", {
-        p_car_id: carId,
-        p_sale_price: checkedPrice,
-        p_sold_on: checkedSoldOn,
-        p_shares: shares,
-      });
-      if (!stale) {
-        setDefaultEntry({ key: entryKey, date: (data as string | null) ?? "", error: error?.message ?? null });
-      }
+      const { data, error } = await saleEntryDate({
+        car_id: carId,
+        sale_price: checkedPrice,
+        sold_on: checkedSoldOn,
+        shares,
+      }).catch(unreachable);
+      if (!stale) setDefaultEntry({ key: entryKey, date: data ?? "", error: error?.message ?? null });
     }, 400);
     return () => {
       stale = true;
@@ -160,18 +155,16 @@ export function SaleDrawer({
 
   function save() {
     const { cash, bank } = splitValues(money);
-    return run(() =>
-      createClient().rpc(sale ? "edit_car_sale" : "record_car_sale", {
-        p_car_id: carId,
-        p_sale_price: price,
-        p_buyer: buyer.trim() || null,
-        p_sold_on: soldOn,
-        p_shares: built?.shares ?? [],
-        ...(sale && { p_entry_date: entryDate }),
-        p_return_cash: cash,
-        p_return_bank: bank,
-      }),
-    );
+    const input = {
+      car_id: carId,
+      sale_price: price!,
+      buyer: buyer.trim() || null,
+      sold_on: soldOn,
+      shares: built?.shares ?? [],
+      cash,
+      bank,
+    };
+    return run(() => (sale ? editSale({ ...input, entry_date: entryDate }) : recordSale(input)));
   }
 
   const nameOf = (partyId: string) =>

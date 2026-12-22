@@ -10,6 +10,7 @@ import type { Reader } from "../capital/service";
 import { lock } from "../db/locks";
 import type { Tx } from "../db/tx";
 import { insert, update } from "../db/write";
+import { dayText } from "../day-text";
 import { UserError } from "../errors";
 import * as investors from "../investors/service";
 import { toDbPaise, toRupees } from "../money";
@@ -48,14 +49,6 @@ export interface StatementPageData {
 }
 
 type Row = Document & { _id: string };
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** `2026-12-31` -> `31 Dec 2026`, as Postgres prints `DD Mon YYYY`. */
-const dayText = (day: string) => {
-  const [year, month, date] = day.split("-");
-  return `${date} ${MONTHS[Number(month) - 1]} ${year}`;
-};
 
 /** Ledger order: rows of one transaction share `created_at`. */
 const LEDGER_ORDER = { date: 1, created_at: 1, line_no: 1 } as const;

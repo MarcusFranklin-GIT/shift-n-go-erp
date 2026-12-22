@@ -9,14 +9,13 @@
 - After sale: sale price, date, buyer, version, "Distribution" (current shares only, from `car_sale_shares` at the sale version; zero shares hidden), "Edit sale".
 
 ## Data
-`preview_car_sale()` (once for the result, once with the shares), `record_car_sale()`, `edit_car_sale()`, `edit_sale_entry_date()`, `today_ist()`; `car_sales.entry_date` (null = sale date); writes `car_sales`, `car_sale_shares`, `ledger_entries`.
-
-**MongoDB port:** `src/server/sales/service.ts` has `preview` and `record` (same rules and messages; takes paise). The screen is not switched yet (plan step 14); edit is step 13.
+MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSale` (once for the result, once with the shares), `saleEntryDate`, `recordSale` and `editSale` in `actions.ts`, which validate input, turn rupees into paise and call `preview`, `entryDate`, `record` and `edit` in `service.ts`. Previews are debounced (400 ms) and stale answers ignored. Writes `car_sales`, `car_sale_shares`, `ledger_entries`; `car_sales.entry_date` (null = sale date).
 
 ## Rules (examples W2-W7, W9 in `docs/worked-examples.md`)
 - Result = sale price - cost. Shares are typed, each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
-- MongoDB port: a party, the company included, is listed once in the shares, in preview and record (W17).
+- MongoDB port: a party, the company included, is listed once in the shares, in preview, record and edit (W17).
+- MongoDB port: `changedParties`, `entryDate` and `edit` in `service.ts` port the latest SQL. An edit locks the car, then every party with money in the car or a posted share, then company capital, so it cannot pass a statement approval or a withdrawal running at the same time. With no split typed, the old split is kept if the return is unchanged, or becomes all cash if it was all cash; otherwise it is rejected.
 - Block if any investor's total capital would drop below zero; warn if free balance goes negative.
 - [Company capital](capital.md) gets back the company money in the car plus its profit share (minus its loss share), dated `sold_on` (after an edit, the entry date). An edit that changes the return posts a `reversal` and a new row. A sale or edit that would take capital below 0 is blocked when the transaction commits; the confirm dialog stays open with the message.
 - Edits add reversing rows (current net), then new rows, only for parties whose signed share changes, dated the **entry date**. Ledger rows are never changed.
@@ -42,3 +41,5 @@
 - 2026-12-15: both sale-edit fixes merged onto the shared components. Not yet checked in a browser.
 - 2026-12-22: MongoDB sale service (preview, record) added; screen not yet switched.
 - 2026-12-22: MongoDB port: sale preview and record reject a party listed twice in the shares (W17).
+- 2026-12-22: MongoDB port step 14: drawer moved to Server Actions. Not checked in a browser.
+- 2026-12-22: MongoDB port step 13: sale edit, changed parties and entry date added to the sale service.
