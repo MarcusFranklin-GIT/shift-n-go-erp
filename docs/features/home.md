@@ -24,7 +24,7 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 
 ## Known issues
 - No "company profit this month" tile (fix-plan section 5); needs a total.
-- The screen is not yet checked in a browser on MongoDB.
+- Mark paid is not yet checked in a browser on MongoDB.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -34,3 +34,4 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 - 2026-12-22: moved from Supabase to MongoDB (port step 20); dates use India time.
 - 2026-12-22: tile renamed from "Company capital" to "Company free balance"; the number is unchanged.
 - 2026-12-24: merged into the MongoDB version.
+- 2026-12-24: tiles and figures checked in a browser on MongoDB.

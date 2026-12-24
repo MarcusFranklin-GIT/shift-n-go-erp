@@ -18,7 +18,7 @@ export function StatCard({ label, value, sub, badge, tone, href, className }: St
     <SurfaceCard
       tone={tone}
       className={cn(
-        "flex flex-col gap-1",
+        "@container flex flex-col gap-1",
         href && "h-full transition-[color,border-color,box-shadow] group-hover:border-primary group-hover:shadow-md",
         className,
       )}
@@ -27,7 +27,8 @@ export function StatCard({ label, value, sub, badge, tone, href, className }: St
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
         {badge}
       </span>
-      <span className="text-xl font-bold tabular-nums">{value}</span>
+      {/* Shrinks with the card, so crore amounts fit two-up on a phone. */}
+      <span className="text-[clamp(0.8125rem,11.5cqi,1.25rem)] font-bold tabular-nums">{value}</span>
       {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
     </SurfaceCard>
   );

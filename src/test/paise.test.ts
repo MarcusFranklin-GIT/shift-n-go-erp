@@ -29,6 +29,14 @@ describe("percentOf", () => {
     expect(percentOf(40000, 500000)).toBe("8.0%");
     expect(percentOf(-15000, 500000)).toBe("-3.0%");
   });
+  it("rounds exact halves away from zero", () => {
+    expect(percentOf(1150, 100000)).toBe("1.2%");
+    expect(percentOf(1250, 100000)).toBe("1.3%");
+    expect(percentOf(-1150, 100000)).toBe("-1.2%");
+  });
+  it("stays exact at the largest amounts", () => {
+    expect(percentOf("999999999999.99", "999999999999.99")).toBe("100.0%");
+  });
   it("never shows -0.0%", () => {
     expect(percentOf(-1, 500000)).toBe("0.0%");
   });

@@ -34,3 +34,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-22: "Use full balance" button added to each investor row, fills the investor's entire free balance as their contribution amount.
 - 2026-12-22: fixed the button filling 1/100th of the balance. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version.
+- 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.

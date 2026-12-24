@@ -11,7 +11,7 @@ The source of truth is `src/server/db/schema.ts`: every collection has its index
 - **Ledger** (`ledger_entries`) holds every change to a party's capital. Insert only: corrections are reversing rows.
 - **Money in cars** is not a ledger row. It is derived from contributions and expenses of unsold cars.
 - Investor numbers are derived, never stored: total capital = sum of the ledger; free = total - in cars.
-- **Company capital** = sum of `capital_entries` + active confidential profits, never below 0. Cash + Bank = total; neither goes below 0.
+- **Company capital available** (free balance) = sum of `capital_entries` + active confidential profits, never below 0. Cash + Bank = free balance; neither goes below 0.
 - Confidential profit lives only in `confidential_profits`.
 
 ## Company capital position (derived, never stored)

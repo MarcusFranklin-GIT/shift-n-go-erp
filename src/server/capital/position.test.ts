@@ -8,6 +8,8 @@
  *   pages read through `ownerRead`.
  * - has_function: typecheck.
  */
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import * as cars from "../cars/service";
@@ -20,6 +22,7 @@ import * as parkSell from "../park-sell/service";
 import * as receivables from "../receivables-payables/service";
 import * as sales from "../sales/service";
 import { testDb } from "../test/db";
+import { goodRows, paise } from "../test/rows";
 import { r } from "../test/story";
 import { position } from "./position";
 import { deposit, reverse, transfer, withdrawal } from "./service";
@@ -165,6 +168,43 @@ describe("company capital position", () => {
       profit: 0,
       loss: 0,
       net_return: 0,
+    });
+  });
+
+  it("money in a removed car is not counted, to the paisa", async () => {
+    // No screen removes a car, so the rows are written directly.
+    const put = async (deleted_at: Date | null, amount: number) => {
+      const car_id = randomUUID();
+      await db.collection("cars").insertOne({ ...goodRows.cars(), _id: car_id as never, deleted_at });
+      await db.collection("car_contributions").insertOne({
+        ...goodRows.car_contributions(),
+        car_id,
+        party_id: co,
+        amount: paise(amount),
+        cash_amount: paise(amount),
+        bank_amount: paise(0),
+      });
+    };
+    await put(null, 12345);
+    await put(clock.now(), 99999);
+    expect((await position({ db })).in_cars).toBe(123.45);
+  });
+
+  it("investor totals clamp each investor's profit and loss at zero", async () => {
+    const share = async (name: string, type: string, amount: number) => {
+      const party_id = await investor(name, 1000, "2025-01-01");
+      await db
+        .collection("ledger_entries")
+        .insertOne({ ...goodRows.ledger_entries(), party_id, type, amount: paise(amount) });
+    };
+    await share("Ravi", "profit_share", 10050);
+    await share("Meena", "profit_share", -4000);
+    await share("Asha", "loss_share", 2500);
+    expect(await investors.totals({ db })).toEqual({
+      deposited: 3000,
+      profit: 100.5,
+      loss: 0,
+      net_return: 100.5,
     });
   });
 

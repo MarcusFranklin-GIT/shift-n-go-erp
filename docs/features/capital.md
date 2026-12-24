@@ -40,7 +40,7 @@ Investor money is never logged.
 
 Each row's Cash and Bank parts are set when the row is written. Changing an amount needs the split retyped or "All cash".
 
-## Rules (examples C1-C10 in `docs/worked-examples.md`)
+## Rules (examples C1-C10, B1-B12 and CP1-CP9 in `docs/worked-examples.md`)
 - Position: free balance = cash + bank; total capital = net value = free + in cars (company contributions and expenses on unsold cars).
 - Position: deposited, withdrawn, profit and loss are signed sums, a reversal counting under the category it corrects. Profit = company profit shares + commission + Park & Sell; loss = company loss shares + office expenses. Receivables and payables are neither.
 - Free balance = sum of the log + active confidential profits; its Cash and Bank balances include confidential profit too, never as a separate figure. It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
@@ -50,14 +50,15 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - Salary withdrawal needs "paid to"; reason or source "other" needs a note.
 - Balance after in the log is the free balance (cash + bank) at that moment, including confidential profit, so two rows may not add up exactly.
 - Funding, expense and sale writes lock the car row first; the id of a commission, Park & Sell, receivable/payable or office expense row cannot be changed.
-- Cash and Bank (examples B1-B12): every company movement splits into cash + bank that sum to the amount; neither account goes below 0; a transfer moves money between them; cash + bank = total.
+- Cash and Bank (examples B1-B12): every company movement splits into cash + bank that sum to the amount; neither account goes below 0; a transfer moves money between them; cash + bank = free balance.
 
 ## Known issues
 - No backfill: capital starts at 0, so the first deposit is the opening cash.
 - Records that existed before capital: changing the amount posts the whole new amount, not the difference; deleting one posts nothing.
 - Changing only a date or label posts no row; the log keeps the old one.
 - Soft-deleting a car does not change capital (no screen does it).
-- Cash/Bank screens are not yet checked in a browser.
+- The Withdraw, Transfer and Reverse drawers are not yet checked in a browser.
+- At 1366 px the log table is wider than the page area, so the Actions column needs a sideways scroll.
 
 ## Change log
 - 2026-12-14: written from the plan and migration; screen not yet checked against the code.
@@ -73,3 +74,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-22: position fixed in the database (free and total balance, reversed rows, loss after sale edits, receivables and payables excluded).
 - 2026-12-22: percentages moved to corner badges. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version: figures come from `src/server/capital/position.ts` (CP1-CP9).
+- 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Figures, badges and layout checked in a browser on MongoDB (360 px and laptop).

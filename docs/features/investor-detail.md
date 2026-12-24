@@ -23,3 +23,4 @@ MongoDB via `src/server/investors`: `investor`, `position`, `history` (page, thr
 - 2026-12-22: Profit and loss cards show percentage of deposited (e.g. "2.1%") as subtitle. Net return, total earnings, total loss row added below main tiles when deposited > 0. Profit card uses success tone, loss card uses danger tone.
 - 2026-12-22: percentages are corner badges; "Total earnings" and "Total loss" removed; net return moved into the main grid. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version.
+- 2026-12-24: tiles and history checked in a browser on MongoDB.

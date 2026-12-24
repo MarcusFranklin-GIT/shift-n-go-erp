@@ -50,8 +50,12 @@ export function rupeesToText(value: number | string): string {
 export function percentOf(value: number | string, base: number | string): string | null {
   const basePaise = toPaise(base);
   if (basePaise <= 0) return null;
-  const text = ((toPaise(value) / basePaise) * 100).toFixed(1);
-  return `${text === "-0.0" ? "0.0" : text}%`;
+  const paise = toPaise(value);
+  // Whole tenths of a percent, halves away from zero. BigInt: paise * 2000 can pass 2^53.
+  const base2 = BigInt(basePaise) * BigInt(2);
+  const tenths = Number((BigInt(Math.abs(paise)) * BigInt(2000) + BigInt(basePaise)) / base2);
+  const sign = paise < 0 && tenths > 0 ? "-" : "";
+  return `${sign}${Math.floor(tenths / 10)}.${tenths % 10}%`;
 }
 
 export const AMOUNT_ERROR = "Enter an amount above zero, for example 4,00,000.";

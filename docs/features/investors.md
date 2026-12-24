@@ -23,3 +23,4 @@ MongoDB via `src/server/investors`: `positions` and `totals` (summary cards; pag
 - 2026-12-22: `investor_totals()` added in the database.
 - 2026-12-22: summary cards read `investor_totals()`; percentages are corner badges. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version: `totals` in the investor service.
+- 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Checked in a browser on MongoDB.
