@@ -18,12 +18,12 @@ export function StatCard({ label, value, sub, tone, href, className }: StatCardP
       tone={tone}
       className={cn(
         "flex flex-col gap-1",
-        href && "h-full transition-colors group-hover:border-ring",
+        href && "h-full transition-[color,border-color,box-shadow] group-hover:border-primary group-hover:shadow-md",
         className,
       )}
     >
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className="text-xl font-semibold tabular-nums">{value}</span>
+      <span className="text-xl font-bold tabular-nums">{value}</span>
       {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
     </SurfaceCard>
   );
@@ -32,7 +32,7 @@ export function StatCard({ label, value, sub, tone, href, className }: StatCardP
   return (
     <Link
       href={href}
-      className="group block rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {card}
     </Link>

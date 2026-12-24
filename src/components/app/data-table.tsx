@@ -106,7 +106,7 @@ export function DataTable<T>({
         ))}
       </ul>
 
-      <div className="hidden rounded-lg border bg-card lg:block">
+      <div className="hidden rounded-xl border bg-card shadow-sm lg:block">
         <Table aria-label={label}>
           <TableHeader>
             <TableRow>

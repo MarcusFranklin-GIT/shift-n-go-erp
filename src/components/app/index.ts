@@ -2,6 +2,7 @@
 export { Alert } from "./alert";
 export { AppShell } from "./app-shell";
 export { BottomNav } from "./bottom-nav";
+export { BrandMark } from "./brand-mark";
 export { ConfirmDialog } from "./confirm-dialog";
 export { DataTable, type DataTableColumn } from "./data-table";
 export { Drawer } from "./drawer";

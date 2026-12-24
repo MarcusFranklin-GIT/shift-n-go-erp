@@ -20,7 +20,7 @@ interface ListCardProps {
 }
 
 const clickable =
-  "w-full rounded-lg text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
+  "w-full rounded-xl text-left transition-[color,border-color,box-shadow] outline-none hover:border-primary hover:shadow-md focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
 
 export function ListCard({
   title,

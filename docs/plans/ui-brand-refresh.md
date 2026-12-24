@@ -66,25 +66,25 @@ stop and ask.
 One step at a time. After each: run `pnpm lint` and `pnpm typecheck`, commit only that step's files,
 tick the box.
 
-- [ ] **0. Baseline.** Run `pnpm lint`, `pnpm typecheck`, `pnpm test`. Note any failure that already
+- [x] **0. Baseline.** Run `pnpm lint`, `pnpm typecheck`, `pnpm test`. Note any failure that already
   exists. If the app runs, take screenshots of `/login`, `/dashboard`, `/cars`, one car, `/investors`
   and `/statements` at 360px and 1440px.
-- [ ] **1. Colours and font.** Set the tokens from rules §3 in `globals.css`. Swap Geist for Inter in
+- [x] **1. Colours and font.** Set the tokens from rules §3 in `globals.css`. Swap Geist for Inter in
   `layout.tsx` and point `--font-sans` and `--font-heading` at it. Update `brand_color`,
   `neutral_family`, `type_family_ui` and `elevation_style` in `project-profile.yaml`.
-- [ ] **2. Red states.** Change `toneSurface.primary` in `tones.ts` as rules §4 says. Darken the
+- [x] **2. Red states.** Change `toneSurface.primary` in `tones.ts` as rules §4 says. Darken the
   default button hover in `button.tsx`. Check a focused field, an invalid field, a delete button and
   a loss all look different.
-- [ ] **3. Logo.** Add `src/components/app/brand-mark.tsx` (rules §8) and export it from the barrel.
-- [ ] **4. Frame.** Restyle `sidebar.tsx`, `app-shell.tsx` (phone header) and `bottom-nav.tsx` (rules
+- [x] **3. Logo.** Add `src/components/app/brand-mark.tsx` (rules §8) and export it from the barrel.
+- [x] **4. Frame.** Restyle `sidebar.tsx`, `app-shell.tsx` (phone header) and `bottom-nav.tsx` (rules
   §7). Keep every link, label, `aria-` attribute and `print:hidden`.
-- [ ] **5. Cards and titles.** Restyle `surface-card.tsx`, `stat-card.tsx`, `list-card.tsx`,
+- [x] **5. Cards and titles.** Restyle `surface-card.tsx`, `stat-card.tsx`, `list-card.tsx`,
   `page-header.tsx`, `section.tsx`, and the table wrapper in `data-table.tsx` (rules §5 and §6).
-- [ ] **6. Login.** Dark backdrop and white card. Put the backdrop in a shared component so the page
+- [x] **6. Login.** Dark backdrop and white card. Put the backdrop in a shared component so the page
   holds no colour values. Keep the field labels, the "Sign in" button text and the sign-in logic.
-- [ ] **7. Check every screen.** Open each route in `docs/features/README.md`, plus its drawers and
+- [x] **7. Check every screen.** Open each route in `docs/features/README.md`, plus its drawers and
   dialogs, at 360px and 1440px. Print preview one statement. Go through rules §9.
-- [ ] **8. Record it.** Add a change log line to `docs/features/login-and-shell.md`.
+- [x] **8. Record it.** Add a change log line to `docs/features/login-and-shell.md`.
 
 ## 5. When to stop and ask
 
