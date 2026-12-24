@@ -37,6 +37,12 @@ describe("ledger text", () => {
     expect(ledgerLabel("loss_share", -10)).toBe("Loss share");
   });
 
+  it("names the direction of a transfer by the cash moved", () => {
+    expect(ledgerLabel("transfer", 0, -100000)).toBe("Transfer: cash to bank");
+    expect(ledgerLabel("transfer", 0, 100000)).toBe("Transfer: bank to cash");
+    expect(ledgerNote("transfer")).toBeNull();
+  });
+
   it("hides ids and default refs", () => {
     expect(ledgerNote("3f2b8c1a-1111-2222-3333-444455556666")).toBeNull();
     expect(ledgerNote("deposit")).toBeNull();

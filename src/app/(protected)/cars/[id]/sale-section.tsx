@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Car, CarSale, CarSaleShare, CapitalSummaryRow } from "@/lib/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/empty-state";
 import { ListCard } from "@/components/app/list-card";
@@ -67,6 +67,8 @@ export function SaleSection({
 
   // Current shares only: an edit's reversal rows stay in the ledger, not here.
   const distribution = saleShares.filter((share) => Number(share.amount) !== 0);
+  // Signed: a negative part means the investor paid.
+  const returns = sale.investor_returns.filter((r) => r.cash !== 0 || r.bank !== 0);
   // Compare only, no arithmetic: shares are stored unsigned.
   const isLoss = Number(sale.sale_price) < totalCost;
 
@@ -95,6 +97,20 @@ export function SaleSection({
                 title={names.get(share.party_id) ?? "—"}
                 subtitle={isLoss ? "Loss share" : "Profit share"}
                 value={<Money amount={isLoss ? -Number(share.amount) : Number(share.amount)} sign />}
+              />
+            ))}
+          </div>
+        </Section>
+      )}
+      {returns.length > 0 && (
+        <Section title="Investor returns">
+          <div className="flex flex-col gap-2">
+            {returns.map((r) => (
+              <ListCard
+                key={r.party_id}
+                title={names.get(r.party_id) ?? "—"}
+                subtitle={r.cash < 0 || r.bank < 0 ? "Pays" : "Gets back"}
+                meta={`Cash ${formatINR(Math.abs(r.cash))} · Bank ${formatINR(Math.abs(r.bank))}`}
               />
             ))}
           </div>

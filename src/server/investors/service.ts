@@ -3,6 +3,7 @@ import "server-only";
 import type { Document } from "mongodb";
 
 import type {
+  CapitalAccount,
   InvestorFreeBalance,
   InvestorPosition,
   InvestorTotals,
@@ -10,7 +11,7 @@ import type {
   Party,
 } from "@/lib/types";
 
-import type { Reader } from "../capital/service";
+import { checkAccount, inr, split, type Reader, type Split } from "../capital/service";
 import { lock } from "../db/locks";
 import type { Tx } from "../db/tx";
 import { insert } from "../db/write";
@@ -22,7 +23,8 @@ import { toDbPaise, toRupees } from "../money";
  * Positions are derived from the ledger, contributions and expenses, never stored.
  */
 
-export interface CreateInput {
+/** `cash` and `bank` split the opening deposit; absent = all cash. */
+export interface CreateInput extends Split {
   name: string;
   phone?: string | null;
   notes?: string | null;
@@ -32,11 +34,26 @@ export interface CreateInput {
 }
 
 /** A deposit or a withdrawal; the amount is positive paise either way. */
-export interface MovementInput {
+export interface MovementInput extends Split {
   party_id: string;
   amount: number;
   date: string;
   note?: string | null;
+}
+
+export interface TransferInput {
+  party_id: string;
+  amount: number;
+  date: string;
+  from: CapitalAccount;
+  note?: string | null;
+}
+
+/** Paise. `bank` is `free - cash`. */
+export interface Accounts {
+  free: number;
+  cash: number;
+  bank: number;
 }
 
 export type HistoryEntry = LedgerEntry & { cars: { reg_no: string | null } | null };
@@ -48,11 +65,13 @@ const parties = ({ db }: Reader) => db.collection<Row>("parties");
 /** What Postgres said when `select ... into strict` found nothing. */
 const noRows = () => new UserError("query returned no rows");
 
+/** `amount` and `cash`, its cash part, are signed. */
 async function movementRow(
   tx: Tx,
   party_id: string,
-  type: "deposit" | "withdrawal",
+  type: "deposit" | "withdrawal" | "transfer",
   amount: number,
+  cash: number,
   date: string,
   ref: string
 ): Promise<string> {
@@ -61,6 +80,7 @@ async function movementRow(
     car_id: null,
     type,
     amount: toDbPaise(amount),
+    cash_amount: toDbPaise(cash),
     date,
     ref,
   });
@@ -81,7 +101,8 @@ export async function create(tx: Tx, input: CreateInput): Promise<string> {
   });
   const initial = input.initial ?? 0;
   if (initial > 0) {
-    await movementRow(tx, _id, "deposit", initial, input.date, "initial_deposit");
+    const cash = initial - split(initial, input);
+    await movementRow(tx, _id, "deposit", initial, cash, input.date, "initial_deposit");
   }
   return _id;
 }
@@ -96,13 +117,15 @@ async function checkMovement(tx: Tx, { party_id, amount }: MovementInput, plural
   );
   if (!party) throw noRows();
   if (party.kind !== "investor") throw new UserError(`${plural} are for investors only`);
+  return party;
 }
 
 /** Returns the new ledger row's id. */
 export async function deposit(tx: Tx, input: MovementInput): Promise<string> {
   await checkMovement(tx, input, "deposits");
   const { party_id, amount, date, note } = input;
-  return movementRow(tx, party_id, "deposit", amount, date, note ?? "deposit");
+  const cash = amount - split(amount, input);
+  return movementRow(tx, party_id, "deposit", amount, cash, date, note ?? "deposit");
 }
 
 /**
@@ -113,6 +136,88 @@ export async function freeBalance(reader: Reader, partyId: string): Promise<numb
   const ledger = await ledgerSums(reader, [partyId]);
   const inCars = await carSums(reader, [partyId]);
   return (ledger.get(partyId)?.all ?? 0) - (inCars.get(partyId) ?? 0);
+}
+
+/**
+ * Signed cash per party, paise: the cash of the ledger, minus the cash put into cars (not
+ * into a removed unsold car), plus the cash that sales returned.
+ */
+async function cashSums(reader: Reader, ids: string[]): Promise<Map<string, number>> {
+  const { db, session } = reader;
+  const removed = await db
+    .collection<Row>("cars")
+    .find(
+      { deleted_at: { $ne: null }, status: { $ne: "Sold" } },
+      { session, projection: { _id: 1 } }
+    )
+    .toArray();
+  const gone = removed.map((car) => car._id);
+
+  const totals = new Map<string, number>();
+  for (const [id, row] of await ledgerSums(reader, ids)) totals.set(id, row.cash);
+
+  const add = async (collection: string, pipeline: Document[], sign: 1 | -1) => {
+    const rows = await db
+      .collection(collection)
+      .aggregate<{ _id: string; total: number }>(pipeline, { session })
+      .toArray();
+    for (const row of rows) totals.set(row._id, (totals.get(row._id) ?? 0) + sign * row.total);
+  };
+  const spent = (party: string): Document[] => [
+    { $match: { [party]: { $in: ids }, car_id: { $nin: gone }, deleted_at: null } },
+    { $group: { _id: `$${party}`, total: { $sum: "$cash_amount" } } },
+  ];
+  const mine = { "investor_returns.party_id": { $in: ids } };
+
+  await add("car_contributions", spent("party_id"), -1);
+  await add("car_expenses", spent("paid_by_party_id"), -1);
+  await add(
+    "car_sales",
+    [
+      { $match: { deleted_at: null, ...mine } },
+      { $unwind: "$investor_returns" },
+      { $match: mine },
+      {
+        $group: {
+          _id: "$investor_returns.party_id",
+          total: { $sum: "$investor_returns.cash" },
+        },
+      },
+    ],
+    1
+  );
+  return totals;
+}
+
+/** One investor's free, cash and bank balances. A writer must lock the party first. */
+export async function accounts(reader: Reader, partyId: string): Promise<Accounts> {
+  const free = await freeBalance(reader, partyId);
+  const cash = (await cashSums(reader, [partyId])).get(partyId) ?? 0;
+  return { free, cash, bank: free - cash };
+}
+
+/**
+ * Run after a write, with the balances read before it: throws when cash or bank is below 0
+ * and lower than it was. A sale may leave both short while the free balance is below 0.
+ */
+export async function checkAccounts(
+  tx: Tx,
+  party: Document & { _id: string },
+  before: Accounts,
+  { sale = false }: { sale?: boolean } = {}
+): Promise<void> {
+  const after = await accounts(tx, party._id);
+  if (sale && after.free < 0) return;
+  for (const [account, where] of [
+    ["cash", "Not enough cash"],
+    ["bank", "Not enough in bank"],
+  ] as const) {
+    if (after[account] < 0 && after[account] < before[account]) {
+      throw new UserError(
+        `${where} for ${party.name}: available ${inr(before[account])}, this needs ${inr(before[account] - after[account])}.`
+      );
+    }
+  }
 }
 
 /**
@@ -131,15 +236,40 @@ export async function holdings(
 
 /** Returns the new ledger row's id. */
 export async function withdraw(tx: Tx, input: MovementInput): Promise<string> {
-  await checkMovement(tx, input, "withdrawals");
+  const party = await checkMovement(tx, input, "withdrawals");
   const { party_id, amount, date, note } = input;
 
   // Every ledger type counts here, as in the SQL withdrawal.
-  const free = await freeBalance(tx, party_id);
-  if (amount > free) {
-    throw new UserError(`withdrawal exceeds free balance (free: ${toRupees(free).toFixed(2)})`);
+  const before = await accounts(tx, party_id);
+  if (amount > before.free) {
+    throw new UserError(
+      `withdrawal exceeds free balance (free: ${toRupees(before.free).toFixed(2)})`
+    );
   }
-  return movementRow(tx, party_id, "withdrawal", -amount, date, note ?? "withdrawal");
+  const cash = amount - split(amount, input);
+  const id = await movementRow(
+    tx,
+    party_id,
+    "withdrawal",
+    -amount,
+    -cash,
+    date,
+    note ?? "withdrawal"
+  );
+  await checkAccounts(tx, party, before);
+  return id;
+}
+
+/** Moves money between an investor's cash and bank. Returns the new ledger row's id. */
+export async function transfer(tx: Tx, input: TransferInput): Promise<string> {
+  const { party_id, amount, date, from, note } = input;
+  checkAccount(from);
+  const party = await checkMovement(tx, input, "transfers");
+  const before = await accounts(tx, party_id);
+  const cash = from === "cash" ? -amount : amount;
+  const id = await movementRow(tx, party_id, "transfer", 0, cash, date, note ?? "transfer");
+  await checkAccounts(tx, party, before);
+  return id;
 }
 
 interface LedgerSums {
@@ -149,6 +279,7 @@ interface LedgerSums {
   withdrawn: number;
   profit: number;
   loss: number;
+  cash: number;
 }
 
 /** Signed paise per party. */
@@ -175,6 +306,7 @@ async function ledgerSums({ db, session }: Reader, ids: string[], exceptRef?: st
             withdrawn: of("withdrawal", "payout"),
             profit: of("profit_share"),
             loss: of("loss_share", "loss_absorbed"),
+            cash: { $sum: "$cash_amount" },
           },
         },
       ],
@@ -238,6 +370,7 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
   const ids = investors.map((party) => party._id);
   const ledger = await ledgerSums(reader, ids);
   const inCars = await carSums(reader, ids);
+  const cashes = await cashSums(reader, ids);
 
   return investors.map((party) => {
     const sums = ledger.get(party._id);
@@ -248,6 +381,7 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
     // Signed: withdrawals and losses are stored negative, and a sale edit reverses shares.
     const total = deposited + withdrawn + profit + loss;
     const tied = inCars.get(party._id) ?? 0;
+    const cash = cashes.get(party._id) ?? 0;
     return {
       party_id: party._id,
       party_name: party.name,
@@ -259,6 +393,8 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
       in_cars: toRupees(tied),
       free_balance: toRupees(total - tied),
       net_value: toRupees(total),
+      cash: toRupees(cash),
+      bank: toRupees(total - tied - cash),
     };
   });
 }
@@ -325,7 +461,13 @@ export async function totals(reader: Reader): Promise<InvestorTotals> {
 export async function freeBalances(reader: Reader): Promise<InvestorFreeBalance[]> {
   return (await positions(reader))
     .filter((row) => row.free_balance > 0)
-    .map(({ party_id, party_name, free_balance }) => ({ party_id, party_name, free_balance }));
+    .map(({ party_id, party_name, free_balance, cash, bank }) => ({
+      party_id,
+      party_name,
+      free_balance,
+      cash,
+      bank,
+    }));
 }
 
 /** One investor's ledger, newest first, without confidential rows. */
@@ -343,12 +485,25 @@ export async function history(reader: Reader, partyId: string): Promise<HistoryE
     )
     .toArray();
 
+  // Cash and bank are known for money moved by hand; rows without a split are all bank.
+  const parts = (row: Row) => {
+    const cash: number = row.cash_amount ?? 0;
+    if (row.type === "deposit" || row.type === "withdrawal") {
+      return { cash_amount: toRupees(cash), bank_amount: toRupees(row.amount - cash) };
+    }
+    if (row.type === "transfer") {
+      return { cash_amount: toRupees(cash), bank_amount: toRupees(-cash) };
+    }
+    return { cash_amount: null, bank_amount: null };
+  };
+
   return rows.map((row) => ({
     id: row._id,
     party_id: row.party_id,
     car_id: row.car_id,
     type: row.type,
     amount: toRupees(row.amount),
+    ...parts(row),
     date: row.date,
     ref: row.ref,
     created_at: row.created_at.toISOString(),

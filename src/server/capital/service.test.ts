@@ -743,12 +743,15 @@ describe("car rows", () => {
       amount: -15000,
       source_label: "KA-01: repairs",
     });
-    for (const [collection, id] of [
-      ["car_contributions", ka.his],
-      ["car_expenses", ka.rto],
-    ]) {
-      expect(await stored(collection, id)).toMatchObject({ cash_amount: null, bank_amount: null });
-    }
+    // Investor money keeps its split too; no split given = all cash.
+    expect(await stored("car_contributions", ka.his)).toMatchObject({
+      cash_amount: r(120000),
+      bank_amount: r(80000),
+    });
+    expect(await stored("car_expenses", ka.rto)).toMatchObject({
+      cash_amount: r(5000),
+      bank_amount: 0,
+    });
     expect((await log({ db }, { account: "bank" })).map((x) => x.category)).toEqual([
       "car_purchase",
       "deposit",

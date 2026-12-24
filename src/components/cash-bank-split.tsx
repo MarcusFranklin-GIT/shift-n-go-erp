@@ -1,33 +1,54 @@
 "use client";
 
 import { useState } from "react";
+import { formatINR } from "@/lib/format";
 import { formatPaise, typedPaise } from "@/lib/paise";
-import { EMPTY_SPLIT, splitError, splitValues, type Split } from "@/lib/split";
+import { EMPTY_SPLIT, splitError, splitValues, type Available, type Split } from "@/lib/split";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/app/alert";
 import { FormActions } from "@/components/app/form-actions";
 import { MoneyField } from "@/components/app/form-field";
 import { useAction } from "@/components/app/use-action";
 
-export { EMPTY_SPLIT, splitError, splitFrom, splitValues, type Split } from "@/lib/split";
+export {
+  EMPTY_SPLIT,
+  editSplit,
+  fullSplit,
+  splitError,
+  splitFrom,
+  splitValues,
+  type Available,
+  type Split,
+} from "@/lib/split";
 
-/** Cash and Bank amounts for one company money movement. */
+/** Cash and Bank amounts for one money movement. */
 export function CashBankSplit({
   total,
   value,
   onChange,
+  legend = "Cash and bank split",
+  available,
 }: {
+  /** Accessible name; set it when a form has more than one split. */
+  legend?: string;
+  /** What the accounts hold, to show and to check against. */
+  available?: Available;
   /** The amount to split, as typed or stored text. */
   total: string;
   value: Split;
   onChange: (next: Split) => void;
 }) {
   const amount = typedPaise(total);
-  const error = splitError(value, total);
+  const error = splitError(value, total, available);
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="sr-only">Cash and bank split</legend>
+      <legend className="sr-only">{legend}</legend>
+      {available && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          Available: cash {formatINR(available.cash)}, bank {formatINR(available.bank)}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <MoneyField
           label="Cash"

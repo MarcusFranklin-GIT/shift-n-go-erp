@@ -9,7 +9,14 @@ import { amountError, formatPaise, fromPaise, rupeesToText, toPaise, typedPaise 
 import { todayIST } from "@/lib/date";
 import { createCar } from "@/server/cars/actions";
 import { Button } from "@/components/ui/button";
-import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
+import {
+  CashBankSplit,
+  EMPTY_SPLIT,
+  fullSplit,
+  splitError,
+  splitValues,
+  type Split,
+} from "@/components/cash-bank-split";
 import { Alert } from "@/components/app/alert";
 import { FormActions } from "@/components/app/form-actions";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -28,6 +35,7 @@ interface InvestorRow {
   key: number;
   partyId: string;
   amount: string;
+  split: Split;
 }
 
 /** The one add-car form: a drawer on the cars list, a plain page at /cars/new. */
@@ -70,7 +78,12 @@ export function AddCarForm({
     year: year && !/^(19|20)\d{2}$/.test(year) ? "Enter a 4-digit year" : undefined,
     date: purchasedOn ? undefined : "Choose a date",
   };
-  const rowsValid = rows.every((row) => !amountError(row.amount, false));
+  const investorOf = (partyId: string) => investors.find((inv) => inv.party_id === partyId);
+  const rowsValid = rows.every(
+    (row) =>
+      !amountError(row.amount, false) &&
+      (typedPaise(row.amount) <= 0 || !splitError(row.split, row.amount, investorOf(row.partyId))),
+  );
   const companyPays = typedPaise(companyAmount) > 0;
   const splitValid = !companyPays || !splitError(companySplit, companyAmount);
   const valid = splitValid && rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
@@ -83,14 +96,14 @@ export function AddCarForm({
   async function submit() {
     setSubmitted(true);
     if (!valid || created) return;
-    const funding = [{ partyId: company.id, amount: companyAmount }, ...rows]
+    const funding = [{ partyId: company.id, amount: companyAmount, split: companySplit }, ...rows]
       .filter((row) => typedPaise(row.amount) > 0)
       .map((row) => {
-        const { cash, bank } = splitValues(companySplit);
+        const { cash, bank } = splitValues(row.split);
         return {
           party_id: row.partyId,
           amount: row.amount,
-          ...(row.partyId === company.id && cash !== null && { cash, bank }),
+          ...(cash !== null && { cash, bank }),
         };
       });
 
@@ -166,7 +179,12 @@ export function AddCarForm({
           </Button>
         )}
         {companyPays && (
-          <CashBankSplit total={companyAmount} value={companySplit} onChange={setCompanySplit} />
+          <CashBankSplit
+            legend="Company cash and bank split"
+            total={companyAmount}
+            value={companySplit}
+            onChange={setCompanySplit}
+          />
         )}
 
         {rows.map((row, index) => (
@@ -174,7 +192,7 @@ export function AddCarForm({
             <SelectField
               label={`Investor ${index + 1}`}
               value={row.partyId}
-              onValueChange={(partyId) => updateRow(row.key, { partyId })}
+              onValueChange={(partyId) => updateRow(row.key, { partyId, split: EMPTY_SPLIT })}
               options={investors
                 .filter((inv) => inv.party_id === row.partyId || !used.has(inv.party_id))
                 .map((inv) => ({
@@ -189,21 +207,43 @@ export function AddCarForm({
               onChange={(e) => updateRow(row.key, { amount: e.target.value })}
             />
             {(() => {
-              const inv = investors.find((i) => i.party_id === row.partyId);
+              const inv = investorOf(row.partyId);
               const noBalance = !inv || inv.free_balance <= 0;
               const full = inv ? rupeesToText(inv.free_balance) : "";
-              const alreadyFull = !noBalance && typedPaise(row.amount) === toPaise(full);
-              return !alreadyFull ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11"
-                  disabled={noBalance}
-                  onClick={() => updateRow(row.key, { amount: full })}
-                >
-                  Use full balance
-                </Button>
-              ) : null;
+              const alreadyFull =
+                !noBalance &&
+                typedPaise(row.amount) === toPaise(full) &&
+                !splitError(row.split, row.amount, inv);
+              return (
+                <>
+                  {typedPaise(row.amount) > 0 && (
+                    <CashBankSplit
+                      legend={`Investor ${index + 1} cash and bank split`}
+                      total={row.amount}
+                      available={inv}
+                      value={row.split}
+                      onChange={(split) => updateRow(row.key, { split })}
+                    />
+                  )}
+                  {!alreadyFull && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11"
+                      disabled={noBalance}
+                      onClick={() =>
+                        inv &&
+                        updateRow(row.key, {
+                          amount: full,
+                          split: fullSplit({ ...inv, free: inv.free_balance }),
+                        })
+                      }
+                    >
+                      Use full balance
+                    </Button>
+                  )}
+                </>
+              );
             })()}
             <Button
               type="button"
@@ -229,6 +269,7 @@ export function AddCarForm({
                   key: rows.reduce((max, r) => Math.max(max, r.key), 0) + 1,
                   partyId: unused[0].party_id,
                   amount: "",
+                  split: EMPTY_SPLIT,
                 },
               ])
             }

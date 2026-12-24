@@ -26,6 +26,16 @@ const recordInput = previewInput.extend({
   /** What the company gets back or pays; absent = all cash. */
   cash: z.string().nullish(),
   bank: z.string().nullish(),
+  /** What each investor gets back or pays; absent = decided by the service. */
+  returns: z
+    .array(
+      z.object({
+        party_id: z.string("party not found"),
+        cash: z.string().nullish(),
+        bank: z.string().nullish(),
+      })
+    )
+    .nullish(),
 });
 
 const priced = (input: z.output<typeof previewInput>) => ({
@@ -40,6 +50,11 @@ const sold = (input: z.output<typeof recordInput>) => ({
   buyer: input.buyer?.trim() || null,
   cash: part(input.cash),
   bank: part(input.bank),
+  returns: (input.returns ?? []).map((row) => ({
+    party_id: row.party_id,
+    cash: part(row.cash),
+    bank: part(row.bank),
+  })),
 });
 
 export const previewSale = ownerAction(previewInput, (input, ctx) =>

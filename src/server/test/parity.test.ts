@@ -186,8 +186,18 @@ describe("parity with Supabase", () => {
       );
     }
     expect(reports).toEqual(expected.investor_reports);
-    expect(bare(await investors.positions({ db }))).toEqual(expected.investor_positions);
-    expect(bare(await investors.freeBalances({ db }))).toEqual(
+    // Cash and bank did not exist in Supabase: compared apart from parity.json.
+    const withoutAccounts = <T extends { cash: number; bank: number; free_balance: number }>(
+      rows: T[]
+    ) =>
+      rows.map(({ cash, bank, ...row }) => {
+        expect(cash + bank).toBe(row.free_balance);
+        return row;
+      });
+    expect(bare(withoutAccounts(await investors.positions({ db })))).toEqual(
+      expected.investor_positions
+    );
+    expect(bare(withoutAccounts(await investors.freeBalances({ db })))).toEqual(
       expected.investors_with_free_balance
     );
   });

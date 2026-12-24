@@ -3,13 +3,14 @@
 **Files:** `src/app/(protected)/investors/{page,investors-list}.tsx`, `src/server/investors/{actions,service}.ts`
 
 ## Today
-Summary stat cards at top (total deposited, net return, total profit, total loss; the last three with a corner % badge) when investors exist. List (cards on phone, table on laptop): profit and loss with % badges, free balance, in cars, net value; "Negative balance" badge. "Add investor" drawer: name, phone, notes, initial investment (blank means none). Percentages are of deposited amount per investor (individual) or across all investors (summary).
+Summary stat cards at top (total deposited, net return, total profit, total loss; the last three with a corner % badge) when investors exist. List (cards on phone, table on laptop): profit and loss with % badges, cash available, bank available, free balance, in cars, net value; "Negative balance" badge. "Add investor" drawer: name, phone, notes, initial investment (blank means none). A Cash + Bank split appears once an amount is typed (left empty = all cash). Percentages are of deposited amount per investor (individual) or across all investors (summary).
 
 ## Data
 MongoDB via `src/server/investors`: `positions` and `totals` (summary cards; page, through `ownerRead`), `createInvestor` action (`create`).
 
 ## Rules
 - Total capital = deposits - withdrawals + profit - loss. In cars = contributions + expenses on unsold cars. Free = total - in cars. All derived, never stored.
+- Cash + bank = free balance.
 
 ## Known issues
 - No way to edit or remove an investor (no service function).
@@ -24,3 +25,4 @@ MongoDB via `src/server/investors`: `positions` and `totals` (summary cards; pag
 - 2026-12-22: summary cards read `investor_totals()`; percentages are corner badges. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version: `totals` in the investor service.
 - 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Checked in a browser on MongoDB.
+- 2026-12-24: Cash available and Bank available columns; split on the initial investment. Checked in a browser on a local test database.

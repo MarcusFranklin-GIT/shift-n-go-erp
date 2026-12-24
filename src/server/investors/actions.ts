@@ -17,6 +17,17 @@ const text = z
   .nullish()
   .transform((value) => value?.trim() || null);
 
+const split = { cash: z.string().nullish(), bank: z.string().nullish() };
+/** A negative part reaches the service, which has its own message for it. */
+const part = (value: string | null | undefined) =>
+  value == null ? null : parseRupees(value, { allowNegative: true });
+
+const money = (input: { amount: string; cash?: string | null; bank?: string | null }) => ({
+  amount: parseRupees(input.amount),
+  cash: part(input.cash),
+  bank: part(input.bank),
+});
+
 export const createInvestor = ownerAction(
   z.object({
     name: z.string("investor name is required").trim(),
@@ -24,9 +35,17 @@ export const createInvestor = ownerAction(
     notes: text,
     initial: amount,
     date,
+    ...split,
   }),
   (input, { write }) =>
-    write((tx) => investors.create(tx, { ...input, initial: parseRupees(input.initial) }))
+    write((tx) =>
+      investors.create(tx, {
+        ...input,
+        initial: parseRupees(input.initial),
+        cash: part(input.cash),
+        bank: part(input.bank),
+      })
+    )
 );
 
 const movement = z.object({
@@ -35,11 +54,18 @@ const movement = z.object({
   date,
   note: text,
 });
+const splitMovement = movement.extend(split);
 
-export const recordInvestorDeposit = ownerAction(movement, (input, { write }) =>
-  write((tx) => investors.deposit(tx, { ...input, amount: parseRupees(input.amount) }))
+export const recordInvestorDeposit = ownerAction(splitMovement, (input, { write }) =>
+  write((tx) => investors.deposit(tx, { ...input, ...money(input) }))
 );
 
-export const recordInvestorWithdrawal = ownerAction(movement, (input, { write }) =>
-  write((tx) => investors.withdraw(tx, { ...input, amount: parseRupees(input.amount) }))
+export const recordInvestorWithdrawal = ownerAction(splitMovement, (input, { write }) =>
+  write((tx) => investors.withdraw(tx, { ...input, ...money(input) }))
+);
+
+export const recordInvestorTransfer = ownerAction(
+  movement.extend({ from: z.enum(["cash", "bank"], "account must be cash or bank") }),
+  (input, { write }) =>
+    write((tx) => investors.transfer(tx, { ...input, amount: parseRupees(input.amount) }))
 );

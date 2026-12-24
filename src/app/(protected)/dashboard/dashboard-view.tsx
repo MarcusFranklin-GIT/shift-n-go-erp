@@ -122,7 +122,7 @@ export function DashboardView({
         </Section>
       )}
 
-      <Section title="Investor total capital">
+      <Section title="Investors">
         {investors.length === 0 ? (
           <EmptyState
             message="No investors yet."
@@ -140,6 +140,25 @@ export function DashboardView({
                   href={`/investors/${investor.party_id}`}
                   title={investor.party_name}
                   value={<Money amount={investor.total_capital} />}
+                  badge={<span className="text-xs text-muted-foreground">Total capital</span>}
+                  meta={
+                    <span className="flex flex-col gap-1">
+                      {(
+                        [
+                          ["Cash available", investor.cash],
+                          ["Bank available", investor.bank],
+                          ["Invested in cars", investor.in_cars],
+                        ] as const
+                      ).map(([label, amount]) => (
+                        <span key={label} className="flex flex-wrap justify-between gap-x-3">
+                          <span>{label}</span>
+                          <span className="font-medium text-foreground tabular-nums">
+                            <Money amount={amount} />
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  }
                 />
               </li>
             ))}

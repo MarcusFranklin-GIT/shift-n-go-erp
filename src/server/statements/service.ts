@@ -72,13 +72,16 @@ const toStatement = (row: Row): Statement => ({
 const findStatement = ({ db, session }: Reader, id: string) =>
   db.collection<Row>("statements").findOne({ _id: id, deleted_at: null }, { session });
 
-/** The party's live ledger rows that match, in ledger order, each with its car. */
+/**
+ * The party's live ledger rows that match, in ledger order, each with its car. Transfers
+ * between cash and bank are not part of a statement.
+ */
 const ledgerRows = ({ db, session }: Reader, party_id: string, match: Document) =>
   db
     .collection<Row>("ledger_entries")
     .aggregate<Row>(
       [
-        { $match: { party_id, deleted_at: null, ...match } },
+        { $match: { party_id, deleted_at: null, $and: [match, { type: { $ne: "transfer" } }] } },
         { $sort: LEDGER_ORDER },
         { $lookup: { from: "cars", localField: "car_id", foreignField: "_id", as: "car" } },
       ],

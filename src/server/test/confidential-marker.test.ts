@@ -60,6 +60,8 @@ async function reads(): Promise<Record<string, unknown>> {
     "cars.capitalSummary": () => cars.capitalSummary(at, ka01),
     "cars.list": () => cars.list(at),
     "cars.addCarData": () => cars.addCarData(at),
+    "cars.saleReturns": async () =>
+      cars.saleReturns(at, (await db.collection("car_sales").findOne({ car_id: ka01 })) as never),
     "cars.carPage": async () => [await cars.carPage(at, ka01), await cars.carPage(at, mh01)],
     "commissions.list": () => commissions.list(at),
     "dashboard.summary": () => dashboard.summary(at, NOW),
@@ -69,6 +71,10 @@ async function reads(): Promise<Record<string, unknown>> {
       return [summary, rows];
     },
     "investors.investor": () => investors.investor(at, ravi),
+    "investors.accounts": async () => [
+      await investors.accounts(at, ravi),
+      await investors.accounts(at, meena),
+    ],
     "investors.position": () => investors.position(at, ravi),
     "investors.positions": () => investors.positions(at),
     "investors.freeBalance": () => investors.freeBalance(at, meena),
@@ -120,7 +126,9 @@ const NOT_SWEPT: Record<string, string[]> = {
   capital: [
     "accounts", // allowed: the capital total
     "check",
+    "checkAccount",
     "deposit",
+    "inr",
     "post",
     "reverse",
     "split",
@@ -139,7 +147,7 @@ const NOT_SWEPT: Record<string, string[]> = {
   ],
   commissions: ["create", "remove", "update"],
   dashboard: [],
-  investors: ["create", "deposit", "withdraw"],
+  investors: ["checkAccounts", "create", "deposit", "transfer", "withdraw"],
   "office-expenses": [
     "create",
     "createTemplate",

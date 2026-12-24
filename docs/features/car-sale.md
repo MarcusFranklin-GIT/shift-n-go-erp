@@ -23,9 +23,13 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - Sale date and entry date are never after today (IST).
 - On a car that already has a sale, the preview and the edit ignore that sale's ledger rows, and a party left out of the shares is checked at 0, including on a break-even edit (W11).
 - The company return (its contributions and expenses plus its profit share, or minus its loss share) is shown from the preview as "Company gets back ₹X" or "Company pays ₹X". When it is not 0, the Cash and Bank split is typed; when it is 0, no split is sent. Edit prefills the stored split when part of it is bank. The confirm dialog names the return and its split.
+- Every investor with money in the car gets a return (including break-even and left-out investors), shown in the preview as "Ravi gets back ₹X" or "Ravi pays ₹X" with its own Cash + Bank split (empty = all cash). Each return is stored as `investor_returns`; a sale with none reads as all bank.
+- An edit with no split: the old split is kept if the amount is unchanged; otherwise it becomes all cash or all bank when the stored split is all one side; otherwise it is rejected ("set cash and bank again").
+- An entry or sale edit that takes an investor's cash or bank below 0 is blocked while free balance is 0 or more; a loss that takes free balance below 0 is allowed with the warning.
 
 ## Known issues
 - The preview does not warn that a sale or edit will be blocked for company capital; the block appears only on confirm.
+- A cash or bank block for an investor (see Rules) also shows only on confirm, not in the preview.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -42,3 +46,4 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-22: MongoDB port: sale preview and record reject a party listed twice in the shares (W17).
 - 2026-12-22: MongoDB port step 14: drawer moved to Server Actions. Not checked in a browser.
 - 2026-12-22: MongoDB port step 13: sale edit, changed parties and entry date added to the sale service.
+- 2026-12-24: investor returns take a Cash + Bank split (`investor_returns`); returns for every investor in the car. Checked in a browser on a local test database.

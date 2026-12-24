@@ -6,7 +6,7 @@
 - Stat cards: Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return (profit - loss, shown when deposited > 0). Profit, Loss and Net return have a corner badge with the % of deposited (none when deposited is 0).
 - Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
 - Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
-- Transfer drawer: from (cash or bank), amount, date, note.
+- Transfer drawer: from (cash or bank), amount, date, note. Now the shared `src/components/cash-bank-transfer.tsx`, also used for investor transfers; company capital is never logged for investor money.
 - Split inputs have "All cash" / "All bank" buttons; both empty means all cash.
 - Log, 25 per page, newest first (cards on phone, table at lg+); filters for category, account and from/to date, kept in the URL. A From date after To is rejected.
 - Each row: date, recorded-at, category, in/out/moved amount, Cash and Bank parts, source linked to its screen, counterparty, note, "Corrects ..." line, total, cash and bank balance after. The reason is part of the source text.
@@ -75,3 +75,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-22: percentages moved to corner badges. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version: figures come from `src/server/capital/position.ts` (CP1-CP9).
 - 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Figures, badges and layout checked in a browser on MongoDB (360 px and laptop).
+- 2026-12-24: Transfer drawer moved to the shared component; investor money stays out of the log. Not yet checked in a browser.

@@ -6,7 +6,7 @@
 - "Company free balance" tile (cash + bank, without money in cars) linking to [`/capital`](capital.md); with Cash and Bank lines; shows a dash if it could not be loaded.
 - Linked tiles: cars in stock (available, reserved, money invested), sold this month, Park & sell income, commissions, expenses unpaid and paid, to receive, to pay.
 - "Due expenses" cards (due within 7 days or overdue, oldest first) with Mark paid opening a drawer for the Cash + Bank split.
-- "Investor total capital" list, linking to each investor.
+- "Investors" list, linking to each investor: total capital, Cash available, Bank available and Invested in cars (cash + bank = free balance).
 - A warning shows if this month's reminders could not be created; a failed load shows the error state with Try again.
 
 ## Data
@@ -35,3 +35,4 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 - 2026-12-22: tile renamed from "Company capital" to "Company free balance"; the number is unchanged.
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: tiles and figures checked in a browser on MongoDB.
+- 2026-12-24: each investor card shows Cash available, Bank available and Invested in cars. Checked in a browser on a local test database.

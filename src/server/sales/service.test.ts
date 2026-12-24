@@ -252,6 +252,7 @@ describe("profit", () => {
       cost: 420000,
       result: 80000,
       company_return: 255000,
+      investor_returns: [{ party_id: ravi, party_name: "Ravi", amount: 245000 }],
       errors: [],
       warnings: [],
       parties: [
@@ -279,12 +280,14 @@ describe("profit", () => {
   });
 
   it("W2: with no shares yet, preview still gives cost and result", async () => {
-    const { car } = await ka01();
+    const { ravi, car } = await ka01();
 
     expect(await look(car, 500000)).toEqual({
       cost: 420000,
       result: 80000,
       company_return: 215000,
+      // Every investor with money in the car, typed share or not.
+      investor_returns: [{ party_id: ravi, party_name: "Ravi", amount: 205000 }],
       parties: [],
       errors: ["shares sum to ₹0.00 but profit is ₹80000.00"],
       warnings: [],

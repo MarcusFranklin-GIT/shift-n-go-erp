@@ -34,7 +34,7 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 - Screens are a server `page.tsx` that loads through `ownerRead`, plus a client component that writes through Server Actions (`src/server/<component>/actions.ts`, each an `ownerAction`).
 - The server is the only owner check (see [`../security.md`](../security.md)). Rules live in `src/server/<component>/service.ts`; the schema in `src/server/db/schema.ts`.
 - Confidential profit appears only on `/confidential`. The one exception: it counts in the company capital total and its Cash and Bank balances on Home and `/capital`, never as a separate figure.
-- Company money forms take a Cash + Bank split (empty = all cash; the two must sum to the amount).
+- Company and investor money forms take a Cash + Bank split (empty = all cash; the two must sum to the amount).
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues

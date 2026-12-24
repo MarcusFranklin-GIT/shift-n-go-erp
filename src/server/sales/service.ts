@@ -30,10 +30,16 @@ export interface PreviewInput {
   shares?: ShareInput[];
 }
 
+/** What one investor gets back or pays, as cash and bank: paise, unsigned. */
+export interface ReturnInput extends Split {
+  party_id: string;
+}
+
 /** `cash` and `bank` split what the company gets back or pays. */
 export interface RecordInput extends PreviewInput, Split {
   sold_on: string;
   buyer?: string | null;
+  returns?: ReturnInput[];
 }
 
 type Row = Document & { _id: string };
@@ -46,6 +52,8 @@ interface Numbers {
   cost: number;
   result: number;
   company_return: number;
+  /** Signed; every investor with money in the car, typed share or not. */
+  investor_returns: { party_id: string; party_name: string; amount: number }[];
   parties: (Pick<SalePreviewParty, "party_id" | "party_name" | "party_kind"> & {
     capital_in_car: number;
     share: number;
@@ -169,8 +177,78 @@ async function calculate(reader: Reader, input: PreviewInput): Promise<Numbers> 
   const companyReturn =
     (inCar.get(company._id)?.cap ?? 0) + (result >= 0 ? companyShare : -companyShare);
 
-  return { cost, result, company_return: companyReturn, parties, errors, warnings };
+  const investorReturns = [...inCar]
+    .filter(([, held]) => held.kind === "investor")
+    .map(([party_id, { name, cap }]) => ({
+      party_id,
+      party_name: name as string,
+      amount: shares
+        .filter((share) => share.party_id === party_id)
+        .reduce((sum, share) => sum + Math.sign(result) * share.amount, cap),
+    }));
+
+  return {
+    cost,
+    result,
+    company_return: companyReturn,
+    investor_returns: investorReturns,
+    parties,
+    errors,
+    warnings,
+  };
 }
+
+/** The typed returns by party: one each, and only for investors with money in the car. */
+async function typedReturns(
+  { db, session }: Reader,
+  returns: ReturnInput[],
+  inCar: Numbers["investor_returns"]
+): Promise<Map<string, Split>> {
+  const typed = new Map<string, Split>();
+  for (const row of returns) {
+    const held = inCar.find((investor) => investor.party_id === row.party_id);
+    if (held && !typed.has(row.party_id)) {
+      typed.set(row.party_id, row);
+      continue;
+    }
+    const party = await db.collection<Row>("parties").findOne({ _id: row.party_id }, { session });
+    const name = held?.party_name ?? party?.name ?? row.party_id;
+    throw new UserError(
+      held
+        ? `${name} is listed more than once in the returns`
+        : `${name} has no capital in this car`
+    );
+  }
+  return typed;
+}
+
+/** The bank part of a signed return, from unsigned typed parts; none typed = all cash. */
+const signedBank = (amount: number, parts: Split) =>
+  Math.sign(amount) * split(Math.abs(amount), parts);
+
+/** Each investor's balances, read before a sale's first write. */
+async function investorAccounts(tx: Tx, rows: Numbers["investor_returns"]) {
+  const held: [{ _id: string; name: string }, investors.Accounts][] = [];
+  for (const { party_id, party_name } of rows) {
+    held.push([{ _id: party_id, name: party_name }, await investors.accounts(tx, party_id)]);
+  }
+  return held;
+}
+
+/** After a sale's last write. */
+async function checkInvestors(tx: Tx, held: Awaited<ReturnType<typeof investorAccounts>>) {
+  for (const [party, before] of held) {
+    await investors.checkAccounts(tx, party, before, { sale: true });
+  }
+}
+
+/** As stored on the sale: the full list, signed paise. */
+const storedReturns = (rows: { party_id: string; cash: number; bank: number }[]) =>
+  rows.map(({ party_id, cash, bank }) => ({
+    party_id,
+    cash: toDbPaise(cash),
+    bank: toDbPaise(bank),
+  }));
 
 const rupeesOrNull = (paise: number | null) => (paise == null ? null : toRupees(paise));
 
@@ -181,6 +259,10 @@ export async function preview(reader: Reader, input: PreviewInput): Promise<Sale
     cost: toRupees(numbers.cost),
     result: toRupees(numbers.result),
     company_return: toRupees(numbers.company_return),
+    investor_returns: numbers.investor_returns.map((row) => ({
+      ...row,
+      amount: toRupees(row.amount),
+    })),
     parties: numbers.parties.map((row) => ({
       ...row,
       capital_in_car: toRupees(row.capital_in_car),
@@ -213,6 +295,13 @@ export async function record(tx: Tx, input: RecordInput): Promise<string> {
   const returned = Math.abs(numbers.company_return);
   const bank = split(returned, input);
 
+  const typed = await typedReturns(tx, input.returns ?? [], numbers.investor_returns);
+  const returns = numbers.investor_returns.map(({ party_id, amount }) => {
+    const bankPart = signedBank(amount, typed.get(party_id) ?? {});
+    return { party_id, cash: amount - bankPart, bank: bankPart };
+  });
+  const held = await investorAccounts(tx, numbers.investor_returns);
+
   const { _id } = await insert(tx, "car_sales", {
     car_id,
     sale_price: toDbPaise(sale_price),
@@ -221,6 +310,7 @@ export async function record(tx: Tx, input: RecordInput): Promise<string> {
     version: 1,
     return_cash: toDbPaise(returned - bank),
     return_bank: toDbPaise(bank),
+    investor_returns: storedReturns(returns),
     entry_date: null,
   });
   await update(tx, "cars", car_id, { status: "Sold" }, { bySale: true });
@@ -245,6 +335,7 @@ export async function record(tx: Tx, input: RecordInput): Promise<string> {
       });
     }
   }
+  await checkInvestors(tx, held);
   return _id;
 }
 
@@ -372,6 +463,28 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
     throw new UserError("Sale return changed: edit the sale and set cash and bank again.");
   }
 
+  // The same per investor, against what the sale holds now; read before the first write.
+  const typed = await typedReturns(tx, input.returns ?? [], numbers.investor_returns);
+  const old = await cars.saleReturns(tx, sale);
+  const returns = numbers.investor_returns.map(({ party_id, party_name, amount }) => {
+    const parts = typed.get(party_id);
+    const was = old.find((row) => row.party_id === party_id);
+    let cash: number;
+    if (parts && (parts.cash != null || parts.bank != null)) {
+      cash = amount - signedBank(amount, parts);
+    } else if (was?.amount === amount) {
+      cash = was.cash;
+    } else if (!was || was.bank === 0) {
+      cash = amount;
+    } else if (was.cash === 0) {
+      cash = 0;
+    } else {
+      throw new UserError(`${party_name}'s sale return changed: set cash and bank again.`);
+    }
+    return { party_id, cash, bank: amount - cash };
+  });
+  const held = await investorAccounts(tx, numbers.investor_returns);
+
   const changed = await changedParties(tx, input);
 
   // An affected investor's entries must be dated after their latest approved statement.
@@ -441,5 +554,7 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
     entry_date: entry,
     return_cash: toDbPaise(returned - bank),
     return_bank: toDbPaise(bank),
+    investor_returns: storedReturns(returns),
   });
+  await checkInvestors(tx, held);
 }

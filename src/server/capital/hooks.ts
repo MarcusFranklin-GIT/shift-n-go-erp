@@ -22,13 +22,14 @@ async function isCompany({ db, session }: Tx, partyId: string) {
   return party?.kind === "company";
 }
 
-/** The company money a row stands for (unsigned), or null when none of it is the company's. */
+/**
+ * The money a row splits into cash and bank (unsigned), or null when it has none. Car rows
+ * split for every party; only the company's reaches the capital log (`SIGNED`).
+ */
 const COUNTED: Record<string, (tx: Tx, row: Document) => Promise<number | null> | number | null> =
   {
-    car_contributions: async (tx, row) =>
-      (await isCompany(tx, row.party_id)) ? row.amount : null,
-    car_expenses: async (tx, row) =>
-      (await isCompany(tx, row.paid_by_party_id)) ? row.amount : null,
+    car_contributions: (_, row) => row.amount,
+    car_expenses: (_, row) => row.amount,
     commissions: (_, row) => row.amount,
     office_expenses: (_, row) => (row.paid ? row.amount : null),
     receivables_payables: (_, row) => (row.settled ? row.amount : null),
@@ -38,9 +39,16 @@ const COUNTED: Record<string, (tx: Tx, row: Document) => Promise<number | null> 
         : null,
   };
 
+/** Whether this is a car row of an investor. */
+async function isInvestorCarRow(tx: Tx, table: string, row: Document) {
+  if (table !== "car_contributions" && table !== "car_expenses") return false;
+  return !(await isCompany(tx, row.party_id ?? row.paid_by_party_id));
+}
+
 /**
  * The split fields to store with a new or changed row, or null for a table without them.
- * No split given = all cash. An all-cash split follows a changed amount.
+ * No split given = all cash. An all-cash split follows a changed amount. An investor's car row
+ * stored without a split counts as all bank, and stays so when it is updated.
  */
 export async function fillSplit(
   tx: Tx,
@@ -57,7 +65,12 @@ export async function fillSplit(
   const cash = row.cash_amount ?? null;
   const bank = row.bank_amount ?? null;
   const allCash = { cash_amount: toDbPaise(amount), bank_amount: toDbPaise(0) };
-  if (cash === null && bank === null) return allCash;
+  if (cash === null && bank === null) {
+    const stored = before && before.cash_amount == null && before.bank_amount == null;
+    return stored && (await isInvestorCarRow(tx, table, row))
+      ? { cash_amount: toDbPaise(0), bank_amount: toDbPaise(amount) }
+      : allCash;
+  }
 
   if (
     before &&
@@ -86,8 +99,9 @@ const withText = (prefix: string, value: string | null) =>
 
 /** Signed company money of a live row; 0 when it has none. */
 const SIGNED: Record<string, (tx: Tx, row: Document) => Promise<number> | number> = {
-  car_contributions: async (tx, row) => -((await COUNTED.car_contributions(tx, row)) ?? 0),
-  car_expenses: async (tx, row) => -((await COUNTED.car_expenses(tx, row)) ?? 0),
+  car_contributions: async (tx, row) => ((await isCompany(tx, row.party_id)) ? -row.amount : 0),
+  car_expenses: async (tx, row) =>
+    (await isCompany(tx, row.paid_by_party_id)) ? -row.amount : 0,
   commissions: (_, row) => row.amount,
   office_expenses: (_, row) => (row.paid ? -row.amount : 0),
   receivables_payables: (_, row) =>

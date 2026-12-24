@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/app/alert";
+import { TransferDrawer } from "@/components/cash-bank-transfer";
 import { DataTable } from "@/components/app/data-table";
 import { DateField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
@@ -17,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { rupeeDiff } from "@/lib/paise";
 import type { CapitalAccount, CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
-import { DepositDrawer, ReverseDrawer, TransferDrawer, WithdrawDrawer } from "./capital-forms";
+import { recordCapitalTransfer } from "@/server/capital/actions";
+import { DepositDrawer, ReverseDrawer, WithdrawDrawer } from "./capital-forms";
 import { CAPITAL_CATEGORIES } from "./categories";
 
 interface Filters {
@@ -295,6 +297,7 @@ export function CapitalView({
         open={transfer.open}
         onOpenChange={transfer.onOpenChange}
         onDone={() => done(transfer.close)}
+        write={recordCapitalTransfer}
       />
       {reverse.item && (
         <ReverseDrawer

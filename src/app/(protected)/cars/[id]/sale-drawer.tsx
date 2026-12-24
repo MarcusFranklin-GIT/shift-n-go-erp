@@ -15,7 +15,15 @@ import { Money } from "@/components/app/money";
 import { Section } from "@/components/app/section";
 import { SurfaceCard } from "@/components/app/surface-card";
 import { useAction } from "@/components/app/use-action";
-import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
+import {
+  CashBankSplit,
+  EMPTY_SPLIT,
+  editSplit,
+  splitError,
+  splitFrom,
+  splitValues,
+  type Split,
+} from "@/components/cash-bank-split";
 import { editSale, previewSale, recordSale, saleEntryDate } from "@/server/sales/actions";
 
 // A preview answer, tagged with the input it belongs to.
@@ -24,6 +32,11 @@ interface Preview {
   data: SalePreview | null;
   error: string | null;
 }
+
+const describeSplit = (split: Split) => {
+  const { cash, bank } = splitValues(split);
+  return cash === null ? "all cash" : `cash ${formatINR(cash)}, bank ${formatINR(bank!)}`;
+};
 
 // A call that never reaches the server throws; show it like any other failed preview.
 const unreachable = () => ({ data: null, error: { message: "Something went wrong. Please try again." } });
@@ -56,6 +69,14 @@ export function SaleDrawer({
   // An all-cash return starts empty, so it follows a changed price or share.
   const [split, setSplit] = useState(() =>
     Number(sale?.return_bank) > 0 ? splitFrom(sale?.return_cash, sale?.return_bank) : EMPTY_SPLIT,
+  );
+  // By investor, unsigned. Stored all-cash returns start empty, like the company's.
+  const [investorSplits, setInvestorSplits] = useState<Record<string, Split>>(() =>
+    Object.fromEntries(
+      (sale?.investor_returns ?? [])
+        .filter((r) => r.bank !== 0)
+        .map((r) => [r.party_id, splitFrom(Math.abs(r.cash), Math.abs(r.bank))]),
+    ),
   );
   // Cost and result for a price, then the preview of the exact share list to be sent.
   const [base, setBase] = useState<Preview | null>(null);
@@ -142,8 +163,25 @@ export function SaleDrawer({
   const returnText = String(Math.abs(companyReturn));
   const returnLabel = companyReturn > 0 ? "Company gets back" : "Company pays";
   const money = companyReturn === 0 ? EMPTY_SPLIT : split;
+  // The same per investor. On an edit, an emptied split is sent as all cash, not left to the stored one.
+  const investorReturns = (preview?.investor_returns ?? []).map((r) => {
+    const total = String(Math.abs(r.amount));
+    return {
+      partyId: r.party_id,
+      total,
+      isZero: r.amount === 0,
+      label: `${r.party_name} ${r.amount > 0 ? "gets back" : "pays"}`,
+      split: r.amount === 0 ? EMPTY_SPLIT : (investorSplits[r.party_id] ?? EMPTY_SPLIT),
+    };
+  });
+  const paidReturns = investorReturns.filter((r) => !r.isZero);
+  const toSend = (value: Split, total: string) => splitValues(sale ? editSplit(value, total) : value);
   const ready =
-    !!preview && !current?.error && preview.errors.length === 0 && !splitError(money, returnText);
+    !!preview &&
+    !current?.error &&
+    preview.errors.length === 0 &&
+    !splitError(money, returnText) &&
+    paidReturns.every((r) => !splitError(r.split, r.total));
   // The drawer's form is noValidate, so `max` alone does not block a future date.
   const futureError = "Date cannot be in the future";
   const datesSet =
@@ -154,7 +192,12 @@ export function SaleDrawer({
   }
 
   function save() {
-    const { cash, bank } = splitValues(money);
+    const { cash, bank } = toSend(money, returnText);
+    // An edit also sends 0 + 0 for a return that became nothing.
+    const returns = (sale ? investorReturns : paidReturns).map((r) => ({
+      party_id: r.partyId,
+      ...toSend(r.split, r.total),
+    }));
     const input = {
       car_id: carId,
       sale_price: price!,
@@ -163,6 +206,7 @@ export function SaleDrawer({
       shares: built?.shares ?? [],
       cash,
       bank,
+      returns,
     };
     return run(() => (sale ? editSale({ ...input, entry_date: entryDate }) : recordSale(input)));
   }
@@ -195,12 +239,10 @@ export function SaleDrawer({
               .join(", ")}.${
               companyReturn === 0
                 ? ""
-                : ` ${returnLabel} ${formatINR(Math.abs(companyReturn))} (${
-                    splitValues(money).cash === null
-                      ? "all cash"
-                      : `cash ${formatINR(splitValues(money).cash!)}, bank ${formatINR(splitValues(money).bank!)}`
-                  }).`
-            }${
+                : ` ${returnLabel} ${formatINR(Math.abs(companyReturn))} (${describeSplit(money)}).`
+            }${paidReturns
+              .map((r) => ` ${r.label} ${formatINR(r.total)} (${describeSplit(r.split)}).`)
+              .join("")}${
               sale && entryDate
                 ? ` Changed shares are reversed and posted again, dated ${formatDate(entryDate)}.`
                 : ""
@@ -290,9 +332,25 @@ export function SaleDrawer({
 
       {companyReturn !== 0 && (
         <Section title={`${returnLabel} ${formatINR(Math.abs(companyReturn))}`}>
-          <CashBankSplit total={returnText} value={split} onChange={setSplit} />
+          <CashBankSplit
+            legend="Company cash and bank split"
+            total={returnText}
+            value={split}
+            onChange={setSplit}
+          />
         </Section>
       )}
+
+      {paidReturns.map((r) => (
+        <Section key={r.partyId} title={`${r.label} ${formatINR(r.total)}`}>
+          <CashBankSplit
+            legend={`${r.label}: cash and bank split`}
+            total={r.total}
+            value={r.split}
+            onChange={(next) => setInvestorSplits({ ...investorSplits, [r.partyId]: next })}
+          />
+        </Section>
+      ))}
 
       {preview?.errors.map((message) => (
         <Alert key={message} tone="danger">

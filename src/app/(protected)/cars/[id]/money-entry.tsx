@@ -27,14 +27,17 @@ export function PartyField({
   company: Party;
   investors: InvestorFreeBalance[];
 }) {
-  const free = investors.find((inv) => inv.party_id === value)?.free_balance;
+  const investor = investors.find((inv) => inv.party_id === value);
 
   return (
     <SelectField
       label={label}
       value={value}
       onValueChange={onChange}
-      hint={free === undefined ? undefined : `Free balance ${formatINR(free)}`}
+      hint={
+        investor &&
+        `Free balance ${formatINR(investor.free_balance)} (cash ${formatINR(investor.cash)}, bank ${formatINR(investor.bank)})`
+      }
       options={[
         { value: company.id, label: `${company.name} (company)` },
         ...investors.map((inv) => ({ value: inv.party_id, label: inv.party_name })),

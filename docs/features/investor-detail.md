@@ -3,13 +3,14 @@
 **Files:** `src/app/(protected)/investors/[id]/{page,investor-detail}.tsx`, `investors/money-movement-drawer.tsx`, `src/server/investors/{actions,service}.ts`
 
 ## Today
-Name and phone, tiles (total capital, in cars, free, net value, deposited, withdrawn, profit, loss, and a full-width net return tile shown when deposited > 0), negative balance warning, Deposit and Withdraw drawers with date and note, history with car reg no. Withdraw is checked against the free balance and confirmed in a dialog naming the amount. Profit, loss and net return have a corner badge with the % of deposited.
+Name and phone, tiles (total capital, in cars, free, net value, cash available, bank available (warning tone below 0), deposited, withdrawn, profit, loss, and a double-width net return tile shown when deposited > 0), negative balance warning, Deposit and Withdraw drawers with date and note, history with car reg no., the cash and bank split of deposits and withdrawals, and transfers with their direction and moved amount. Deposit, withdrawal and payout take a Cash + Bank split (left empty = all cash). Transfer (disabled when cash and bank are both 0 or less) moves money between the two. Withdraw is checked against the free balance and confirmed in a dialog naming the amount. Profit, loss and net return have a corner badge with the % of deposited.
 
 ## Data
-MongoDB via `src/server/investors`: `investor`, `position`, `history` (page, through `ownerRead`), `recordInvestorDeposit` and `recordInvestorWithdrawal` actions. The drawer is also used by `/statements` for payouts.
+MongoDB via `src/server/investors`: `investor`, `position`, `history` (page, through `ownerRead`), `recordInvestorDeposit`, `recordInvestorWithdrawal` and `recordInvestorTransfer` actions. The drawer is also used by `/statements` for payouts.
 
 ## Rules
 - Withdraw at most the free balance (row locked). Deposit any positive amount.
+- Cash + bank = free balance. A withdrawal or payout cannot take more than an account holds, and the confirm dialog names cash and bank.
 - Ledger is append-only.
 
 ## Known issues
@@ -24,3 +25,4 @@ MongoDB via `src/server/investors`: `investor`, `position`, `history` (page, thr
 - 2026-12-22: percentages are corner badges; "Total earnings" and "Total loss" removed; net return moved into the main grid. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: tiles and history checked in a browser on MongoDB.
+- 2026-12-24: cash and bank tiles, split on money movements, Transfer, split in history. Checked in a browser on a local test database.

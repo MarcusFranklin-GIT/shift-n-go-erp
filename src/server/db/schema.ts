@@ -122,6 +122,55 @@ const capitalReasonCheck: Rule = {
   },
 };
 
+/** `cash_amount` is the cash part of `amount`; absent = 0. Only investor money has one. */
+const ledgerCash: Rule = { $ifNull: ["$cash_amount", 0] };
+const ledgerCashCheck: Rule = {
+  $switch: {
+    branches: [
+      {
+        case: { $eq: ["$type", "transfer"] },
+        then: { $and: [{ $eq: ["$amount", 0] }, { $ne: [ledgerCash, 0] }] },
+      },
+      {
+        case: { $in: ["$type", ["deposit", "withdrawal"]] },
+        then: {
+          $and: [
+            { $gte: [ledgerCash, { $min: [0, "$amount"] }] },
+            { $lte: [ledgerCash, { $max: [0, "$amount"] }] },
+          ],
+        },
+      },
+    ],
+    default: { $eq: [ledgerCash, 0] },
+  },
+};
+
+/** What each investor got back (signed) from a sale, as cash and bank. */
+const investorReturns: Rule = {
+  bsonType: "array",
+  items: {
+    bsonType: "object",
+    additionalProperties: false,
+    required: ["party_id", "cash", "bank"],
+    properties: { party_id: uuid, cash: money(), bank: money() },
+  },
+};
+const opposite = (a: "$gt" | "$lt", b: "$gt" | "$lt"): Rule => ({
+  $and: [{ [a]: ["$$row.cash", 0] }, { [b]: ["$$row.bank", 0] }],
+});
+/** The cash and bank of one investor never point opposite ways. */
+const returnSignsCheck: Rule = {
+  $allElementsTrue: [
+    {
+      $map: {
+        input: { $ifNull: ["$investor_returns", []] },
+        as: "row",
+        in: { $not: [{ $or: [opposite("$gt", "$lt"), opposite("$lt", "$gt")] }] },
+      },
+    },
+  ],
+};
+
 const psSoldCheck: Rule = {
   $cond: [
     { $eq: ["$status", "Sold"] },
@@ -264,7 +313,10 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         entry_date: nullable(day),
         ...stamps,
       },
-      { checks: [bothOrNeither("return_cash", "return_bank")] }
+      {
+        checks: [bothOrNeither("return_cash", "return_bank"), returnSignsCheck],
+        optional: { investor_returns: investorReturns },
+      }
     ),
     indexes: [
       index(
@@ -286,27 +338,31 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
   },
   ledger_entries: {
     access: "append",
-    validator: strict({
-      party_id: uuid,
-      car_id: uuidOrNull,
-      type: oneOf(
-        "capital_in",
-        "capital_return",
-        "profit_share",
-        "loss_share",
-        "loss_absorbed",
-        "payout",
-        "reinvest",
-        "confidential",
-        "deposit",
-        "withdrawal"
-      ),
-      amount: money(),
-      date: day,
-      ref: textOrNull,
-      line_no: int(0), // order of rows written by one transaction
-      ...stamps,
-    }),
+    validator: strict(
+      {
+        party_id: uuid,
+        car_id: uuidOrNull,
+        type: oneOf(
+          "capital_in",
+          "capital_return",
+          "profit_share",
+          "loss_share",
+          "loss_absorbed",
+          "payout",
+          "reinvest",
+          "confidential",
+          "deposit",
+          "withdrawal",
+          "transfer"
+        ),
+        amount: money(),
+        date: day,
+        ref: textOrNull,
+        line_no: int(0), // order of rows written by one transaction
+        ...stamps,
+      },
+      { optional: { cash_amount: money() }, checks: [ledgerCashCheck] }
+    ),
     indexes: [
       index({ party_id: 1, date: 1, created_at: 1 }),
       index({ car_id: 1 }),

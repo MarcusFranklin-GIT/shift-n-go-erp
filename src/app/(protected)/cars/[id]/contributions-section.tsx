@@ -19,7 +19,14 @@ import { ListCard } from "@/components/app/list-card";
 import { Money } from "@/components/app/money";
 import { Section } from "@/components/app/section";
 import { useAction } from "@/components/app/use-action";
-import { CashBankSplit, EMPTY_SPLIT, splitError, splitFrom, splitValues } from "@/components/cash-bank-split";
+import {
+  CashBankSplit,
+  EMPTY_SPLIT,
+  editSplit,
+  splitError,
+  splitFrom,
+  splitValues,
+} from "@/components/cash-bank-split";
 import { PartyField, RowActions, type CarParties } from "./money-entry";
 
 export function ContributionsSection({
@@ -118,24 +125,20 @@ function ContributionDrawer({
   const [date, setDate] = useState(() => todayIST());
   const [submitted, setSubmitted] = useState(false);
   const { run, pending, error } = useAction({ onSuccess: () => onOpenChange(false) });
-  // Only company money is split. An all-cash row starts empty, so it follows the amount.
+  // An all-cash row starts empty, so it follows the amount.
   const [split, setSplit] = useState(() =>
     Number(editing?.bank_amount) > 0 ? splitFrom(editing?.cash_amount, editing?.bank_amount) : EMPTY_SPLIT,
   );
-  const isCompany = (editing?.party_id ?? partyId) === company.id;
+  // Only a new entry is checked here: an edit already holds part of the investor's money.
+  const available = editing ? undefined : investors.find((inv) => inv.party_id === partyId);
   const amountMessage = amountError(amount);
 
   async function submit() {
     setSubmitted(true);
     if (amountMessage || (!editing && !date)) return;
-    if (isCompany && splitError(split, amount)) return;
-    const { cash, bank } = splitValues(split);
+    if (splitError(split, amount, available)) return;
     // On an edit, an emptied split means all cash, not "keep the stored one".
-    const money = !isCompany
-      ? {}
-      : editing && cash === null
-        ? { cash: amount, bank: "0" }
-        : { cash, bank };
+    const money = splitValues(editing ? editSplit(split, amount) : split);
     await run(() =>
       editing
         ? updateCarContribution({ id: editing.id, amount, ...money })
@@ -158,7 +161,10 @@ function ContributionDrawer({
         <PartyField
           label="Party"
           value={partyId}
-          onChange={setPartyId}
+          onChange={(next) => {
+            setPartyId(next);
+            setSplit(EMPTY_SPLIT);
+          }}
           company={company}
           investors={investors}
         />
@@ -177,7 +183,7 @@ function ContributionDrawer({
           onChange={(e) => setDate(e.target.value)}
         />
       )}
-      {isCompany && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
+      <CashBankSplit total={amount} value={split} onChange={setSplit} available={available} />
     </FormDrawer>
   );
 }

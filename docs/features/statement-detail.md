@@ -13,6 +13,7 @@ MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveSta
 - Edits to old sales are dated after every approved period of the affected investors, so they appear as reversal and new lines in a later statement.
 - A statement whose period ends after today (IST) cannot be approved (W16).
 - No confidential profit.
+- Transfers between cash and bank are not shown as lines, in drafts or approved statements.
 - Approval locks the investor (not company capital); rows of one date keep ledger order.
 
 ## Known issues
@@ -26,3 +27,4 @@ MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveSta
 - 2026-12-14: drafts now include the opening balance; reversal rows labelled.
 - 2026-12-22: statement service ported to MongoDB (step 12); `statement_lines.line_no` added.
 - 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.
+- 2026-12-24: transfer rows left out of draft and approved lines. Not yet checked in a browser.

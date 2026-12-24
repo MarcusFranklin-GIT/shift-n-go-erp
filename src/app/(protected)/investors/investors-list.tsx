@@ -5,9 +5,16 @@ import { Plus } from "lucide-react";
 import { createInvestor } from "@/server/investors/actions";
 import type { InvestorPosition, InvestorTotals } from "@/lib/types";
 import { toRupeeString } from "@/lib/format";
-import { amountError } from "@/lib/paise";
+import { amountError, toPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { Button } from "@/components/ui/button";
+import {
+  CashBankSplit,
+  EMPTY_SPLIT,
+  splitError,
+  splitValues,
+  type Split,
+} from "@/components/cash-bank-split";
 import { DataTable } from "@/components/app/data-table";
 import { FormDrawer } from "@/components/app/form-drawer";
 import { MoneyField, TextField } from "@/components/app/form-field";
@@ -112,6 +119,18 @@ export function InvestorsList({
             ),
           },
           {
+            key: "cash",
+            header: "Cash available",
+            align: "right",
+            cell: (row) => <Money amount={row.cash} />,
+          },
+          {
+            key: "bank",
+            header: "Bank available",
+            align: "right",
+            cell: (row) => <Money amount={row.bank} />,
+          },
+          {
             key: "free",
             header: "Free balance",
             align: "right",
@@ -149,15 +168,18 @@ function AddInvestorDrawer({
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [initial, setInitial] = useState("");
+  const [split, setSplit] = useState<Split>(EMPTY_SPLIT);
   const [submitted, setSubmitted] = useState(false);
   const { run, pending, error } = useAction({ onSuccess: () => onOpenChange(false) });
   // Blank or zero means no opening deposit.
   const initialValue = initial.trim() === "" ? "0" : toRupeeString(initial);
   const initialError = initialValue === null ? amountError(initial) : undefined;
+  const hasInitial = initialValue !== null && toPaise(initialValue) > 0;
 
   async function submit() {
     setSubmitted(true);
     if (!name.trim() || initialError) return;
+    if (hasInitial && splitError(split, initialValue)) return;
     await run(() =>
       createInvestor({
         name,
@@ -165,6 +187,7 @@ function AddInvestorDrawer({
         notes,
         initial: initialValue ?? "",
         date: todayIST(),
+        ...splitValues(hasInitial ? split : EMPTY_SPLIT),
       }),
     );
   }
@@ -194,6 +217,7 @@ function AddInvestorDrawer({
         error={submitted ? initialError : undefined}
         onChange={(e) => setInitial(e.target.value)}
       />
+      {hasInitial && <CashBankSplit total={initialValue} value={split} onChange={setSplit} />}
     </FormDrawer>
   );
 }

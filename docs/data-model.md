@@ -11,6 +11,7 @@ The source of truth is `src/server/db/schema.ts`: every collection has its index
 - **Ledger** (`ledger_entries`) holds every change to a party's capital. Insert only: corrections are reversing rows.
 - **Money in cars** is not a ledger row. It is derived from contributions and expenses of unsold cars.
 - Investor numbers are derived, never stored: total capital = sum of the ledger; free = total - in cars.
+- Investor cash = sum of `ledger_entries.cash_amount` - cash of live contributions and expenses on unsold cars (removed cars count as neither) + `investor_returns.cash` of live sales. Bank = free - cash. Missing or null `cash_amount` counts as 0, so old rows are bank. Existing investor money stays bank until moved with a transfer.
 - **Company capital available** (free balance) = sum of `capital_entries` + active confidential profits, never below 0. Cash + Bank = free balance; neither goes below 0.
 - Confidential profit lives only in `confidential_profits`.
 
@@ -38,7 +39,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `cars` | Stock cars | kind, reg_no, make, model, year, purchase_price, listed_price, status, purchased_on | write |
 | `car_contributions` | Money a party put into a car | car_id, party_id, amount, cash_amount, bank_amount, date | write |
 | `car_expenses` | Repairs and other costs | car_id, paid_by_party_id, category, amount, split, date, note | write |
-| `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date | write |
+| `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date, investor_returns (optional: party_id, cash, bank) | write |
 | `car_sale_shares` | Typed share per party per sale version | sale_id, party_id, amount, version | append |
 | `ledger_entries` | Investor and company ledger | party_id, car_id, type, amount, date, ref, line_no | append |
 | `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals | write |

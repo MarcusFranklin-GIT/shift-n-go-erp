@@ -38,7 +38,7 @@ export interface CarInput {
   purchased_on?: string | null;
 }
 
-/** `cash` and `bank` count for the company only. */
+/** `cash` and `bank` split the amount; absent = all cash. */
 export interface FundingInput extends Split {
   party_id: string;
   amount: number;
@@ -131,6 +131,15 @@ async function checkFree(tx: Tx, party: Row, extra: number) {
   }
 }
 
+/** An investor's balances before a write, or null for the company. Lock the party first. */
+const accountsBefore = async (tx: Tx, party: Row) =>
+  party.kind === "investor" ? investors.accounts(tx, party._id) : null;
+
+/** After the write: neither account of an investor may be taken below 0. */
+async function checkAfter(tx: Tx, party: Row, before: investors.Accounts | null) {
+  if (before) await investors.checkAccounts(tx, party, before);
+}
+
 /** Returns the new car's id. */
 export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Promise<string> {
   const price = car.purchase_price;
@@ -141,6 +150,7 @@ export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Pr
   let total = 0;
   let hasInvestor = false;
   const listed = new Set<string>();
+  const held: [Row, investors.Accounts | null][] = [];
   for (const row of funding) {
     positive(row.amount, "each funding amount must be positive");
     const party = await live(tx, "parties", row.party_id);
@@ -151,6 +161,7 @@ export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Pr
     }
     listed.add(row.party_id);
     await checkFree(tx, party, row.amount);
+    held.push([party, await accountsBefore(tx, party)]);
     total += row.amount;
   }
   if (total !== price) {
@@ -180,6 +191,7 @@ export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Pr
       bank_amount: dbPaise(row.bank),
     });
   }
+  for (const [party, before] of held) await checkAfter(tx, party, before);
   return _id;
 }
 
@@ -211,6 +223,7 @@ export async function addContribution(tx: Tx, input: ContributionInput): Promise
   positive(amount);
   const car = await openCar(tx, car_id, "contribution");
   const party = await takeMoney(tx, party_id, amount);
+  const before = await accountsBefore(tx, party);
 
   const { _id } = await insert(tx, "car_contributions", {
     car_id,
@@ -220,6 +233,7 @@ export async function addContribution(tx: Tx, input: ContributionInput): Promise
     cash_amount: dbPaise(input.cash),
     bank_amount: dbPaise(input.bank),
   });
+  await checkAfter(tx, party, before);
   await markInvestorFunded(tx, car, party);
   return _id;
 }
@@ -233,6 +247,7 @@ export async function addExpense(tx: Tx, input: ExpenseInput): Promise<string> {
   if (!category) throw new UserError("category is required");
   const car = await openCar(tx, car_id, "expense");
   const party = await takeMoney(tx, paid_by_party_id, amount);
+  const before = await accountsBefore(tx, party);
 
   const { _id } = await insert(tx, "car_expenses", {
     car_id,
@@ -244,6 +259,7 @@ export async function addExpense(tx: Tx, input: ExpenseInput): Promise<string> {
     cash_amount: dbPaise(input.cash),
     bank_amount: dbPaise(input.bank),
   });
+  await checkAfter(tx, party, before);
   await markInvestorFunded(tx, car, party);
   return _id;
 }
@@ -265,21 +281,28 @@ async function openRow(tx: Tx, collection: FundingRows, id: string, blocked: str
   return { row, car };
 }
 
-/** The amount and split of an edit: only the increase needs to be free. */
+/**
+ * The amount and split of an edit: only the increase needs to be free. Also returns the
+ * party and its balances before the write.
+ */
 async function changedMoney(
   tx: Tx,
   partyId: string,
   stored: number,
   { amount, cash, bank }: ContributionUpdate | ExpenseUpdate
-): Promise<Document> {
+) {
   await lock(tx, { parties: [partyId] });
   const party = await live(tx, "parties", partyId);
   if (amount > stored) await checkFree(tx, party, amount - stored);
+  const before = await accountsBefore(tx, party);
 
   // A typed split is always checked; none keeps the stored one.
-  if (cash == null && bank == null) return { amount: toDbPaise(amount) };
-  if (party.kind === "company") split(amount, { cash, bank });
-  return { amount: toDbPaise(amount), cash_amount: dbPaise(cash), bank_amount: dbPaise(bank) };
+  let money: Document = { amount: toDbPaise(amount) };
+  if (cash != null || bank != null) {
+    split(amount, { cash, bank });
+    money = { ...money, cash_amount: dbPaise(cash), bank_amount: dbPaise(bank) };
+  }
+  return { money, party, before };
 }
 
 export async function updateContribution(tx: Tx, input: ContributionUpdate): Promise<void> {
@@ -291,8 +314,9 @@ export async function updateContribution(tx: Tx, input: ContributionUpdate): Pro
     input.id,
     "cannot modify contribution on a sold car"
   );
-  const money = await changedMoney(tx, row.party_id, row.amount, input);
+  const { money, party, before } = await changedMoney(tx, row.party_id, row.amount, input);
   await update(tx, "car_contributions", input.id, money);
+  await checkAfter(tx, party, before);
 }
 
 export async function updateExpense(tx: Tx, input: ExpenseUpdate): Promise<void> {
@@ -304,12 +328,18 @@ export async function updateExpense(tx: Tx, input: ExpenseUpdate): Promise<void>
     input.id,
     "cannot modify expense on a sold car"
   );
-  const money = await changedMoney(tx, row.paid_by_party_id, row.amount, input);
+  const { money, party, before } = await changedMoney(
+    tx,
+    row.paid_by_party_id,
+    row.amount,
+    input
+  );
   await update(tx, "car_expenses", input.id, {
     ...money,
     category: input.category ?? row.category,
     note: input.note ?? null,
   });
+  await checkAfter(tx, party, before);
 }
 
 /** Whether a live contribution or expense of this car is an investor's. */
@@ -424,17 +454,20 @@ const toCar = (row: Row): Car => ({
   deleted_at: null,
 });
 
-/** The fields contributions and expenses share. */
-const moneyFields = (row: Row) => ({
-  id: row._id,
-  car_id: row.car_id,
-  amount: toRupees(row.amount),
-  cash_amount: rupeesOrNull(row.cash_amount),
-  bank_amount: rupeesOrNull(row.bank_amount),
-  date: row.date,
-  created_at: row.created_at.toISOString(),
-  deleted_at: null,
-});
+/** The fields contributions and expenses share. An investor row without a split is bank. */
+function moneyFields(row: Row, investor: boolean) {
+  const unsplit = investor && row.cash_amount == null && row.bank_amount == null;
+  return {
+    id: row._id,
+    car_id: row.car_id,
+    amount: toRupees(row.amount),
+    cash_amount: unsplit ? 0 : rupeesOrNull(row.cash_amount),
+    bank_amount: rupeesOrNull(unsplit ? row.amount : row.bank_amount),
+    date: row.date,
+    created_at: row.created_at.toISOString(),
+    deleted_at: null,
+  };
+}
 
 /** Live cars, newest first. */
 export async function list({ db, session }: Reader): Promise<Car[]> {
@@ -452,8 +485,37 @@ export async function addCarData(reader: Reader): Promise<AddCarData> {
   return { company: { id: _id, name }, investors: await investors.freeBalances(reader) };
 }
 
+/**
+ * What each investor with money in a sold car got back, signed paise: capital plus the
+ * sale's shares. `cash` is what the sale stores (none on an old sale), `bank` the rest.
+ */
+export async function saleReturns(reader: Reader, sale: Document & { _id: string }) {
+  const { db, session } = reader;
+  const posted = await db
+    .collection("ledger_entries")
+    .find({ car_id: sale.car_id, ref: sale._id, deleted_at: null }, { session })
+    .toArray();
+  const stored = new Map<string, number>(
+    ((sale.investor_returns ?? []) as { party_id: string; cash: number }[]).map((row) => [
+      row.party_id,
+      row.cash,
+    ])
+  );
+
+  return (await capitalRows(reader, sale.car_id))
+    .filter(({ party }) => party.kind === "investor")
+    .map(({ party, contributions, expenses }) => {
+      const amount = posted
+        .filter((row) => row.party_id === party._id)
+        .reduce((sum, row) => sum + row.amount, contributions + expenses);
+      const cash = stored.get(party._id) ?? 0;
+      return { party_id: party._id, amount, cash, bank: amount - cash };
+    });
+}
+
 /** The live sale of a car and the shares of its current version. */
-async function saleOf({ db, session }: Reader, carId: string) {
+async function saleOf(reader: Reader, carId: string) {
+  const { db, session } = reader;
   const row = await db
     .collection<Row>("car_sales")
     .findOne({ car_id: carId, deleted_at: null }, { session });
@@ -471,6 +533,11 @@ async function saleOf({ db, session }: Reader, carId: string) {
     buyer: row.buyer,
     return_cash: rupeesOrNull(row.return_cash),
     return_bank: rupeesOrNull(row.return_bank),
+    investor_returns: (await saleReturns(reader, row)).map(({ party_id, cash, bank }) => ({
+      party_id,
+      cash: toRupees(cash),
+      bank: toRupees(bank),
+    })),
     version: row.version,
     entry_date: row.entry_date,
     created_at: row.created_at.toISOString(),
@@ -500,9 +567,12 @@ export async function carPage(reader: Reader, carId: string): Promise<CarPageDat
 
   return {
     car: toCar(car),
-    contributions: contributions.map((row) => ({ ...moneyFields(row), party_id: row.party_id })),
+    contributions: contributions.map((row) => ({
+      ...moneyFields(row, row.party_id !== owner._id),
+      party_id: row.party_id,
+    })),
     expenses: expenses.map((row) => ({
-      ...moneyFields(row),
+      ...moneyFields(row, row.paid_by_party_id !== owner._id),
       paid_by_party_id: row.paid_by_party_id,
       category: row.category,
       note: row.note,

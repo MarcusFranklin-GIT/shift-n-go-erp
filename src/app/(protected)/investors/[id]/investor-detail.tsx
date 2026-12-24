@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { ArrowLeftRight, Minus, Plus } from "lucide-react";
+import { recordInvestorTransfer } from "@/server/investors/actions";
 import type { InvestorPosition, LedgerEntry, Party } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { ledgerLabel, ledgerNote } from "@/lib/ledger";
 import { rupeeDiff } from "@/lib/paise";
 import { Button } from "@/components/ui/button";
+import { TransferDrawer } from "@/components/cash-bank-transfer";
 import { Alert } from "@/components/app/alert";
 import { DataTable } from "@/components/app/data-table";
 import { Money } from "@/components/app/money";
@@ -14,6 +16,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { PercentBadge } from "@/components/app/percent-badge";
 import { Section } from "@/components/app/section";
 import { StatCard } from "@/components/app/stat-card";
+import { useDialog } from "@/components/app/use-dialog";
 import { MoneyMovementDrawer } from "../money-movement-drawer";
 
 export type HistoryEntry = LedgerEntry & { cars: { reg_no: string | null } | null };
@@ -33,6 +36,9 @@ export function InvestorDetail({
   const free = Number(position.free_balance);
   const deposited = Number(position.deposited);
   const netReturn = rupeeDiff(position.profit, position.loss);
+  const { cash, bank } = position;
+  // The item is a fresh key per opening, so the form starts empty.
+  const transfer = useDialog<number>();
 
   function openForm(next: "deposit" | "withdrawal") {
     setKind(next);
@@ -63,6 +69,15 @@ export function InvestorDetail({
               <Minus />
               Withdraw
             </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={cash <= 0 && bank <= 0}
+              onClick={() => transfer.show(Date.now())}
+            >
+              <ArrowLeftRight />
+              Transfer
+            </Button>
           </>
         }
       />
@@ -82,6 +97,16 @@ export function InvestorDetail({
           value={<Money amount={free} />}
         />
         <StatCard label="Net value" value={<Money amount={position.net_value} />} />
+        <StatCard
+          label="Cash available"
+          tone={cash < 0 ? "warning" : undefined}
+          value={<Money amount={cash} />}
+        />
+        <StatCard
+          label="Bank available"
+          tone={bank < 0 ? "warning" : undefined}
+          value={<Money amount={bank} />}
+        />
         <StatCard label="Deposited" value={<Money amount={position.deposited} />} />
         <StatCard label="Withdrawn" value={<Money amount={position.withdrawn} />} />
         <StatCard
@@ -108,7 +133,7 @@ export function InvestorDetail({
                 tone={netReturn >= 0 ? "success" : "danger"}
               />
             }
-            className="col-span-2 lg:col-span-4"
+            className="col-span-2"
           />
         )}
       </div>
@@ -120,7 +145,7 @@ export function InvestorDetail({
           getRowKey={(entry) => entry.id}
           emptyMessage="No transactions yet."
           columns={[
-            { key: "type", header: "Type", cell: (e) => ledgerLabel(e.type, e.amount) },
+            { key: "type", header: "Type", cell: (e) => ledgerLabel(e.type, e.amount, e.cash_amount) },
             {
               key: "note",
               header: "Car or note",
@@ -133,7 +158,31 @@ export function InvestorDetail({
               header: "Amount",
               align: "right",
               mobile: "value",
-              cell: (e) => <Money amount={e.amount} sign />,
+              // A transfer's amount is 0; show what it moved.
+              cell: (e) =>
+                e.type === "transfer" ? (
+                  <Money amount={Math.abs(Number(e.cash_amount))} />
+                ) : (
+                  <Money amount={e.amount} sign />
+                ),
+            },
+            {
+              key: "split",
+              header: "Cash / bank",
+              align: "right",
+              cell: (e) =>
+                e.type === "transfer" || e.cash_amount == null || e.bank_amount == null ? (
+                  "—"
+                ) : (
+                  <span className="inline-flex flex-col lg:items-end">
+                    <span>
+                      Cash <Money amount={e.cash_amount} sign />
+                    </span>
+                    <span>
+                      Bank <Money amount={e.bank_amount} sign />
+                    </span>
+                  </span>
+                ),
             },
           ]}
         />
@@ -144,7 +193,15 @@ export function InvestorDetail({
         open={open}
         onOpenChange={setOpen}
         kind={kind}
-        investors={[{ party_id: party.id, party_name: party.name, free_balance: free }]}
+        investors={[{ party_id: party.id, party_name: party.name, free_balance: free, cash, bank }]}
+      />
+      <TransferDrawer
+        key={`transfer-${transfer.item}`}
+        open={transfer.open}
+        onOpenChange={transfer.onOpenChange}
+        onDone={transfer.close}
+        write={(values) => recordInvestorTransfer({ ...values, party_id: party.id })}
+        available={{ cash, bank }}
       />
     </div>
   );

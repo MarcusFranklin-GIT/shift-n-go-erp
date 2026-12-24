@@ -235,8 +235,8 @@ describe("create car", () => {
   it("W1: the whole free balance can be used; then Ravi leaves the dropdown", async () => {
     const { ravi, meena } = await w1();
     expect((await addCarData({ db })).investors).toEqual([
-      { party_id: meena, party_name: "Meena", free_balance: 100000 },
-      { party_id: ravi, party_name: "Ravi", free_balance: 300000 },
+      { party_id: meena, party_name: "Meena", free_balance: 100000, cash: 100000, bank: 0 },
+      { party_id: ravi, party_name: "Ravi", free_balance: 300000, cash: 300000, bank: 0 },
     ]);
 
     await newCar("KA-02", 300000, [by(ravi, 300000)]);
@@ -244,7 +244,9 @@ describe("create car", () => {
     expect(await free(ravi)).toBe(0);
     expect(await addCarData({ db })).toEqual({
       company: { id: company, name: companyName },
-      investors: [{ party_id: meena, party_name: "Meena", free_balance: 100000 }],
+      investors: [
+        { party_id: meena, party_name: "Meena", free_balance: 100000, cash: 100000, bank: 0 },
+      ],
     });
   });
 
@@ -325,7 +327,7 @@ describe("company money", () => {
     expect(last).toMatchObject({ entry_date: "2025-01-18", link_path: `/cars/${ka01}` });
   });
 
-  it("B3: company split 50,000 cash + 1,50,000 bank; Ravi's money has no split", async () => {
+  it("B3: company split 50,000 cash + 1,50,000 bank; Ravi's split is stored, not logged", async () => {
     await seedCapital(1_000_000, { cash: 400000, bank: 600000 });
     const ravi = await investor("Ravi", 500000);
 
@@ -349,20 +351,26 @@ describe("company money", () => {
     ).toMatchObject({ cash_amount: r(50000), bank_amount: r(150000) });
     expect(
       await db.collection("car_expenses").findOne({ car_id: ka01, paid_by_party_id: ravi })
-    ).toMatchObject({ cash_amount: null, bank_amount: null });
+    ).toMatchObject({ cash_amount: r(5000), bank_amount: 0 });
   });
 
-  it("B11: cash and bank sent with investor money are cleared and log nothing", async () => {
+  it("B11: investor money keeps its split and logs nothing", async () => {
     await seedCapital();
     const ravi = await investor("Ravi", 500000);
-    const car = await newCar("KA-01", 100000, [by(ravi, 100000, { cash: r(1), bank: r(2) })]);
+    await expect(
+      newCar("KA-01", 100000, [by(ravi, 100000, { cash: r(1), bank: r(2) })])
+    ).rejects.toThrow("Cash ₹1 + bank ₹2 must equal ₹1,00,000.");
+    expect(await count("cars")).toBe(0);
+    const car = await newCar("KA-01", 100000, [by(ravi, 100000)]);
     await fund(car, ravi, 50000, { cash: r(50000), bank: 0 });
 
     const rows = await db.collection("car_contributions").find({ car_id: car }).toArray();
-    expect(rows.map((row) => [row.cash_amount, row.bank_amount])).toEqual([
-      [null, null],
-      [null, null],
-    ]);
+    expect(rows.map((row) => [row.amount, row.cash_amount, row.bank_amount]).sort()).toEqual(
+      [
+        [r(100000), r(100000), 0],
+        [r(50000), r(50000), 0],
+      ].sort()
+    );
     expect(await count("capital_entries")).toBe(1);
   });
 
@@ -700,15 +708,15 @@ describe("capital summary, list and car page", () => {
       date: "2025-01-15",
     });
     expect(page.expenses.map((row) => [row.category, row.amount, row.cash_amount])).toEqual([
-      ["RTO", 5000, null],
+      ["RTO", 5000, 5000],
       ["Repairs", 15000, 15000],
     ]);
     expect(page.capitalSummary.map((row) => row.total_capital)).toEqual([215000, 205000]);
     expect(page.totalCost).toBe(420000);
     expect(page.company).toMatchObject({ id: company, kind: "company", name: companyName });
     expect(page.investors).toEqual([
-      { party_id: meena, party_name: "Meena", free_balance: 100000 },
-      { party_id: ravi, party_name: "Ravi", free_balance: 295000 },
+      { party_id: meena, party_name: "Meena", free_balance: 100000, cash: 100000, bank: 0 },
+      { party_id: ravi, party_name: "Ravi", free_balance: 295000, cash: 295000, bank: 0 },
     ]);
     expect(page.sale).toBeNull();
     expect(page.saleShares).toEqual([]);

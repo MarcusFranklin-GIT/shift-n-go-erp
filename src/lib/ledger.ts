@@ -8,10 +8,21 @@ export const LEDGER_TYPE_LABELS: Record<string, string> = {
   capital_return: "Capital return",
   payout: "Payout",
   reinvest: "Reinvest",
+  transfer: "Transfer",
 };
 
-/** A sale edit reverses the old share with an opposite-signed row; name it as such. */
-export function ledgerLabel(type: string, amount: number | string): string {
+/**
+ * A sale edit reverses the old share with an opposite-signed row; name it as such.
+ * A transfer has amount 0, so its direction comes from `cash`, the cash it moved.
+ */
+export function ledgerLabel(
+  type: string,
+  amount: number | string,
+  cash?: number | string | null,
+): string {
+  if (type === "transfer" && cash != null) {
+    return Number(cash) < 0 ? "Transfer: cash to bank" : "Transfer: bank to cash";
+  }
   const label = LEDGER_TYPE_LABELS[type] ?? type;
   const n = Number(amount);
   const reversed =
@@ -24,7 +35,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Readable text for a ledger ref or statement line description; hides ids and defaults. */
 export function ledgerNote(ref: string | null | undefined): string | null {
-  if (!ref || ref === "deposit" || ref === "withdrawal" || UUID.test(ref)) return null;
+  if (!ref || ref === "deposit" || ref === "withdrawal" || ref === "transfer") return null;
+  if (UUID.test(ref)) return null;
   if (ref === "initial_deposit") return "Initial investment";
   if (ref === "manual_payout") return "Payout";
   return ref;

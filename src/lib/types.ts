@@ -125,6 +125,8 @@ export interface CarSale {
   buyer: string | null;
   return_cash: number | null;
   return_bank: number | null;
+  /** Every investor with money in the car; signed, negative = paid. */
+  investor_returns: { party_id: string; cash: number; bank: number }[];
   version: number;
   entry_date: string | null;
   created_at: string;
@@ -141,7 +143,8 @@ export type LedgerEntryType =
   | "reinvest"
   | "confidential"
   | "deposit"
-  | "withdrawal";
+  | "withdrawal"
+  | "transfer";
 
 export interface LedgerEntry {
   id: string;
@@ -149,6 +152,9 @@ export interface LedgerEntry {
   car_id: string | null;
   type: LedgerEntryType;
   amount: number;
+  /** Deposits, withdrawals and transfers only; signed. */
+  cash_amount: number | null;
+  bank_amount: number | null;
   date: string;
   ref: string | null;
   created_at: string;
@@ -171,6 +177,8 @@ export interface SalePreview {
   errors: string[];
   warnings: string[];
   company_return: number;
+  /** Signed, negative = the investor pays. */
+  investor_returns: { party_id: string; party_name: string; amount: number }[];
 }
 
 export interface SalePreviewParty {
@@ -251,6 +259,9 @@ export interface InvestorPosition {
   in_cars: number;
   free_balance: number;
   net_value: number;
+  /** Cash + bank = free balance. */
+  cash: number;
+  bank: number;
 }
 
 /** Totals over all live investors. */
@@ -265,6 +276,8 @@ export interface InvestorFreeBalance {
   party_id: string;
   party_name: string;
   free_balance: number;
+  cash: number;
+  bank: number;
 }
 
 export interface DashboardSummary {

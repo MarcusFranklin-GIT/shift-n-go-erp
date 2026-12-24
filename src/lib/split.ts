@@ -1,4 +1,4 @@
-/** Cash + Bank split of one company money movement. */
+/** Cash + Bank split of one money movement. */
 import { toRupeeString } from "./format";
 import { formatPaise, toPaise, typedPaise } from "./paise";
 
@@ -31,14 +31,51 @@ export function splitValues(split: Split): { cash: string | null; bank: string |
   return cash === null || bank === null ? { cash: "0", bank: "0" } : { cash, bank };
 }
 
-/** Why a typed split cannot be saved for `total`, or undefined. */
-export function splitError(split: Split, total: string): string | undefined {
-  if (blank(split)) return undefined;
-  const cash = part(split.cash);
-  const bank = part(split.bank);
+/** An investor's balances in rupees, as the screens get them. */
+export interface Available {
+  cash: number;
+  bank: number;
+}
+
+/**
+ * Why a typed split cannot be saved for `total`, or undefined. With `available`, a part
+ * above 0 may not be more than that account holds; nothing typed counts as all cash.
+ */
+export function splitError(
+  split: Split,
+  total: string,
+  available?: Available,
+): string | undefined {
+  const empty = blank(split);
+  if (empty && !available) return undefined;
+  const cash = empty ? String(total) : part(split.cash);
+  const bank = empty ? "0" : part(split.bank);
   if (cash === null || bank === null) return "Enter cash and bank as amounts like 4,00,000";
   const amount = typedPaise(total);
-  return toPaise(cash) + toPaise(bank) === amount
-    ? undefined
-    : `Cash and bank must add up to ${formatPaise(amount)}`;
+  const cashPaise = empty ? amount : toPaise(cash);
+  const bankPaise = toPaise(bank);
+  if (cashPaise + bankPaise !== amount) {
+    return `Cash and bank must add up to ${formatPaise(amount)}`;
+  }
+  if (!available) return undefined;
+  for (const [paise, account] of [
+    [cashPaise, "cash"],
+    [bankPaise, "bank"],
+  ] as const) {
+    const held = toPaise(available[account]);
+    if (paise > 0 && paise > held) return `Only ${formatPaise(held)} in ${account}`;
+  }
+  return undefined;
+}
+
+/** For an edit, where nothing sent keeps the stored split: an emptied one means all cash. */
+export function editSplit(split: Split, total: string): Split {
+  return blank(split) ? { cash: total, bank: "0" } : split;
+}
+
+/** The split that uses a whole free balance. */
+export function fullSplit({ free, cash, bank }: { free: number } & Available): Split {
+  if (bank <= 0) return { cash: String(free), bank: "0" };
+  if (cash <= 0) return { cash: "0", bank: String(free) };
+  return { cash: String(cash), bank: String(bank) };
 }

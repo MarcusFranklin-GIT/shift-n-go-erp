@@ -17,8 +17,8 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - No profit% or loss% fields.
 - A party, the company included, has at most one funding row (W17).
 - The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
-- The company row has a Cash + Bank split (empty = all cash); investor rows have none.
-- Each investor row has a "Use full balance" button that fills their entire free balance; hidden when the typed amount already equals the balance (commas allowed), disabled when the balance is zero or negative.
+- The company row and each investor row have a Cash + Bank split (empty = all cash). An investor's cash or bank cannot go below 0 while free balance is 0 or more, so an existing investor (cash 0 until moved with Transfer) must type bank or move money first.
+- Each investor row has a "Use full balance" button that fills their entire free balance and its Cash + Bank split; hidden when the typed amount already equals the balance (commas allowed), disabled when the balance is zero or negative.
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the server check reports it.
@@ -35,3 +35,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-22: fixed the button filling 1/100th of the balance. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.
+- 2026-12-24: investor rows take a Cash + Bank split (empty = all cash); "Use full balance" fills it. Not yet checked in a browser.

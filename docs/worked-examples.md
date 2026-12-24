@@ -124,7 +124,7 @@ Company capital is two accounts, Cash and Bank (below C = cash, B = bank, T = to
 
 - **B1** Deposit 10,00,000 = C 4,00,000 + B 6,00,000. C 4,00,000 / B 6,00,000 / T 10,00,000; log row cash_after 4,00,000, bank_after 6,00,000.
 - **B2** Deposit 1,00,000 typed C 50,000 + B 40,000: BLOCKED "Cash ₹50,000 + bank ₹40,000 must equal ₹1,00,000." C -10,000 + B 1,10,000: BLOCKED "Cash and bank cannot be negative." Nothing logged.
-- **B3** KA-01 4,00,000: company 2,00,000 (C 50,000 + B 1,50,000), Ravi 2,00,000 gives C 3,50,000 / B 4,50,000. Company repairs 15,000 cash gives C 3,35,000. Ravi RTO 5,000: no row, split empty.
+- **B3** KA-01 4,00,000: company 2,00,000 (C 50,000 + B 1,50,000), Ravi 2,00,000 gives C 3,50,000 / B 4,50,000. Company repairs 15,000 cash gives C 3,35,000. Ravi RTO 5,000: no row; the split is stored on the row; nothing is logged for the company.
 - **B4** KA-01 sold 5,00,000, Ravi 40,000 / company 40,000. Company gets back 2,55,000 (Ravi 2,45,000); typed C 55,000 + B 2,00,000 gives C 3,90,000 / B 6,50,000 / T 10,40,000.
 - **B5** Edit sale, same shares, split C 2,55,000 + B 0: reversal (-2,55,000; C -55,000, B -2,00,000) then new row (+2,55,000 cash) gives C 5,90,000 / B 4,50,000, T unchanged. Split C 2,00,000 + B 50,000: BLOCKED "Cash ₹2,00,000 + bank ₹50,000 must equal ₹2,55,000."
 - **B6** MH-02 cost 2,00,000: company 1,00,000 (bank), Ravi 1,00,000 gives B 3,50,000, T 9,40,000. Sold 50,000, loss 1,50,000 all to company: company pays 50,000 (Ravi gets 1,00,000); typed C 20,000 + B 30,000, row -50,000 gives C 5,70,000 / B 3,20,000 / T 8,90,000. Ravi-only RJ-01 1,00,000 sold 1,20,000 (Ravi 20,000, gets 1,20,000): company return 0, no row; typed C 1 is BLOCKED "Cash ₹1 + bank ₹0 must equal ₹0."
@@ -132,7 +132,7 @@ Company capital is two accounts, Cash and Bank (below C = cash, B = bank, T = to
 - **B8** Transfer cash to bank 5,60,000 (note optional): one `transfer` row, amount 0, C 3,000 / B 8,70,000, balance after 8,73,000. Payable 12,000 settled all cash: BLOCKED "Not enough cash: available ₹3,000, this needs ₹12,000.", stays unsettled; C 3,000 + B 9,000 gives C 0 / B 8,61,000. Transfer 1 from cash: BLOCKED "Not enough cash: available ₹0, this needs ₹1." Reverse the transfer gives C 5,60,000 / B 3,01,000. Withdraw 9,00,000 from bank: the total message wins ("Not enough company capital: available ₹8,61,000, this needs ₹9,00,000.").
 - **B9** Deposit 1,00,000 = C 30,000 + B 70,000 gives C 5,90,000 / B 3,71,000. Salary 3,50,000 from bank to Arun gives B 21,000. Reverse the deposit: BLOCKED "Not enough in bank: available ₹21,000, this needs ₹70,000." Reverse the salary, then the deposit: C 5,60,000 / B 3,01,000 / T 8,61,000.
 - **B10** Confidential 25,000 marked bank gives C 5,60,000 / B 3,26,000 / T 8,86,000, no log row. Withdraw 3,20,000 from bank: bank balance after 6,000. Removing the confidential: BLOCKED "Not enough in bank: available ₹6,000, this needs ₹25,000." Confidential 10,000 cash: removable.
-- **B11** Investor money: Ravi deposit, withdrawal and an investor funding element carrying cash/bank values log nothing; the contribution's split is empty. A confidential account other than cash or bank fails.
+- **B11** Investor money: Ravi deposit, withdrawal and an investor funding element carrying cash/bank values that add up to the amount: the split is stored on the row; nothing is logged for the company. A confidential account other than cash or bank fails.
 - **B12** Defaults: a deposit of 1,000 with no split is all cash; a seed row without a bank amount is all cash; an all-cash commission edited 10,000 to 5,000 follows the amount.
 
 ## Company capital: Position
@@ -148,6 +148,24 @@ Position on `/capital`: free = cash + bank, total = net value = free + in cars. 
 - **CP7** Deposit 1,00,000 then reversed: deposited 10,00,000. Withdrawal 40,000 then reversed: withdrawn 0. Withdrawal 49,000: withdrawn 49,000, total 10,00,000. Transfer 3,00,000 to bank: cash 7,00,000 + bank 3,00,000 = free 10,00,000.
 - **CP8** Confidential 25,000 (cash): free and total 10,25,000; deposited, profit and loss unchanged.
 - **CP9** Investor totals: Ravi deposited 5,00,000 (profit 40,000 after CP3-CP4). Meena deposited 1,00,000, Meena-only car 1,00,000 sold 90,000 (Meena gets 90,000). Totals: deposited 6,00,000, profit 40,000, loss 10,000, net return 30,000.
+
+## Investor accounts: Cash and Bank
+
+Every investor has a Cash and a Bank balance, and cash + bank = free balance (below C = cash, B = bank, F = free). Only the cash part is stored; missing cash counts as 0. No split given on a new entry = all cash.
+
+Company capital 10,00,000 cash. IC1-IC8 run on; in each, C + B = F and the sale payouts sum to the price.
+- **IC1** Ravi added with 5,00,000 = C 2,00,000 + B 3,00,000. Meena added with 1,00,000, no split: C 1,00,000 / B 0. Ravi deposit 1,00,000 typed C 50,000 + B 40,000: BLOCKED "Cash ₹50,000 + bank ₹40,000 must equal ₹1,00,000." No capital log row.
+- **IC2** KA-01 4,00,000: company 2,00,000, Ravi 2,00,000 (C 50,000 + B 1,50,000). Company repairs 15,000. Ravi RTO 5,000, no split. Ravi C 1,45,000 / B 1,50,000 / F 2,95,000, in cars 2,05,000. His contribution of 1,60,000, no split: BLOCKED "Not enough cash for Ravi: available ₹1,45,000, this needs ₹1,60,000."
+- **IC3** RTO moved to bank: C 1,50,000 / B 1,45,000. RTO changed to 6,000 with no split: BLOCKED "Cash ₹0 + bank ₹5,000 must equal ₹6,000." RTO back to cash. Contribution 10,000 from bank: B 1,40,000; removed: C 1,45,000 / B 1,50,000.
+- **IC4** KA-01 sold 5,00,000, profit 80,000, 40,000 each: Ravi gets 2,45,000, company 2,55,000. Typed C 45,000 + B 1,00,000: BLOCKED "Cash ₹45,000 + bank ₹1,00,000 must equal ₹2,45,000." C 45,000 + B 2,00,000: C 1,90,000 / B 3,50,000 / F 5,40,000, in cars 0.
+- **IC5** Edit, same shares, return all bank: C 1,45,000 / B 3,95,000, no ledger row. Only the buyer changed, no split: same. Shares Ravi 30,000 / company 50,000, no split: the all-bank return follows (2,35,000; company 2,65,000): C 1,45,000 / B 3,85,000. Return C 35,000 + B 2,00,000: C 1,80,000 / B 3,50,000 / F 5,30,000. Shares back to 40,000 each, no split: BLOCKED "Ravi's sale return changed: set cash and bank again."
+- **IC6** Transfer 1,00,000 bank to cash: C 2,80,000 / B 2,50,000; F and total capital unchanged; one row, amount 0. Transfer 2,60,000 from bank: BLOCKED "Not enough in bank for Ravi: available ₹2,50,000, this needs ₹2,60,000." A draft and an approved statement over that date have no transfer line and the same closing.
+- **IC7** Withdraw 3,00,000, no split: BLOCKED "Not enough cash for Ravi: available ₹2,80,000, this needs ₹3,00,000." C 2,80,000 + B 20,000: C 0 / B 2,30,000. Withdraw 2,30,001: "withdrawal exceeds free balance (free: 230000.00)" wins.
+- **IC8** Edit KA-01's return (2,35,000) to all bank: BLOCKED "Not enough cash for Ravi: available ₹0, this needs ₹35,000.", nothing written. Transfer 35,000 bank to cash, edit again: C 0 / B 2,30,000.
+- **IC9** Investor pays: MH-02 1,50,000 (company 1,00,000, Meena 50,000 cash) sold 60,000, loss Meena 80,000 / company 10,000. Meena's return -30,000, company 90,000. Typed C 10,000 + B 20,000: BLOCKED "Not enough in bank for Meena: available ₹0, this needs ₹20,000." No split: C 20,000 / B 0.
+- **IC10** W7: Anil adds 5,00,000 bank. Car A company 1,00,000 + Anil 2,00,000 bank; car B Anil 3,00,000 bank. A sold 50,000, loss 2,50,000 all Anil: return -50,000, company 1,00,000. ALLOWED: C -50,000 / B 0 / F -50,000. B sold 3,60,000, profit 60,000 to Anil, C 50,000 + B 3,10,000: C 0 / B 3,10,000.
+- **IC11** Break-even: Meena (after IC9) adds 80,000 bank, funds RJ-03 1,00,000 alone (C 20,000 + B 80,000), sold 1,00,000, return all bank: C 0 / B 1,00,000. On a mixed car, an investor left out of the shares still gets the money back.
+- **IC12** Old rows (inserted raw, no `cash_amount`): Asha deposit 3,00,000, 1,00,000 in an unsold car with a null split: C 0 / B 2,00,000. That row edited to 1,20,000, no split: stored C 0 + B 1,20,000; B 1,80,000. Withdraw 10,000, no split: BLOCKED "Not enough cash for Asha: available ₹0, this needs ₹10,000." Transfer 50,000 to cash, withdraw again: C 40,000 / B 1,30,000. A sale with no `investor_returns` reads as all bank on the car page and in the balance. Money in a removed unsold car counts as neither.
 
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.

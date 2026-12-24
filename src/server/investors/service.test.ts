@@ -192,6 +192,8 @@ describe("create and deposit", () => {
       in_cars: 0,
       free_balance: 500000,
       net_value: 500000,
+      cash: 500000,
+      bank: 0,
     });
     const rows = await ledger(id);
     expect(rows).toHaveLength(1);
@@ -284,8 +286,8 @@ describe("positions and free balances", () => {
       ["Zero", 0],
     ]);
     expect(await freeBalances({ db })).toEqual([
-      { party_id: meena, party_name: "Meena", free_balance: 100000 },
-      { party_id: ravi, party_name: "Ravi", free_balance: 300000 },
+      { party_id: meena, party_name: "Meena", free_balance: 100000, cash: 100000, bank: 0 },
+      { party_id: ravi, party_name: "Ravi", free_balance: 300000, cash: 300000, bank: 0 },
     ]);
     expect((await positions({ db }))[1]).toEqual(await pos(ravi));
   });
@@ -355,7 +357,8 @@ describe("withdrawals", () => {
     await expect(take(ravi, 340001)).rejects.toThrow(
       "withdrawal exceeds free balance (free: 340000.00)"
     );
-    await take(ravi, 340000);
+    // The sale here is only ledger rows, with no return on a sale record: that money is bank.
+    await take(ravi, 340000, { cash: r(95000), bank: r(245000) });
     expect(await pos(ravi)).toMatchObject({
       total_capital: 200000,
       in_cars: 200000,
@@ -454,20 +457,19 @@ describe("investor money and company capital", () => {
     expect(await capital.accounts({ db })).toEqual({ cash: 1000000, bank: 0, total: 1000000 });
   });
 
-  it("B11: investor money with cash/bank values logs nothing", async () => {
+  it("B11: investor money with cash/bank values is stored and logs nothing", async () => {
     await seedCapital(1000000);
     const ravi = await open("Ravi");
-    // Not part of MovementInput: sent anyway, to show they are ignored.
-    const split = { cash: r(60000), bank: r(40000) } as never;
-    await put(ravi, 100000, split);
-    await take(ravi, 50000, split);
+    await put(ravi, 100000, { cash: r(60000), bank: r(40000) });
+    await take(ravi, 50000, { cash: r(30000), bank: r(20000) });
 
     expect(await count("capital_entries")).toBe(1);
     expect(await capital.accounts({ db })).toEqual({ cash: 1000000, bank: 0, total: 1000000 });
-    for (const row of await ledger(ravi)) {
-      expect(row).not.toHaveProperty("cash_amount");
-      expect(row).not.toHaveProperty("bank_amount");
-    }
+    // Only the cash part is stored; bank is the rest.
+    expect((await ledger(ravi)).map((row) => [row.amount, row.cash_amount])).toEqual([
+      [r(100000), r(60000)],
+      [-r(50000), -r(30000)],
+    ]);
   });
 });
 

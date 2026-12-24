@@ -11,10 +11,9 @@ import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues, type Split } from 
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import type { CapitalAccount, CapitalLogRow } from "@/lib/types";
+import type { CapitalLogRow } from "@/lib/types";
 import {
   recordCapitalDeposit,
-  recordCapitalTransfer,
   recordCapitalWithdrawal,
   reverseCapitalEntry,
 } from "@/server/capital/actions";
@@ -27,11 +26,6 @@ const DEPOSIT_SOURCES = [
 const WITHDRAWAL_REASONS = [
   { value: "salary", label: "Salary" },
   { value: "other", label: "Other" },
-];
-
-const ACCOUNT_OPTIONS = [
-  { value: "cash", label: "Cash" },
-  { value: "bank", label: "Bank" },
 ];
 
 interface DrawerState {
@@ -187,54 +181,6 @@ export function WithdrawDrawer({ open, onOpenChange, onDone }: DrawerState) {
         onChange={(e) => setNote(e.target.value)}
       />
       <CashBankSplit total={amount} value={split} onChange={setSplit} />
-    </FormDrawer>
-  );
-}
-
-export function TransferDrawer({ open, onOpenChange, onDone }: DrawerState) {
-  const [source, setSource] = useState("cash");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(todayIST());
-  const [note, setNote] = useState("");
-  const [errors, setErrors] = useState<Errors>({});
-  const { run, pending, error } = useAction({ onSuccess: onDone });
-  const value = positiveRupees(amount);
-  const target: CapitalAccount = source === "cash" ? "bank" : "cash";
-
-  async function submit() {
-    setErrors({ amount: value ? undefined : AMOUNT_ERROR, date: date ? undefined : "Enter a date." });
-    if (!value || !date) return;
-
-    await run(() =>
-      recordCapitalTransfer({
-        amount: value,
-        date,
-        from: source as CapitalAccount,
-        note: note.trim() || null,
-      }),
-    );
-  }
-
-  return (
-    <FormDrawer
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Transfer between cash and bank"
-      submitLabel={value ? `Transfer ${formatINR(value)}` : "Transfer"}
-      pending={pending}
-      error={error}
-      onSubmit={submit}
-    >
-      <SelectField
-        label="From"
-        hint={`Goes to ${target}.`}
-        options={ACCOUNT_OPTIONS}
-        value={source}
-        onValueChange={setSource}
-      />
-      <MoneyField label="Amount" value={amount} error={errors.amount} onChange={(e) => setAmount(e.target.value)} />
-      <DateField label="Date" value={date} error={errors.date} onChange={(e) => setDate(e.target.value)} />
-      <TextField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
     </FormDrawer>
   );
 }

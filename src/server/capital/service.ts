@@ -98,7 +98,7 @@ const entries = ({ db }: Reader) => db.collection<Row>("capital_entries");
 const INR = new Intl.NumberFormat("en-IN");
 
 /** Indian grouping, paise only when there are some: ₹10,00,000 or ₹1,00,000.50. */
-function inr(paise: number): string {
+export function inr(paise: number): string {
   const abs = Math.abs(paise);
   const rest = abs % 100;
   const fraction = rest ? `.${String(rest).padStart(2, "0")}` : "";
@@ -258,7 +258,7 @@ export async function accounts(reader: Reader): Promise<CompanyCapitalAccounts> 
   return { cash: toRupees(total - bank), bank: toRupees(bank), total: toRupees(total) };
 }
 
-function checkAccount(account: string) {
+export function checkAccount(account: string) {
   if (account !== "cash" && account !== "bank") {
     throw new UserError("account must be cash or bank");
   }

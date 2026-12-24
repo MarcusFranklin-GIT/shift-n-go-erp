@@ -452,6 +452,34 @@ describe("approve", () => {
   });
 });
 
+// --- transfers ----------------------------------------------------------------
+
+describe("transfers", () => {
+  it("IC6: a transfer is on neither a draft nor an approved statement", async () => {
+    const ravi = await investor("Ravi", 500000);
+    await tx((t) =>
+      investors.transfer(t, {
+        party_id: ravi,
+        amount: r(100000),
+        date: "2025-01-15",
+        from: "cash",
+      })
+    );
+    const rows = [["deposit", 500000, "Initial investment"]];
+
+    const id = await draft(ravi, "2025-01-01", "2025-01-31");
+    expect(await shown(id)).toEqual(rows);
+    await approveIt(id);
+
+    expect(await shown(id)).toEqual(rows);
+    expect(await linesOf(id)).toEqual([
+      ["2025-01-01", "deposit", r(500000), null, "initial_deposit"],
+    ]);
+    const data = await page(id);
+    expect([data.opening, data.closing]).toEqual([0, 500000]);
+  });
+});
+
 // --- report -------------------------------------------------------------------
 
 describe("report", () => {

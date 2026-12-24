@@ -17,6 +17,8 @@ async function insert(name: string, row: Document) {
 
 const validated = Object.keys(COLLECTIONS).filter((name) => COLLECTIONS[name].validator);
 
+const ID = "00000000-0000-4000-8000-000000000001";
+
 /** [label, fields to overwrite] for each collection; on top of the generic cases below. */
 const bad: Record<string, [string, Document][]> = {
   app_owner: [
@@ -56,12 +58,35 @@ const bad: Record<string, [string, Document][]> = {
     ["return cash without bank", { return_cash: paise(1) }],
     ["negative return", { return_cash: paise(-1), return_bank: paise(0) }],
     ["no version", { version: null }],
+    ["return without bank", { investor_returns: [{ party_id: ID, cash: paise(1) }] }],
+    [
+      "return with an extra key",
+      { investor_returns: [{ party_id: ID, cash: paise(1), bank: paise(0), note: "x" }] },
+    ],
+    [
+      "return with opposite signs",
+      { investor_returns: [{ party_id: ID, cash: paise(1), bank: paise(-1) }] },
+    ],
   ],
   car_sale_shares: [["negative share", { amount: paise(-1) }]],
   ledger_entries: [
     ["unknown type", { type: "gift" }],
     ["float amount", { amount: 0.1 }],
     ["no party", { party_id: null }],
+    ["transfer with an amount", { type: "transfer", cash_amount: paise(100) }],
+    ["transfer with no cash", { type: "transfer", amount: paise(0) }],
+    ["transfer of zero cash", { type: "transfer", amount: paise(0), cash_amount: paise(0) }],
+    ["deposit cash above the amount", { cash_amount: paise(101) }],
+    ["deposit cash below 0", { cash_amount: paise(-1) }],
+    [
+      "withdrawal cash above 0",
+      { type: "withdrawal", amount: paise(-100), cash_amount: paise(1) },
+    ],
+    [
+      "withdrawal cash below the amount",
+      { type: "withdrawal", amount: paise(-100), cash_amount: paise(-101) },
+    ],
+    ["cash on a profit share", { type: "profit_share", cash_amount: paise(1) }],
   ],
   statements: [
     ["period backwards", { period_to: "2025-12-31" }],
@@ -193,6 +218,27 @@ describe("validators", () => {
       cash_amount: paise(300),
       bank_amount: paise(0),
     });
+    for (const change of [
+      { type: "transfer", amount: Long.ZERO, cash_amount: paise(500) },
+      { type: "transfer", amount: Long.ZERO, cash_amount: paise(-500) },
+      { cash_amount: Long.ZERO },
+      { cash_amount: paise(100) },
+      { type: "withdrawal", amount: paise(-100), cash_amount: paise(-40) },
+      { type: "profit_share", cash_amount: Long.ZERO },
+    ]) {
+      await insert("ledger_entries", { ...goodRows.ledger_entries(), ...change });
+    }
+    for (const investor_returns of [
+      [],
+      [{ party_id: ID, cash: paise(100), bank: paise(200) }],
+      [
+        { party_id: ID, cash: paise(-100), bank: paise(-200) },
+        { party_id: ID, cash: paise(-100), bank: Long.ZERO },
+        { party_id: ID, cash: Long.ZERO, bank: paise(200) },
+      ],
+    ]) {
+      await insert("car_sales", { ...goodRows.car_sales(), investor_returns });
+    }
   });
 
   it("allow a lock counter on cars and parties", async () => {
