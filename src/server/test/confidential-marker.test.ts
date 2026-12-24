@@ -1,9 +1,11 @@
 /**
  * Step 22: a marker amount of confidential profit changes no read except the company capital
- * total (with its Cash and Bank balances) and the confidential module's own reads.
+ * total (with its Cash and Bank balances) and the confidential module's own reads. Of the
+ * company position it may move only total capital, free balance, net value and its account.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { position } from "../capital/position";
 import * as capital from "../capital/service";
 import * as cars from "../cars/service";
 import * as commissions from "../commissions/service";
@@ -71,6 +73,12 @@ async function reads(): Promise<Record<string, unknown>> {
     "investors.positions": () => investors.positions(at),
     "investors.freeBalance": () => investors.freeBalance(at, meena),
     "investors.freeBalances": () => investors.freeBalances(at),
+    "investors.sums": async () => [
+      await investors.sums(at, ravi),
+      await investors.sums(at, meena),
+      await investors.sums(at, co),
+    ],
+    "investors.totals": () => investors.totals(at),
     "investors.holdings": async () => [
       await investors.holdings(at, ravi, {}),
       await investors.holdings(at, meena, {}),
@@ -82,6 +90,11 @@ async function reads(): Promise<Record<string, unknown>> {
     "office-expenses.list": () => expenses.list(at),
     "park-sell.list": () => parkSell.list(at),
     "park-sell.income": () => parkSell.income(at),
+    "position.position": async () => {
+      // The other five fields hold the capital total, the owner's exception.
+      const { deposited, withdrawn, profit, loss, in_cars } = await position(at);
+      return { deposited, withdrawn, profit, loss, in_cars };
+    },
     "receivables-payables.list": () => receivables.list(at),
     "receivables-payables.openTotals": () => receivables.openTotals(at),
     "sales.preview": async () => [
@@ -111,6 +124,7 @@ const NOT_SWEPT: Record<string, string[]> = {
     "post",
     "reverse",
     "split",
+    "totals", // allowed: the capital total, in paise
     "transfer",
     "withdrawal",
   ],
@@ -138,6 +152,7 @@ const NOT_SWEPT: Record<string, string[]> = {
     "setTemplateActive",
   ],
   "park-sell": ["cancelSale", "create", "recordSale", "setStatus", "update"],
+  position: [],
   "receivables-payables": ["create", "edit", "remove", "reopen", "settle"],
   sales: ["edit", "record"],
   statements: ["approve", "create"],
@@ -151,6 +166,7 @@ const modules: Record<string, object> = {
   investors,
   "office-expenses": expenses,
   "park-sell": parkSell,
+  position: { position },
   "receivables-payables": receivables,
   sales,
   statements,
@@ -167,6 +183,23 @@ describe("confidential marker", () => {
       expect(unclassified, name).toEqual([]);
     }
   });
+
+  it.each(["cash", "bank"] as const)(
+    "moves only the totals and its account on the position (%s)",
+    async (account) => {
+      const before = await position({ db });
+      await story.tx((t) =>
+        confidential.record(t, { amount: r(MARKER), date: "2025-02-15", account })
+      );
+      expect(await position({ db })).toEqual({
+        ...before,
+        total_capital: before.total_capital + MARKER,
+        free_balance: before.free_balance + MARKER,
+        net_value: before.net_value + MARKER,
+        [account]: before[account] + MARKER,
+      });
+    }
+  );
 
   it.each(["cash", "bank"] as const)("changes no read (%s)", async (account) => {
     const before = await reads();

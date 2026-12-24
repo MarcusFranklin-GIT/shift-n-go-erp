@@ -118,7 +118,7 @@ export function split(amount: number, parts: Split): number {
 }
 
 /** Log plus active confidential profit, paise. */
-async function totals({ db, session }: Reader): Promise<{ total: number; bank: number }> {
+export async function totals({ db, session }: Reader): Promise<{ total: number; bank: number }> {
   const sum = async (collection: string, match: Document, bank: Document | string) => {
     const [row] = await db
       .collection(collection)

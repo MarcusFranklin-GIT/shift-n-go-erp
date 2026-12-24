@@ -2,7 +2,13 @@ import "server-only";
 
 import type { Document } from "mongodb";
 
-import type { InvestorFreeBalance, InvestorPosition, LedgerEntry, Party } from "@/lib/types";
+import type {
+  InvestorFreeBalance,
+  InvestorPosition,
+  InvestorTotals,
+  LedgerEntry,
+  Party,
+} from "@/lib/types";
 
 import type { Reader } from "../capital/service";
 import { lock } from "../db/locks";
@@ -206,6 +212,28 @@ async function carSums({ db, session }: Reader, ids: string[], exceptCar?: strin
   return totals;
 }
 
+/**
+ * One party's profit shares, loss shares and money in unsold cars, signed paise as stored:
+ * a loss is negative. Nothing is clamped.
+ */
+export async function sums(
+  reader: Reader,
+  partyId: string
+): Promise<{ profit: number; loss: number; inCars: number }> {
+  const ledger = await ledgerSums(reader, [partyId]);
+  const inCars = await carSums(reader, [partyId]);
+  const row = ledger.get(partyId);
+  return { profit: row?.profit ?? 0, loss: row?.loss ?? 0, inCars: inCars.get(partyId) ?? 0 };
+}
+
+/** An investor's profit and loss as shown: paise, neither below 0. */
+function shown(row: LedgerSums | undefined): { profit: number; loss: number } {
+  return {
+    profit: Math.max(row?.profit ?? 0, 0),
+    loss: Math.abs(Math.min(row?.loss ?? 0, 0)),
+  };
+}
+
 async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPosition[]> {
   const ids = investors.map((party) => party._id);
   const ledger = await ledgerSums(reader, ids);
@@ -225,8 +253,8 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
       party_name: party.name,
       deposited: toRupees(deposited),
       withdrawn: toRupees(Math.abs(withdrawn)),
-      profit: toRupees(Math.max(profit, 0)),
-      loss: toRupees(Math.abs(Math.min(loss, 0))),
+      profit: toRupees(shown(sums).profit),
+      loss: toRupees(shown(sums).loss),
       total_capital: toRupees(total),
       in_cars: toRupees(tied),
       free_balance: toRupees(total - tied),
@@ -267,6 +295,30 @@ export async function positions(reader: Reader): Promise<InvestorPosition[]> {
   // Not a database sort: that one puts "a" after "Z".
   rows.sort((a, b) => a.name.localeCompare(b.name, "en-IN"));
   return positionsOf(reader, rows);
+}
+
+/** Over all live investors, added in paise; profit and loss as each position shows them. */
+export async function totals(reader: Reader): Promise<InvestorTotals> {
+  const rows = await parties(reader).find(liveInvestor, { session: reader.session }).toArray();
+  const ledger = await ledgerSums(
+    reader,
+    rows.map((party) => party._id)
+  );
+
+  let deposited = 0;
+  let profit = 0;
+  let loss = 0;
+  for (const row of ledger.values()) {
+    deposited += row.deposited;
+    profit += shown(row).profit;
+    loss += shown(row).loss;
+  }
+  return {
+    deposited: toRupees(deposited),
+    profit: toRupees(profit),
+    loss: toRupees(loss),
+    net_return: toRupees(profit - loss),
+  };
 }
 
 /** Investors with a free balance above 0, by name: the car funding dropdown. */

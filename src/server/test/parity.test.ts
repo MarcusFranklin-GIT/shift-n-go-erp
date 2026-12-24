@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { position } from "../capital/position";
 import * as capital from "../capital/service";
 import * as cars from "../cars/service";
 import * as commissions from "../commissions/service";
@@ -131,6 +132,33 @@ describe("parity with Supabase", () => {
     const accounts = await capital.accounts({ db });
     expect.soft(accounts).toEqual(expected.capital_accounts);
     expect.soft(accounts.total).toBe(expected.company_capital);
+  });
+
+  // parity.json predates these two reads, so they are checked against its figures.
+  it("company position and investor totals", async () => {
+    const { total, cash, bank } = expected.capital_accounts;
+    expect(await position({ db })).toEqual({
+      deposited: 2000000,
+      withdrawn: 0,
+      profit: 48000,
+      loss: 0,
+      total_capital: 2073000,
+      in_cars: 200000,
+      free_balance: total,
+      net_value: 2073000,
+      cash,
+      bank,
+    });
+
+    // Whole rupees in parity.json, so these sums are exact.
+    const sum = (field: "deposited" | "profit" | "loss") =>
+      expected.investor_positions.reduce((all, row) => all + row[field], 0);
+    expect(await investors.totals({ db })).toEqual({
+      deposited: sum("deposited"),
+      profit: sum("profit"),
+      loss: sum("loss"),
+      net_return: sum("profit") - sum("loss"),
+    });
   });
 
   it("investor ledgers", async () => {
