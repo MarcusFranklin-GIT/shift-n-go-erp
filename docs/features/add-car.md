@@ -42,3 +42,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.
 - 2026-12-24: investor rows take a Cash + Bank split (empty = all cash); "Use full balance" fills it. Not yet checked in a browser.
 - 2026-12-24: registration number cleaned to capitals and digits and format checked. Checked in a browser on a local test database.
+- 2026-12-24: a Cash and Bank split error is also shown by the save button, naming who it is for (it could be scrolled out of view). Investor split, its checks and this message checked in a browser on a local test database.

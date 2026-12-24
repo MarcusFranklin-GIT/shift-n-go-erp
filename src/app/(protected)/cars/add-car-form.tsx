@@ -81,15 +81,23 @@ export function AddCarForm({
     date: purchasedOn ? undefined : "Choose a date",
   };
   const investorOf = (partyId: string) => investors.find((inv) => inv.party_id === partyId);
-  const rowsValid = rows.every(
-    (row) =>
-      !amountError(row.amount, false) &&
-      (typedPaise(row.amount) <= 0 || !splitError(row.split, row.amount, investorOf(row.partyId))),
-  );
+  const rowsValid = rows.every((row) => !amountError(row.amount, false));
   const companyPays = typedPaise(companyAmount) > 0;
-  const splitValid = !companyPays || !splitError(companySplit, companyAmount);
-  const valid = splitValid && rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
+  // The first split that cannot be saved, with who it is for.
+  const splitMessage = [
+    { name: company.name, amount: companyAmount, error: splitError(companySplit, companyAmount) },
+    ...rows.map((row, index) => ({
+      name: `Investor ${index + 1}`,
+      amount: row.amount,
+      error: splitError(row.split, row.amount, investorOf(row.partyId)),
+    })),
+  ]
+    .filter((row) => typedPaise(row.amount) > 0 && row.error)
+    .map((row) => `${row.name}: ${row.error}`)[0];
+  const valid = !splitMessage && rowsValid && Object.values(errors).every((e) => !e) && remaining === 0;
   const show = (message: string | undefined) => (submitted ? message : undefined);
+  // A split is often scrolled out of view, so its error is also shown by the button.
+  const formError = show(splitMessage) ?? error;
 
   function updateRow(key: number, patch: Partial<InvestorRow>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -307,7 +315,7 @@ export function AddCarForm({
         submitLabel="Create car"
         pendingLabel="Creating…"
         pending={pending || created}
-        error={error}
+        error={formError}
         onSubmit={submit}
       >
         {fields}
@@ -325,7 +333,7 @@ export function AddCarForm({
       className="flex flex-col gap-6"
     >
       {fields}
-      {error && <Alert tone="danger">{error}</Alert>}
+      {formError && <Alert tone="danger">{formError}</Alert>}
       <FormActions
         submitLabel="Create car"
         pendingLabel="Creating…"

@@ -175,11 +175,12 @@ function AddInvestorDrawer({
   const initialValue = initial.trim() === "" ? "0" : toRupeeString(initial);
   const initialError = initialValue === null ? amountError(initial) : undefined;
   const hasInitial = initialValue !== null && toPaise(initialValue) > 0;
+  const splitMessage = hasInitial ? splitError(split, initialValue) : undefined;
 
   async function submit() {
     setSubmitted(true);
     if (!name.trim() || initialError) return;
-    if (hasInitial && splitError(split, initialValue)) return;
+    if (splitMessage) return;
     await run(() =>
       createInvestor({
         name,
@@ -199,7 +200,8 @@ function AddInvestorDrawer({
       title="New investor"
       submitLabel="Save investor"
       pending={pending}
-      error={error}
+      // The split is often scrolled out of view, so its error is also shown by the button.
+      error={(submitted ? splitMessage : null) ?? error}
       onSubmit={submit}
     >
       <TextField
