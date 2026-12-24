@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/confidential/{page,confidential-list}.tsx`, `src/server/confidential/{service,actions}.ts`
 
 ## Today
-Total and list (date, car, note, amount). Amounts are hidden until "Show amounts"; hidden again on every visit. Add (optional car) in a drawer, remove behind a confirm (the amount is named only when revealed).
+Lock icon. Total and list (date, car, note, amount). Amounts are hidden until "Show amounts"; hidden again on every visit. Add (optional car) in a drawer, remove behind a confirm (the amount is named only when revealed).
 
 ## Data
 MongoDB `confidential_profits` (car_id, amount in paise, date, note, account, deleted_at). Read through `list` and `totals` (sum and count) in `src/server/confidential/service.ts`; written through the `recordConfidentialProfit` and `removeConfidentialProfit` owner actions. The car list comes from the cars service.
@@ -26,3 +26,4 @@ MongoDB `confidential_profits` (car_id, amount in paise, date, note, account, de
 - 2026-12-15: merged with the company capital change.
 - 2026-12-15: account chosen on add; blocks per account.
 - 2026-12-22: moved from Supabase to MongoDB (service and owner actions); same rules and messages.
+- 2026-12-24: Lock icon; masking unchanged (amounts hidden until Show amounts). Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; add saved at 1440px; amounts hidden, shown, and hidden again after reload; remove confirm opened and closed with Esc, not saved.

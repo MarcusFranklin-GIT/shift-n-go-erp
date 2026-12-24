@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/receivables-payables/{page,rp-list}.tsx`, `src/server/receivables-payables/{service,actions}.ts`
 
 ## Today
-Totals to receive and pay, two lists (cards on phone), open entries first, overdue highlighted. Add/edit in a drawer. Mark settled, Reopen and Delete behind a confirm.
+Tile icon. Totals to receive and pay, two lists (cards on phone), open entries first, overdue highlighted. Add/edit in a drawer. Mark settled, Reopen and Delete behind a confirm.
 
 ## Data
 MongoDB `receivables_payables` (amounts in paise; delete sets `deleted_at`). Reads: `list`, `openTotals`. Writes: `createEntry`, `updateEntry`, `settleEntry`, `reopenEntry`, `deleteEntry`, each one transaction through the write gateway.
@@ -24,3 +24,4 @@ None known.
 - 2026-12-15: merged with the company capital change.
 - 2026-12-15: Cash + Bank split on settle and settled-row edit.
 - 2026-12-22: moved to MongoDB (port step 17).
+- 2026-12-24: tile icon. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; add saved at 1440px; all row dialogs opened and closed with Esc; settle, edit and delete were not saved.

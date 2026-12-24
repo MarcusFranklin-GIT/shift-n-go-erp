@@ -4,6 +4,7 @@
 Sale section: [car-sale.md](car-sale.md).
 
 ## Today
+- Shared card, table, field and drawer look.
 - Tiles: purchase price, expected price (shown as none when blank), total cost, purchase date; status chip.
 - "Capital in this car" per party.
 - Contributions and expenses: add, edit and remove in drawers (remove asks first and names the amount). Hidden once sold.
@@ -39,3 +40,4 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-24: merged into the MongoDB version; the "Paid by" limit is on the form only.
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.
 - 2026-12-24: investor contributions and expenses take a Cash + Bank split; old rows count as all bank. Not yet checked in a browser.
+- 2026-12-24: shared card, table, field and drawer look. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; car expense saved end-to-end at phone size (WebKit); add/edit drawers and remove confirm opened and closed with Esc.

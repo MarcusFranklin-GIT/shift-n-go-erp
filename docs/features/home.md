@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/dashboard/{page,dashboard-view}.tsx`
 
 ## Today
-- "Company free balance" tile (cash + bank, without money in cars) linking to [`/capital`](capital.md); with Cash and Bank lines; shows a dash if it could not be loaded.
+- "Company free balance" tile (cash + bank, without money in cars) linking to [`/capital`](capital.md); with Cash and Bank lines; shows a dash if it could not be loaded. It is a dark hero tile; the eight linked tiles have icons.
 - Linked tiles: cars in stock (available, reserved, money invested), sold this month, Park & sell income, commissions, expenses unpaid and paid, to receive, to pay.
 - "Due expenses" cards (due within 7 days or overdue, oldest first) with Mark paid opening a drawer for the Cash + Bank split.
 - "Investors" list, linking to each investor: total capital, Cash available, Bank available and Invested in cars (cash + bank = free balance).
@@ -24,7 +24,7 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 
 ## Known issues
 - No "company profit this month" tile (fix-plan section 5); needs a total.
-- Mark paid is not yet checked in a browser on MongoDB.
+- Mark paid was opened in the browser check but not saved on MongoDB.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -36,3 +36,4 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: tiles and figures checked in a browser on MongoDB.
 - 2026-12-24: each investor card shows Cash available, Bank available and Invested in cars. Checked in a browser on a local test database.
+- 2026-12-24: dark hero for Company free balance and icons on the eight linked tiles. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; figures identical to before; Mark paid drawer opened and closed with Esc, not saved.

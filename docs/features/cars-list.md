@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/cars/{page,cars-list,add-car-form,load-add-car}`
 
 ## Today
-Non-deleted cars, newest first (cards on phone, table on laptop): car, reg no, funded by, status, purchase price. "Add car" opens the add-car drawer. Empty, loading and error states.
+Non-deleted cars, newest first (cards on phone, table on laptop): car, reg no, funded by, status, purchase price. "Add car" opens the add-car drawer. Empty, loading and error states. Shared card, table, field and drawer look.
 
 ## Data
 MongoDB, via `src/server/cars/`: `list` (live cars), `addCarData` (company party, investors with free balance) through `ownerRead`; the drawer saves with the `createCar` Server Action.
@@ -21,3 +21,4 @@ MongoDB, via `src/server/cars/`: `list` (live cars), `addCarData` (company party
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: shared components; Add car opens in a drawer.
 - 2026-12-22: MongoDB port step 10: reads and create moved to the server. Not checked in a browser.
+- 2026-12-24: shared card, table, field and drawer look. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; Add car drawer opened, fitted the screen and closed with Esc, not saved.

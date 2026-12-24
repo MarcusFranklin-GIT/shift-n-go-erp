@@ -54,7 +54,7 @@ Also: `.dark-backdrop` = near-black to charcoal with a soft red glow; new `.bran
 Agents do not commit. After each wave the coordinator runs `pnpm lint` and `pnpm typecheck`, then commits that wave's files. File sets do not overlap.
 
 ### Wave 0
-- [ ] **0. Baseline** (test-runner, then coordinator in a browser; section 5). Lint, typecheck, vitest, build, e2e. Screenshots of every route at 360 and 1440; PDF of a short and a multi-page statement, noting blank pages or cut-off columns. No file changes.
+- [x] **0. Baseline** (test-runner, then coordinator in a browser; section 5). Lint, typecheck, vitest, build, e2e. Screenshots of every route at 360 and 1440; PDF of a short and a multi-page statement, noting blank pages or cut-off columns. No file changes.
 
 ### Wave 1 (1, 2, 3 in parallel)
 - [x] **1. Assets** (ui-builder). Python Pillow script in the scratchpad, sources in `docs/design/logo/`. Create:
@@ -95,13 +95,13 @@ Agents do not commit. After each wave the coordinator runs `pnpm lint` and `pnpm
 - [x] **9. Statement** (ui-builder). `statements/[id]/statement-detail.tsx` only, as section 4. Accept: section 4 checks; no figure, row or wording changed in the diff.
 
 ### Wave 4
-- [ ] **10. Design docs** (ui-builder; parallel with 11). `docs/design/brand-ui-rules.md`: tokens (3), no red text except loss and error (4), hero, icon chip (5, 6), frame, login, print and watermark (7), logo files, crop boxes and which logo goes where (8), checklist (9). `docs/design/project-profile.yaml`: `brand_color`, `neutral_family`, `illustration_style`, `print_export`. `docs/design/README.md`: link this plan.
-- [ ] **11. Verify** (section 6). test-runner for commands, coordinator in the browser.
-- [ ] **12. Fix** (ui-builder, one run per cause). Only bugs this change caused, in files listed above; also `app-shell.tsx` print classes if the PDFs show blank pages. Repeat the affected checks.
-- [ ] **13. Reviews.** `security-auditor`: confidential profit appears nowhere new. `profit-engine-reviewer`: only if a money expression appears in the diff (none should).
+- [x] **10. Design docs** (ui-builder; parallel with 11). `docs/design/brand-ui-rules.md`: tokens (3), no red text except loss and error (4), hero, icon chip (5, 6), frame, login, print and watermark (7), logo files, crop boxes and which logo goes where (8), checklist (9). `docs/design/project-profile.yaml`: `brand_color`, `neutral_family`, `illustration_style`, `print_export`. `docs/design/README.md`: link this plan.
+- [x] **11. Verify** (section 6). test-runner for commands, coordinator in the browser.
+- [x] **12. Fix** (ui-builder, one run per cause). Only bugs this change caused, in files listed above; also `app-shell.tsx` print classes if the PDFs show blank pages. Repeat the affected checks.
+- [x] **13. Reviews.** `security-auditor`: confidential profit appears nowhere new. `profit-engine-reviewer`: only if a money expression appears in the diff (none should).
 
 ### Wave 5
-- [ ] **14. Feature docs** (small-edit; after 12). In each file update "Today" where the look is described, "Known issues" (add unfixed bugs from step 11; remove a "not checked in a browser" note only for what was opened), and one change log line saying what changed **on that page** and what was checked:
+- [x] **14. Feature docs** (small-edit; after 12). In each file update "Today" where the look is described, "Known issues" (add unfixed bugs from step 11; remove a "not checked in a browser" note only for what was opened), and one change log line saying what changed **on that page** and what was checked:
   - `login-and-shell` (logos, icons, frame, Sign out size and error, skeleton), `home` (hero, icons), `statement-detail` (logo, watermark, A4 print), `capital` (source link), `confidential` (icon; masking unchanged)
   - `office-expenses`, `receivables-payables`, `commissions`, `park-and-sell` (tile icon, table, drawers)
   - `cars-list`, `add-car`, `car-detail`, `car-sale`, `investors`, `investor-detail`, `statements` (shared card, table, field and drawer look)

@@ -6,7 +6,7 @@
 - One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, expected price (optional, blank is stored as none; 0 or less is refused), purchase date (IST today).
 - The company amount follows what investors do not cover until it is typed; "Fill the remainder" restores that.
 - Investor rows list investors with free balance.
-- Shows what is left or over (whole paise). Amounts accept Indian commas; invalid text is rejected. Opens the new car after saving.
+- Shared card, field and drawer look. Shows what is left or over (whole paise). Amounts accept Indian commas; invalid text is rejected. Opens the new car after saving.
 
 ## Data
 MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` Server Action (`actions.ts`: zod-checked, typed rupee text parsed on the server, blank text stored as nothing).
@@ -37,3 +37,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.
 - 2026-12-24: investor rows take a Cash + Bank split (empty = all cash); "Use full balance" fills it. Not yet checked in a browser.
+- 2026-12-24: shared card, field and drawer look. Checked (production build, sample data, 360px and 1440px): page and drawer opened with no console errors, overflow or clipped text; Add car drawer opened, fitted the screen, took focus and closed with Esc; add car with investor funding saved end-to-end at phone size (WebKit).
