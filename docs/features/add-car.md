@@ -41,4 +41,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.
 - 2026-12-24: investor rows take a Cash + Bank split (empty = all cash); "Use full balance" fills it. Not yet checked in a browser.
-- 2026-12-24: registration number cleaned to capitals and digits and format checked. Not yet checked in a browser.
+- 2026-12-24: registration number cleaned to capitals and digits and format checked. Checked in a browser on a local test database.

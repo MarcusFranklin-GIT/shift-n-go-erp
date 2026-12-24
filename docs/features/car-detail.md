@@ -41,3 +41,4 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.
 - 2026-12-24: investor contributions and expenses take a Cash + Bank split; old rows count as all bank. Not yet checked in a browser.
 - 2026-12-24: "Paid by" lists investors with a contribution in the car (0 free included, expense-only payers excluded); investor options show the free amount.
+- 2026-12-24: a Cash and Bank split error on an expense or contribution is also shown by the save button (on a phone it was below the visible part). "Paid by", the refusal and the split error checked in a browser on a local test database.
