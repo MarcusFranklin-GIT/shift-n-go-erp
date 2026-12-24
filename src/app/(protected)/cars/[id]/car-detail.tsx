@@ -30,6 +30,7 @@ export function CarDetail({
   totalCost,
   company,
   investors,
+  expensePayers,
   sale,
   saleShares,
 }: {
@@ -40,6 +41,7 @@ export function CarDetail({
   totalCost: number;
   company: Party;
   investors: InvestorFreeBalance[];
+  expensePayers: InvestorFreeBalance[];
   sale: CarSale | null;
   saleShares: CarSaleShare[];
 }) {
@@ -50,12 +52,7 @@ export function CarDetail({
 
   const parties = { company, investors, names };
 
-  // For expenses, only show investors who have capital in this car
-  const carInvestorIds = new Set(
-    capitalSummary.filter((row) => row.party_kind === "investor").map((row) => row.party_id),
-  );
-  const carInvestors = investors.filter((inv) => carInvestorIds.has(inv.party_id));
-  const expenseParties = { company, investors: carInvestors, names };
+  const expenseParties = { company, investors: expensePayers, names };
 
   return (
     <div className="flex flex-col gap-6">

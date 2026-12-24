@@ -89,6 +89,8 @@ export interface CarPageData {
   totalCost: number;
   company: Party;
   investors: InvestorFreeBalance[];
+  /** Investors with a live contribution in this car, at any balance: they may pay its expenses. */
+  expensePayers: InvestorFreeBalance[];
   sale: CarSale | null;
   /** Of the sale's current version. */
   saleShares: CarSaleShare[];
@@ -190,12 +192,23 @@ async function openCar(tx: Tx, carId: string, what: "contribution" | "expense"):
   return car;
 }
 
-/** Lock the party of a new row, and check that the money is there. */
-async function takeMoney(tx: Tx, partyId: string, amount: number): Promise<Row> {
+/** Lock and read the party of a new row. */
+async function payingParty(tx: Tx, partyId: string): Promise<Row> {
   await lock(tx, { parties: [partyId] });
-  const party = await live(tx, "parties", partyId);
-  await checkFree(tx, party, amount);
-  return party;
+  return live(tx, "parties", partyId);
+}
+
+/** An investor pays a car's expenses only with a live contribution in that car. */
+async function checkInCar(tx: Tx, party: Row, carId: string) {
+  if (party.kind !== "investor") return;
+  const contribution = await tx.db
+    .collection("car_contributions")
+    .findOne({ car_id: carId, party_id: party._id, deleted_at: null }, { session: tx.session });
+  if (!contribution) {
+    throw new UserError(
+      `${party.name} has no money in this car. Only the company and this car's investors can pay its expenses.`
+    );
+  }
 }
 
 async function markInvestorFunded(tx: Tx, car: Row, party: Row) {
@@ -210,7 +223,8 @@ export async function addContribution(tx: Tx, input: ContributionInput): Promise
   await lock(tx, { car: car_id });
   positive(amount);
   const car = await openCar(tx, car_id, "contribution");
-  const party = await takeMoney(tx, party_id, amount);
+  const party = await payingParty(tx, party_id);
+  await checkFree(tx, party, amount);
 
   const { _id } = await insert(tx, "car_contributions", {
     car_id,
@@ -232,7 +246,9 @@ export async function addExpense(tx: Tx, input: ExpenseInput): Promise<string> {
   const category = input.category?.trim();
   if (!category) throw new UserError("category is required");
   const car = await openCar(tx, car_id, "expense");
-  const party = await takeMoney(tx, paid_by_party_id, amount);
+  const party = await payingParty(tx, paid_by_party_id);
+  await checkInCar(tx, party, car_id);
+  await checkFree(tx, party, amount);
 
   const { _id } = await insert(tx, "car_expenses", {
     car_id,
@@ -497,6 +513,8 @@ export async function carPage(reader: Reader, carId: string): Promise<CarPageDat
   const contributions = await carRows(reader, "car_contributions", carId);
   const expenses = await carRows(reader, "car_expenses", carId);
   const owner = await company(reader);
+  const inCar = new Set(contributions.map((row) => row.party_id));
+  const positions = await investors.positions(reader);
 
   return {
     car: toCar(car),
@@ -519,6 +537,9 @@ export async function carPage(reader: Reader, carId: string): Promise<CarPageDat
       deleted_at: null,
     },
     investors: await investors.freeBalances(reader),
+    expensePayers: positions
+      .filter((row) => inCar.has(row.party_id))
+      .map(({ party_id, party_name, free_balance }) => ({ party_id, party_name, free_balance })),
     ...(await saleOf(reader, carId)),
   };
 }

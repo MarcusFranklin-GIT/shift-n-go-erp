@@ -10,11 +10,11 @@ Sale section: [car-sale.md](car-sale.md).
 - Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
 
 ## Data
-MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
+MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, expense payers, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
 
 ## Rules
 - Car cost = purchase price funding + expenses.
-- Investor money in (contribution or expense) needs enough free balance. The expense "Paid by" list offers only the company and investors who already have money in this car and a free balance above 0. That is a form limit, not a rule: the server accepts any investor with enough free balance. Contributions can come from any investor.
+- Investor money in (contribution or expense) needs enough free balance. The expense "Paid by" list offers only the company and investors with a contribution in this car, including those with 0 free; each investor option shows the free amount. The server also refuses an expense from an investor with no contribution in the car (a payer with 0 free still fails the free-balance check). Contributions can come from any investor with free balance.
 - Company money in (contribution or expense) lowers [company capital](capital.md) and is blocked if there is not enough. Removing it gives it back. Investor money is never logged.
 - A blocked or failed save shows the message and keeps the drawer open.
 - Company contributions and company-paid expenses take a Cash + Bank split on add and edit (empty = all cash).
@@ -37,3 +37,4 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-22: Expense "Paid by" dropdown now shows only the company and investors who have capital in this car (filtered from the capital summary). Contributions still accept any investor.
 - 2026-12-24: merged into the MongoDB version; the "Paid by" limit is on the form only.
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.
+- 2026-12-24: "Paid by" lists investors with a contribution in the car (0 free included, expense-only payers excluded); investor options show the free amount.
