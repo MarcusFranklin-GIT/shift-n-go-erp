@@ -122,7 +122,7 @@ const car = (reg_no: string, price: number) =>
     model: null,
     year: null,
     purchase_price: m(price),
-    listed_price: null,
+    expected_price: null,
     status: "Available",
     purchased_on: "2025-01-15",
   });
@@ -182,10 +182,12 @@ const psCar = () =>
   add("ps_cars", {
     owner_name: "Suresh",
     owner_phone: null,
-    owner_price: m(400000),
-    listed_price: m(450000),
+    // Agreed price differs from what the owner gets: only owner_paid drives the log.
+    owner_price: m(390000),
+    expected_price: m(450000),
     status: "Available",
     final_price: null,
+    owner_paid: null,
     sold_on: null,
   });
 
@@ -502,7 +504,12 @@ describe("company items", () => {
 
     const ps = await psCar();
     expect(await rowCount()).toBe(2); // unsold: nothing
-    await edit("ps_cars", ps, { status: "Sold", final_price: m(430000), sold_on: "2025-06-10" });
+    await edit("ps_cars", ps, {
+      status: "Sold",
+      final_price: m(430000),
+      owner_paid: m(400000),
+      sold_on: "2025-06-10",
+    });
     await expectAccounts(1025000, 0);
     const sold = await latest();
     expect(sold).toMatchObject({
@@ -518,7 +525,12 @@ describe("company items", () => {
     });
 
     time = Date.parse("2025-06-10T19:00:00Z"); // 11 June in India
-    await edit("ps_cars", ps, { status: "Available", final_price: null, sold_on: null });
+    await edit("ps_cars", ps, {
+      status: "Available",
+      final_price: null,
+      owner_paid: null,
+      sold_on: null,
+    });
     await expectAccounts(995000, 0);
     expect(await latest()).toMatchObject({
       category: "reversal",

@@ -96,7 +96,7 @@ const car = (reg_no: string, price: number) =>
     model: null,
     year: null,
     purchase_price: m(price),
-    listed_price: null,
+    expected_price: null,
     status: "Available",
     purchased_on: "2024-01-15",
   });

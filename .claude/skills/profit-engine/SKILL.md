@@ -25,6 +25,6 @@ Examples (₹): Ravi deposits 5,00,000.
 - W5 loss 30,000; Ravi 15,000, company 15,000; Ravi total 4,85,000
 - W6 Meena total 1,00,000, loss 1,50,000; Meena 1,20,000 -> BLOCK (-20,000); Meena 1,00,000 + company 50,000 OK
 - W7 Ravi total 2,50,000 after loss, 3,00,000 still in car B -> free -50,000: warn, allowed
-- P&S owner price 4,00,000, final 4,30,000 -> income 30,000 on Sold only
+- P&S owner's money 4,00,000, sold 4,30,000 -> income 30,000 on Sold only (agreed price does not count)
 
 Never: floats; profit%/loss% columns (removed); pro-rata splits; investor split of commissions/office expenses; `private.*` in investor, car or dashboard outputs.

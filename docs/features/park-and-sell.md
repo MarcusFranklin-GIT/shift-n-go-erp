@@ -3,24 +3,32 @@
 **Files:** `src/app/(protected)/park-sell/{page,park-sell-list}.tsx`, `src/server/park-sell/{service,actions}.ts`
 
 ## Today
-Income total, list (cards on phone, table at lg+): owner, phone, owner price, listed price, status, final price, income. Add/edit in a drawer. Reserve, Unreserve, Mark unavailable, Relist directly; Sell (drawer, then a confirm naming price and income) and Cancel sale (confirm). A final price below the owner's price is warned, not blocked.
+Income total, list (cards on phone, table at lg+): owner, phone, agreed price, expected price, status, sold price, paid to owner, our share. Add/edit in a drawer; both prices are optional. Reserve, Unreserve, Mark unavailable, Relist directly; Sell (drawer, then a confirm naming sold price, owner's money, our share and the split) and Cancel sale (confirm). The sale drawer takes sold price, owner's money and our share; typing one of the last two fills the other. The agreed price shows as a hint only.
 
 ## Data
-MongoDB `ps_cars`. Page: `list` and `income` through `ownerRead`. Writes: `savePsCar`, `setPsCarStatus`, `recordPsSale`, `cancelPsSale` (owner actions, one transaction each, through the write gateway).
+MongoDB `ps_cars`. Fields: `owner_price` (agreed, optional, information only), `expected_price` (optional), `final_price` (sold), `owner_paid` (owner's money, set only by a sale). Our share is `final_price - owner_paid`, never stored. Page: `list` and `income` through `ownerRead`. Writes: `savePsCar`, `setPsCarStatus`, `recordPsSale`, `cancelPsSale` (owner actions, one transaction each, through the write gateway).
+
+Conversion: `pnpm db:convert-prices` (script `scripts/db/convert-prices.ts`, module `src/server/db/convert-prices.ts`). It renames `listed_price` to `expected_price` in `cars` and `ps_cars`, and sets `owner_paid` on Sold Park & Sell cars. Without `--apply` it only reports. It stops before changing anything if an old Sold car has an agreed price above its sold price. It writes directly, not through the gateway, so no capital, audit or `updated_at` change. Back up and stop using the app first. Run it together with the deploy of this version. It is safe to repeat.
 
 ## Rules
-- Not stock and not an investment. Income = final price - owner's price, only when Sold.
+- Not stock and not an investment. Income = sold price - owner's money, only when Sold. It can never be a loss.
+- Sold price = owner's money + our share, exactly. Owner's money is above zero and not more than the sold price. Our share is 0 or more.
+- The agreed owner price does not drive income.
+- A Sold car with a share of 0 has no capital row and no split. The owner's money never enters company capital.
 - Statuses: Available, Reserved, Sold, Unavailable.
 - The income of a Sold car is added to [company capital](capital.md). Cancelling the sale reverses it and is blocked if the money is already spent.
-- The sell drawer takes a Cash + Bank split of the income (empty = all cash), repeated in the confirm.
+- The sell drawer takes a Cash + Bank split of our share (empty = all cash), shown only when our share is above 0, and repeated in the confirm.
+- Owner's money and our share start empty on the sale form. Changing the sold price keeps the side typed last and moves the other.
 - Only Available or Reserved cars can be sold, only Sold cars cancelled. Status buttons never set or clear Sold, and do nothing if the car's status changed meanwhile.
 - The sale is dated today in India; so is the reversal on cancel.
-- A final price below the owner's price lowers company capital, and is blocked if capital is not enough.
+- Sold price below the agreed price is allowed; the income is still sold price - owner's money.
 
 ## Known issues
 - Records no car details (make, model, reg no), so two cars from one owner look identical; needs new columns.
 - The sale date cannot be chosen; it is always today.
 - The server allows editing a Sold car (the screen offers no Edit button for it).
+- Editing a sale in place is not possible; cancel and sell again.
+- The conversion has not been run on any real database.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -28,3 +36,4 @@ MongoDB `ps_cars`. Page: `list` and `income` through `ownerRead`. Writes: `saveP
 - 2026-12-15: merged with the company capital change.
 - 2026-12-15: Cash + Bank split on sale.
 - 2026-12-22: moved to MongoDB; sale and reversal dates are India time (was UTC).
+- 2026-12-24: owner's money and our share on sale (plan ps-owner-payout); income = sold price - owner's money, never a loss; expected price and agreed price optional; `pnpm db:convert-prices` added.

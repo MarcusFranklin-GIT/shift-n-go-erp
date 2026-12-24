@@ -82,7 +82,9 @@ describe("Home totals", () => {
       await add("ps_cars");
       await add("ps_cars", {
         status: "Sold",
-        owner_price: r(2_00_000),
+        // The agreed price differs from what the owner got: income uses owner_paid.
+        owner_price: r(2_10_000),
+        owner_paid: r(2_00_000),
         final_price: r(2_30_000),
         sold_on: "2025-06-01",
       });

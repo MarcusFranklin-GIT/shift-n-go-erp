@@ -574,7 +574,7 @@ const rawCar = (reg_no: string, price: number, status: "Available" | "Sold") =>
     model: null,
     year: null,
     purchase_price: m(price),
-    listed_price: null,
+    expected_price: null,
     status,
     purchased_on: "2025-01-15",
   });

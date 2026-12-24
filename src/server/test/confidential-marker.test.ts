@@ -128,7 +128,6 @@ const NOT_SWEPT: Record<string, string[]> = {
     "check",
     "checkAccount",
     "deposit",
-    "inr",
     "post",
     "reverse",
     "split",

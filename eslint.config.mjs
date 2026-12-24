@@ -62,8 +62,9 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-syntax": ["error", gateway, ...confidential] },
   },
   {
-    // The gateway's lock helper writes directly, but has no business with confidential profit.
-    files: ["src/server/db/locks.ts"],
+    // The gateway's lock helper and the one-off price conversion write directly, but have no
+    // business with confidential profit.
+    files: ["src/server/db/{locks,convert-prices}.ts"],
     rules: { "no-restricted-syntax": ["error", ...confidential] },
   },
   {

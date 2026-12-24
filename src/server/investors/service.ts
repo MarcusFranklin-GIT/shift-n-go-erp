@@ -11,12 +11,12 @@ import type {
   Party,
 } from "@/lib/types";
 
-import { checkAccount, inr, split, type Reader, type Split } from "../capital/service";
+import { checkAccount, split, type Reader, type Split } from "../capital/service";
 import { lock } from "../db/locks";
 import type { Tx } from "../db/tx";
 import { insert } from "../db/write";
 import { UserError } from "../errors";
-import { toDbPaise, toRupees } from "../money";
+import { inr, toDbPaise, toRupees } from "../money";
 
 /**
  * Investor accounts. Amounts going in are integer paise; amounts coming out are rupees.

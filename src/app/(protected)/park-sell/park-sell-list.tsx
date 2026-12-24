@@ -15,8 +15,9 @@ import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
 import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
-import { AMOUNT_ERROR, positiveRupees, rupeeDiff } from "@/lib/paise";
-import { formatINR } from "@/lib/format";
+import { AMOUNT_ERROR, positiveRupees, rupeeDiff, toPaise } from "@/lib/paise";
+import { formatINR, toRupeeString } from "@/lib/format";
+import { balanceSale, type SaleBalance, type SaleSide } from "@/lib/ps-sale";
 import { cancelPsSale, recordPsSale, savePsCar, setPsCarStatus } from "@/server/park-sell/actions";
 import type { Tone } from "@/lib/tones";
 import type { PsCar, PsCarStatus } from "@/lib/types";
@@ -29,6 +30,14 @@ const STATUS_TONES: Record<PsCarStatus, Tone> = {
   Sold: "neutral",
   Unavailable: "danger",
 };
+
+const price = (amount: number | null) => (amount === null ? "—" : <Money amount={amount} />);
+
+/** Only a Sold car has an owner payment, and so a share. */
+const ourShare = (car: PsCar) =>
+  car.status === "Sold" && car.final_price !== null && car.owner_paid !== null
+    ? rupeeDiff(car.final_price, car.owner_paid)
+    : null;
 
 export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome: number }) {
   const form = useDialog<PsCar>();
@@ -72,14 +81,8 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         columns={[
           { key: "owner", header: "Owner", cell: (c) => c.owner_name },
           { key: "phone", header: "Phone", mobile: "subtitle", cell: (c) => c.owner_phone ?? "—" },
-          { key: "ownerPrice", header: "Owner price", align: "right", cell: (c) => <Money amount={c.owner_price} /> },
-          {
-            key: "listed",
-            header: "Listed price",
-            align: "right",
-            mobile: "value",
-            cell: (c) => <Money amount={c.listed_price} />,
-          },
+          { key: "ownerPrice", header: "Agreed price", align: "right", cell: (c) => price(c.owner_price) },
+          { key: "expected", header: "Expected price", align: "right", cell: (c) => price(c.expected_price) },
           {
             key: "status",
             header: "Status",
@@ -88,20 +91,28 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
           },
           {
             key: "final",
-            header: "Final price",
+            header: "Sold price",
             align: "right",
-            cell: (c) => (c.final_price ? <Money amount={c.final_price} /> : "—"),
+            mobile: "value",
+            // The phone card shows this without a label, so an unsold car shows nothing there.
+            cell: (c) =>
+              c.status === "Sold" && c.final_price !== null ? (
+                <Money amount={c.final_price} />
+              ) : (
+                <span className="hidden lg:inline">—</span>
+              ),
           },
           {
-            key: "income",
-            header: "Income",
+            key: "paid",
+            header: "Paid to owner",
             align: "right",
-            cell: (c) =>
-              c.status === "Sold" && c.final_price ? (
-                <Money amount={rupeeDiff(c.final_price, c.owner_price)} sign />
-              ) : (
-                "—"
-              ),
+            cell: (c) => price(c.status === "Sold" ? c.owner_paid : null),
+          },
+          {
+            key: "share",
+            header: "Our share",
+            align: "right",
+            cell: (c) => price(ourShare(c)),
           },
         ]}
         rowActions={(car) => (
@@ -140,7 +151,7 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         open={sale.open}
         onOpenChange={sale.onOpenChange}
         title="Record sale"
-        description={sale.item && `${sale.item.owner_name} · owner price ${formatINR(sale.item.owner_price)}`}
+        description={sale.item?.owner_name}
       >
         {sale.item && <SaleForm key={sale.item.id} car={sale.item} onDone={sale.close} />}
       </Drawer>
@@ -151,8 +162,9 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         tone="danger"
         title="Cancel sale?"
         description={
-          cancelling.item?.final_price &&
-          `${cancelling.item.owner_name}'s car, sold for ${formatINR(cancelling.item.final_price)}, goes back to Available. Income of ${formatINR(rupeeDiff(cancelling.item.final_price, cancelling.item.owner_price))} is removed.`
+          cancelling.item?.final_price != null &&
+          cancelling.item.owner_paid !== null &&
+          `${cancelling.item.owner_name}'s car, sold for ${formatINR(cancelling.item.final_price)} with ${formatINR(cancelling.item.owner_paid)} to the owner, goes back to Available. Our share of ${formatINR(rupeeDiff(cancelling.item.final_price, cancelling.item.owner_paid))} is removed.`
         }
         confirmLabel="Cancel sale"
         cancelLabel="Keep sale"
@@ -165,28 +177,31 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
 function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
   const [ownerName, setOwnerName] = useState(item?.owner_name ?? "");
   const [ownerPhone, setOwnerPhone] = useState(item?.owner_phone ?? "");
-  const [ownerPrice, setOwnerPrice] = useState(item ? String(item.owner_price) : "");
-  const [listedPrice, setListedPrice] = useState(item ? String(item.listed_price) : "");
-  const [errors, setErrors] = useState<{ name?: string; owner?: string; listed?: string }>({});
+  const [ownerPrice, setOwnerPrice] = useState(String(item?.owner_price ?? ""));
+  const [expectedPrice, setExpectedPrice] = useState(String(item?.expected_price ?? ""));
+  const [errors, setErrors] = useState<{ name?: string; owner?: string; expected?: string }>({});
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const name = ownerName.trim();
-    const owner = positiveRupees(ownerPrice);
-    const listed = positiveRupees(listedPrice);
+    // Both prices are optional: blank is saved as none, anything typed must be above zero.
+    const owner = ownerPrice.trim() ? positiveRupees(ownerPrice) : null;
+    const expected = expectedPrice.trim() ? positiveRupees(expectedPrice) : null;
+    const ownerError = ownerPrice.trim() && !owner ? AMOUNT_ERROR : undefined;
+    const expectedError = expectedPrice.trim() && !expected ? AMOUNT_ERROR : undefined;
     setErrors({
       name: name ? undefined : "Enter the owner's name.",
-      owner: owner ? undefined : AMOUNT_ERROR,
-      listed: listed ? undefined : AMOUNT_ERROR,
+      owner: ownerError,
+      expected: expectedError,
     });
-    if (!name || !owner || !listed) return;
+    if (!name || ownerError || expectedError) return;
 
     const row = {
       owner_name: name,
       owner_phone: ownerPhone.trim() || null,
       owner_price: owner,
-      listed_price: listed,
+      expected_price: expected,
     };
     await run(() => savePsCar({ id: item?.id, ...row }));
   }
@@ -203,18 +218,18 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
       />
       <TextField label="Owner phone" type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
       <MoneyField
-        label="Owner price"
+        label="Agreed owner price"
+        hint="Optional"
         value={ownerPrice}
         error={errors.owner}
         onChange={(e) => setOwnerPrice(e.target.value)}
-        required
       />
       <MoneyField
-        label="Listed price"
-        value={listedPrice}
-        error={errors.listed}
-        onChange={(e) => setListedPrice(e.target.value)}
-        required
+        label="Expected price"
+        hint="Optional"
+        value={expectedPrice}
+        error={errors.expected}
+        onChange={(e) => setExpectedPrice(e.target.value)}
       />
       <FormActions submitLabel={item ? "Save changes" : "Add car"} pending={pending} onCancel={onDone} />
     </form>
@@ -222,43 +237,67 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
 }
 
 function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
-  const [finalPrice, setFinalPrice] = useState(String(car.listed_price));
-  const [priceError, setPriceError] = useState<string>();
-  const confirm = useDialog<string>();
+  const [soldPrice, setSoldPrice] = useState(String(car.expected_price ?? ""));
+  // Only the side typed last is state; balanceSale works out the other one.
+  const [held, setHeld] = useState<SaleSide | null>(null);
+  const [typed, setTyped] = useState("");
+  const [reviewed, setReviewed] = useState(false);
+  const confirm = useDialog<NonNullable<SaleBalance["values"]>>();
   const [split, setSplit] = useState(EMPTY_SPLIT);
   const { run } = useAction({ onSuccess: onDone });
 
-  const price = positiveRupees(finalPrice);
-  const income = price ? rupeeDiff(price, car.owner_price) : null;
-
-  // The split is of the income; with no income there is nothing to split.
-  const { cash, bank } = splitValues(income ? split : EMPTY_SPLIT);
+  const balance = balanceSale(soldPrice, held, typed);
+  const share = balance.values?.our_share;
+  // The split is of our share; with no share there is nothing to split.
+  const hasShare = !!share && toPaise(share) > 0;
+  const { cash, bank } = splitValues(hasShare ? split : EMPTY_SPLIT);
   const splitText = cash === null ? "All cash." : `Cash ${formatINR(cash)}, bank ${formatINR(bank ?? 0)}.`;
+
+  // A helper error is about the typed side, unless that text is fine and the sold price is not.
+  const soldBad = !positiveRupees(soldPrice);
+  const typedSideError =
+    balance.error && !(balance.error === AMOUNT_ERROR && toRupeeString(typed) !== null)
+      ? balance.error
+      : undefined;
+  const soldError = soldBad && (reviewed || (balance.error && !typedSideError)) ? AMOUNT_ERROR : undefined;
+  const nothingTyped = reviewed && typed.trim() === "" ? "Enter the owner's money or our share." : undefined;
+
+  function typeSide(side: SaleSide, text: string) {
+    setHeld(side);
+    setTyped(text);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setPriceError(price ? undefined : AMOUNT_ERROR);
-    if (!price || (income && splitError(split, String(Math.abs(income))))) return;
-    confirm.show(price);
+    setReviewed(true);
+    if (!balance.values || (hasShare && splitError(split, balance.values.our_share))) return;
+    confirm.show(balance.values);
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <MoneyField
-        label="Final sale price"
-        value={finalPrice}
-        error={priceError}
+        label="Sold price"
+        value={soldPrice}
+        error={soldError}
         hint="The sale is dated today."
-        onChange={(e) => setFinalPrice(e.target.value)}
+        onChange={(e) => setSoldPrice(e.target.value)}
         required
       />
-      {income !== null && (
-        <Alert tone={income < 0 ? "warning" : "info"}>
-          Income: <Money amount={income} />
-          {income < 0 && ". The final price is below the owner's price."}
-        </Alert>
-      )}
-      {!!income && <CashBankSplit total={String(Math.abs(income))} value={split} onChange={setSplit} />}
+      <MoneyField
+        label="Owner's money"
+        value={balance.owner}
+        error={held === "share" ? undefined : (typedSideError ?? nothingTyped)}
+        hint={car.owner_price === null ? undefined : `Agreed: ${formatINR(car.owner_price)}`}
+        onChange={(e) => typeSide("owner", e.target.value)}
+      />
+      <MoneyField
+        label="Our share"
+        value={balance.share}
+        error={held === "share" ? (typedSideError ?? nothingTyped) : undefined}
+        onChange={(e) => typeSide("share", e.target.value)}
+      />
+      {hasShare && <CashBankSplit total={share} value={split} onChange={setSplit} />}
       <FormActions submitLabel="Review sale" onCancel={onDone} />
 
       <ConfirmDialog
@@ -267,12 +306,10 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
         title="Record sale?"
         description={
           confirm.item &&
-          `${car.owner_name}'s car sold for ${formatINR(confirm.item)} today. Owner price ${formatINR(car.owner_price)}, income ${formatINR(rupeeDiff(confirm.item, car.owner_price))}.${income ? ` ${splitText}` : ""}`
+          `${car.owner_name}'s car sold for ${formatINR(confirm.item.final_price)} today. Owner's money ${formatINR(confirm.item.owner_paid)}, our share ${formatINR(confirm.item.our_share)}.${hasShare ? ` ${splitText}` : ""}`
         }
         confirmLabel="Record sale"
-        onConfirm={() =>
-          run(() => recordPsSale({ id: car.id, final_price: confirm.item!, cash, bank }))
-        }
+        onConfirm={() => run(() => recordPsSale({ id: car.id, ...confirm.item!, cash, bank }))}
       />
     </form>
   );

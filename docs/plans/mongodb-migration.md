@@ -108,7 +108,7 @@ Every step: read the named feature file first and update it in the same step (da
 23. **Remove Supabase** (small-edit). Delete `supabase/`, `src/lib/supabase/`, `scripts/db/seed-sample-data.sql`, the 3 packages, both Supabase CI jobs, ignore-file entries; add `scripts/db/seed.ts` and a CI job that runs the Playwright flow on a seeded database. Fix the comment in `use-action.tsx`. Done: build and `e2e/full-flow.spec.ts` pass with no Supabase running. Do step 26 first if data is to be kept.
 24. **Docs** (small-edit). Section 5, "in step 24" list.
 25. **Go live** (owner with main session). Atlas project in Mumbai, app and admin users, `pnpm db:setup`, create owner, Vercel variables and region, one tested backup and restore, then merge.
-26. **Optional: copy data** (db-builder; only if question 2 says so). `scripts/db/copy-from-supabase.ts`, about 150 lines because collections match tables: read in id order, rupees to paise, keep ids and `seq`, set `locks/company_capital.seq`, insert as admin, then compare every total. The owner sets a new password. Small job, not a big overhead.
+26. **Optional: copy data** (db-builder; only if question 2 says so). `scripts/db/copy-from-supabase.ts`, about 150 lines because collections match tables: read in id order, rupees to paise, keep ids and `seq`, set `locks/company_capital.seq`, insert as admin, then compare every total. Map `listed_price` to `expected_price`; on Sold Park & Sell cars set `owner_paid` = `owner_price`, else null. The owner sets a new password. Small job, not a big overhead.
 
 **Parallel:** 15, 16, 17, 18 with each other and with 7-14; the login build (21) alongside anything after 3. Use a separate worktree per parallel builder. Otherwise go in order.
 

@@ -174,8 +174,15 @@ const returnSignsCheck: Rule = {
 const psSoldCheck: Rule = {
   $cond: [
     { $eq: ["$status", "Sold"] },
-    { $and: [{ $not: [isNull("final_price")] }, { $not: [isNull("sold_on")] }] },
-    { $and: [isNull("final_price"), isNull("sold_on")] },
+    {
+      $and: [
+        { $not: [isNull("final_price")] },
+        { $not: [isNull("sold_on")] },
+        { $not: [isNull("owner_paid")] },
+        { $lte: ["$owner_paid", "$final_price"] },
+      ],
+    },
+    { $and: [isNull("final_price"), isNull("sold_on"), isNull("owner_paid")] },
   ],
 };
 
@@ -266,7 +273,7 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         model: textOrNull,
         year: nullable(int()),
         purchase_price: positive,
-        listed_price: nullable(positive),
+        expected_price: nullable(positive),
         status: oneOf("Available", "Reserved", "Sold"),
         purchased_on: day,
         ...stamps,
@@ -464,10 +471,11 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
       {
         owner_name: text,
         owner_phone: textOrNull,
-        owner_price: positive,
-        listed_price: positive,
+        owner_price: nullable(positive),
+        expected_price: nullable(positive),
         status: oneOf("Available", "Reserved", "Sold", "Unavailable"),
         final_price: nullable(positive),
+        owner_paid: nullable(positive),
         sold_on: nullable(day),
         ...split,
         ...stamps,

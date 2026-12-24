@@ -31,7 +31,7 @@ Updated 2026-12-14. Full detail, findings and milestones: [`fix-plan.md`](fix-pl
 
 ## Park & Sell
 - Statuses: Available, Reserved, Sold, Unavailable (sold elsewhere or returned).
-- Income = final price - owner's price, recorded only when Sold.
+- Income = sold price − money given to the owner; never a loss, recorded only when Sold. The agreed owner price and the expected price are optional and informational.
 
 ## Company items
 - **Commissions** (car deal, both sides, and loans): company only, recorded when received, no investor split.

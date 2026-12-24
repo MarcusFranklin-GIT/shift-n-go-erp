@@ -35,7 +35,7 @@ const bad: Record<string, [string, Document][]> = {
     ["price as int", { purchase_price: 100 }],
     ["price as double", { purchase_price: 1.5 }],
     ["price above numeric(14,2)", { purchase_price: paise(100_000_000_000_000) }],
-    ["zero listed price", { listed_price: paise(0) }],
+    ["zero expected price", { expected_price: paise(0) }],
     ["unknown status", { status: "Scrapped" }],
     ["unknown kind", { kind: "leased" }],
     ["fractional year", { year: 2020.5 }],
@@ -121,9 +121,20 @@ const bad: Record<string, [string, Document][]> = {
   ],
   ps_cars: [
     ["zero owner price", { owner_price: paise(0) }],
+    ["zero expected price", { expected_price: paise(0) }],
     ["unknown status", { status: "Gone" }],
-    ["Sold without price", { status: "Sold", sold_on: "2026-01-20" }],
-    ["Sold without date", { status: "Sold", final_price: paise(1) }],
+    ["Sold without price", { status: "Sold", sold_on: "2026-01-20", owner_paid: paise(1) }],
+    ["Sold without date", { status: "Sold", final_price: paise(1), owner_paid: paise(1) }],
+    ["Sold without owner's money", { status: "Sold", final_price: paise(1), sold_on: "2026-01-20" }],
+    [
+      "zero owner's money",
+      { status: "Sold", final_price: paise(1), sold_on: "2026-01-20", owner_paid: paise(0) },
+    ],
+    [
+      "owner's money above the sold price",
+      { status: "Sold", final_price: paise(1), sold_on: "2026-01-20", owner_paid: paise(2) },
+    ],
+    ["owner's money while not Sold", { owner_paid: paise(1) }],
     ["price while not Sold", { final_price: paise(1) }],
     ["date while not Sold", { sold_on: "2026-01-20" }],
     ["cash without bank", { cash_amount: paise(1) }],
@@ -214,6 +225,7 @@ describe("validators", () => {
       ...goodRows.ps_cars(),
       status: "Sold",
       final_price: paise(300),
+      owner_paid: paise(300),
       sold_on: "2026-01-20",
       cash_amount: paise(300),
       bank_amount: paise(0),
@@ -239,6 +251,10 @@ describe("validators", () => {
     ]) {
       await insert("car_sales", { ...goodRows.car_sales(), investor_returns });
     }
+  });
+
+  it("allow a P&S car without an agreed or expected price", async () => {
+    await insert("ps_cars", { ...goodRows.ps_cars(), owner_price: null, expected_price: null });
   });
 
   it("allow a lock counter on cars and parties", async () => {

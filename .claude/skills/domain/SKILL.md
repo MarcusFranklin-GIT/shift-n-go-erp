@@ -9,7 +9,7 @@ description: Shift N GO business vocabulary and rules (parties, contributions, P
 - **Car expense**: cost on a car; counts as money in the car for whoever paid it.
 - **Sale shares**: profit or loss amounts the dealer types per party at sale; sum exactly to the total. No profit%/loss%.
 - **Ledger**: every change to a party's capital (deposit, withdrawal, profit_share, loss_share); append-only.
-- **Park & Sell (P&S)**: someone else's car we sell. Income = final price - owner's price, only on Sold. Statuses Available / Reserved / Sold / Unavailable.
+- **Park & Sell (P&S)**: someone else's car we sell. Income = sold price - owner's money (owner_paid), only on Sold; never a loss. Our share = sold price - owner's money. Statuses Available / Reserved / Sold / Unavailable.
 - **Commission**: car-deal (buyer or seller side) or loan; company only; recorded when received.
 - **Office expense**: company only; recurring ones create a "Paid?" reminder, never auto-paid.
 - **Receivable / payable**: manual, separate from balances, no installments.
