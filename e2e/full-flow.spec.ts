@@ -8,7 +8,7 @@ const PASSWORD = process.env.E2E_PASSWORD ?? "";
 // Unique per run so earlier data does not make names ambiguous.
 const RUN = String(Date.now()).slice(-6);
 const INVESTOR = `E2E Ravi ${RUN}`;
-const REG_NO = `KA-E2E-${RUN}`;
+const REG_NO = `KA01EE${RUN.slice(-4)}`;
 
 async function openInvestor(page: Page) {
   await page.getByRole("link", { name: "Investors", exact: true }).click();
@@ -65,7 +65,7 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.waitForURL("/cars");
     await page.getByRole("button", { name: "Add car" }).click();
 
-    await page.getByLabel("Registration no.").fill(REG_NO);
+    await page.getByLabel("Registration no.").fill(`ka-01-ee-${RUN.slice(-4)}`);
     await page.getByLabel("Purchase price").fill("4,00,000");
     await page.getByRole("button", { name: "Add investor" }).click();
     await page.getByLabel("Investor 1", { exact: true }).click();
@@ -86,7 +86,14 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.getByRole("button", { name: "Record sale" }).click();
     await page.getByLabel("Sale price").fill("5,00,000");
     await page.getByLabel("Buyer").fill("E2E Buyer");
-    await page.getByLabel(`${INVESTOR} share`).fill("40,000");
+    // Both directions: the company share fills the investor, then the investor fills the company.
+    const investorShare = page.getByLabel(`${INVESTOR} share`);
+    // The company is listed after the investors, so its share field is the last one.
+    const companyShare = page.getByLabel(/ share$/).last();
+    await companyShare.fill("35,000");
+    await expect(investorShare).toHaveValue("45000.00");
+    await investorShare.fill("40,000");
+    await expect(companyShare).toHaveValue("40000.00");
     await page.getByRole("button", { name: "Review sale" }).click();
     await page.getByRole("button", { name: "Confirm sale" }).click();
     await expect(page.getByRole("button", { name: "Edit sale" })).toBeVisible();

@@ -13,7 +13,7 @@ export interface CarParties {
   names: Map<string, string>;
 }
 
-/** Who paid: the company or an investor with free balance. */
+/** Who paid: the company or one of the given investors, each shown with their free amount. */
 export function PartyField({
   label,
   value,
@@ -40,7 +40,10 @@ export function PartyField({
       }
       options={[
         { value: company.id, label: `${company.name} (company)` },
-        ...investors.map((inv) => ({ value: inv.party_id, label: inv.party_name })),
+        ...investors.map((inv) => ({
+          value: inv.party_id,
+          label: `${inv.party_name} (${formatINR(inv.free_balance)} free)`,
+        })),
       ]}
     />
   );

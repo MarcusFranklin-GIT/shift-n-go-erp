@@ -11,11 +11,11 @@ Sale section: [car-sale.md](car-sale.md).
 - Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
 
 ## Data
-MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
+MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, expense payers, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
 
 ## Rules
 - Car cost = purchase price funding + expenses.
-- Investor money in (contribution or expense) needs enough free balance. The expense "Paid by" list offers only the company and investors who already have money in this car and a free balance above 0. That is a form limit, not a rule: the server accepts any investor with enough free balance. Contributions can come from any investor.
+- Investor money in (contribution or expense) needs enough free balance. The expense "Paid by" list offers only the company and investors with a contribution in this car, including those with 0 free; each investor option shows the free amount. The server also refuses an expense from an investor with no contribution in the car (a payer with 0 free still fails the free-balance check). Contributions can come from any investor with free balance.
 - Company money in (contribution or expense) lowers [company capital](capital.md) and is blocked if there is not enough. Removing it gives it back. Investor money is never logged.
 - A blocked or failed save shows the message and keeps the drawer open.
 - Company and investor contributions and expenses take a Cash + Bank split on add and edit (empty = all cash). An investor's cash or bank cannot go below 0 while free balance is 0 or more; removing money only gives it back. An old row with no split counts as all bank; changing its amount needs the split typed again.
@@ -27,6 +27,7 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - Adding, editing or removing a contribution can leave funding different from the purchase price; business rule to confirm.
 - Removing an expense does not recompute `cars.kind`.
 - No tabs (Funding / Expenses / Sale / Documents) as fix-plan section 5 describes; no editing of car details.
+- Older cars may show a registration number in another format (saved before the Add car check, e.g. `KA-01` or lowercase); it shows as saved and cannot be edited.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -41,3 +42,5 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.
 - 2026-12-24: investor contributions and expenses take a Cash + Bank split; old rows count as all bank. Not yet checked in a browser.
 - 2026-12-24: shared card, table, field and drawer look. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; car expense saved end-to-end at phone size (WebKit); add/edit drawers and remove confirm opened and closed with Esc.
+- 2026-12-24: "Paid by" lists investors with a contribution in the car (0 free included, expense-only payers excluded); investor options show the free amount.
+- 2026-12-24: a Cash and Bank split error on an expense or contribution is also shown by the save button (on a phone it was below the visible part). "Paid by", the refusal and the split error checked in a browser on a local test database.

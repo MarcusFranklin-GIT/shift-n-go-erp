@@ -22,3 +22,4 @@ MongoDB, via `src/server/cars/`: `list` (live cars), `addCarData` (company party
 - 2026-12-14: shared components; Add car opens in a drawer.
 - 2026-12-22: MongoDB port step 10: reads and create moved to the server. Not checked in a browser.
 - 2026-12-24: shared card, table, field and drawer look. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; Add car drawer opened, fitted the screen and closed with Esc, not saved.
+- 2026-12-24: Add car drawer cleans the registration number to capitals and digits and checks the format (see [add-car.md](add-car.md)). Checked in a browser on a local test database.

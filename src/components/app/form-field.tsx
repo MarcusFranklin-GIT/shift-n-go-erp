@@ -3,6 +3,7 @@
 import { useId, type ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cleanRegNo } from "@/lib/reg-no";
 import { cn } from "@/lib/utils";
 import { MoneyInput } from "./money-input";
 
@@ -62,6 +63,42 @@ export function TextField({ label, hint, error, className, id, ...props }: TextF
 
 export function DateField(props: Omit<TextFieldProps, "type">) {
   return <TextField {...props} type="date" />;
+}
+
+type RegNoFieldProps = Omit<TextFieldProps, "value" | "onChange" | "onCompositionEnd" | "type"> & {
+  value: string;
+  onValueChange: (value: string) => void;
+};
+
+/** Registration number: only capitals and digits stay in the field. */
+export function RegNoField({ onValueChange, ...props }: RegNoFieldProps) {
+  function clean(input: HTMLInputElement) {
+    const raw = input.value;
+    const next = cleanRegNo(raw);
+    if (next !== raw) {
+      // Set text and cursor here, or React moves the cursor to the end.
+      const cursor = cleanRegNo(raw.slice(0, input.selectionStart ?? raw.length)).length;
+      input.value = next;
+      input.setSelectionRange(cursor, cursor);
+    }
+    onValueChange(next);
+  }
+
+  return (
+    <TextField
+      {...props}
+      autoCapitalize="characters"
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      onChange={(e) => {
+        // Rewriting text the keyboard is still composing doubles letters on Android.
+        if ((e.nativeEvent as InputEvent).isComposing) onValueChange(e.target.value);
+        else clean(e.target);
+      }}
+      onCompositionEnd={(e) => clean(e.currentTarget)}
+    />
+  );
 }
 
 type MoneyFieldProps = FieldProps & Omit<ComponentProps<typeof MoneyInput>, "className">;

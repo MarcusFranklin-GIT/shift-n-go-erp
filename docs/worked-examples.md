@@ -103,6 +103,40 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - New car for 1,50,000 funded Meena 75,000 + Meena 75,000 with 1,00,000 free → **BLOCKED**: "Meena is listed more than once in the funding". Company 75,000 twice → the same message with the company's name. No car is created.
 - Tested in Vitest.
 
+**W18. Two-way sale split (company typed)**
+- Car: W4 car, company 2,00,000, Ravi 3,00,000, Meena 1,00,000; profit 90,000; displayed order Meena, Ravi, company.
+- **a** (owner's example) Nothing typed, company 45,000: rest 45,000 -> Meena 22,500, Ravi 22,500, whatever each invested.
+- **b** Ravi 30,000, Meena 15,000, then company 60,000: rest 30,000 at 2:1 -> Ravi 20,000, Meena 10,000.
+- **c** Ravi 30,000, Meena blank, company 50,000 -> Ravi stays 30,000, Meena 10,000. Company 70,000 instead: 30,000 exceeds the rest 20,000 -> Ravi 20,000, Meena 0.
+- **d** Ravi 0, Meena 0 typed, company 45,000 -> 22,500 each.
+- **e** Paise: nothing typed, company 44,999.99: rest 45,000.01 -> Meena 22,500.01, Ravi 22,500.00 (leftover paisa to the first displayed).
+- **f** After (a), price falls to 6,80,000 (profit 80,000): company stays 45,000; rest 35,000 -> 17,500 each.
+- **g** Company 1,00,000 -> error "Company share cannot be more than the total ₹90,000.00"; nothing recalculated.
+- **h** After (a), Ravi typed 30,000: Meena stays 22,500, company becomes 37,500.
+- **i** W6 loss 1,50,000 (company + Meena): company 50,000 -> Meena 1,00,000, allowed. Company 30,000 -> Meena 1,20,000, BLOCKED by the server with the W6 message.
+- **j** Three investors (Arun, Meena, Ravi) and the company, profit 90,000: Ravi 30,000 typed, company 40,000 -> Ravi stays 30,000, Arun 10,000, Meena 10,000.
+- **k** After (a), Ravi typed 30,000 (Meena stays 22,500, company 37,500), then company 50,000: Meena's 22,500 was only a suggestion, so she is blank -> Ravi 30,000, Meena 10,000.
+- **l** Company 90,000 (both investors 0), Ravi typed 10,000, then company 60,000: Meena's 0 was only a suggestion -> Ravi 10,000, Meena 20,000.
+
+## Car expenses: who can pay
+
+Setup for CE1 to CE3: Ravi deposits 3,00,000, Meena 1,02,000, Asha 50,000. Company capital 10,00,000. KA-08 bought for 6,00,000: company 2,00,000, Ravi 3,00,000, Meena 1,00,000. "Paid by" lists the company, Ravi (₹0 free) and Meena (₹2,000 free), not Asha.
+
+**CE1. Investor with 0 free**
+- Ravi (0 free) pays 5,000: BLOCKED "Ravi has only ₹0.00 free". Nothing saved.
+
+**CE2. Investor with some free**
+- Meena (2,000 free) pays 5,000: BLOCKED. She pays 2,000: saved; in cars 1,02,000, free 0.
+
+**CE3. Investor not in the car**
+- Asha (50,000 free, not in the car) pays 1,000: BLOCKED "Asha has no money in this car...". On a company-only car she is also BLOCKED, and the car stays `company_owned`.
+
+**CE4. Contribution removed after an expense**
+- Asha adds 10,000 to KA-08, pays 1,000, then her contribution is removed. The 1,000 row stays: it can be changed to 1,500 or 500, or removed. A new expense by Asha is BLOCKED. (Then remove the row.)
+
+**CE5. Company pays, sale split**
+- Continues CE2, where Meena paid 2,000. Company pays repairs 18,000. Cost 6,20,000, sold 7,10,000, profit 90,000, typed company 45,000, Ravi 22,500, Meena 22,500. Gets back: company 2,63,000 (2,00,000 + 18,000 + 45,000), Ravi 3,22,500 (3,00,000 + 22,500), Meena 1,24,500 (1,00,000 + 2,000 + 22,500). Sum 7,10,000. Company capital 10,45,000.
+
 ## Company capital
 
 Company capital = sum of the capital log + active confidential profits. It never goes below 0. Investor money is never logged.

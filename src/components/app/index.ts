@@ -10,7 +10,7 @@ export { Drawer } from "./drawer";
 export { EmptyState } from "./empty-state";
 export { FormActions } from "./form-actions";
 export { FormDrawer } from "./form-drawer";
-export { DateField, FormField, MoneyField, TextField } from "./form-field";
+export { DateField, FormField, MoneyField, RegNoField, TextField } from "./form-field";
 export { FormSection } from "./form-section";
 export { ListCard } from "./list-card";
 export { Modal } from "./modal";

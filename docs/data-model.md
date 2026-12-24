@@ -36,9 +36,9 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | --- | --- | --- | --- |
 | `app_owner` | The one owner (`_id: "owner"`) | user_id | read |
 | `parties` | Company (one) and investors | kind, name, phone, notes | write |
-| `cars` | Stock cars | kind, reg_no, make, model, year, purchase_price, expected_price (optional), status, purchased_on | write |
+| `cars` | Stock cars; new ones store reg_no in capitals with no spaces or hyphens (form check only; older ones keep their saved value) | kind, reg_no, make, model, year, purchase_price, expected_price (optional), status, purchased_on | write |
 | `car_contributions` | Money a party put into a car | car_id, party_id, amount, cash_amount, bank_amount, date | write |
-| `car_expenses` | Repairs and other costs | car_id, paid_by_party_id, category, amount, split, date, note | write |
+| `car_expenses` | Repairs and other costs. An investor payer must have a live contribution in the car (enforced in `addExpense`; older rows may differ) | car_id, paid_by_party_id, category, amount, split, date, note | write |
 | `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date, investor_returns (optional: party_id, cash, bank) | write |
 | `car_sale_shares` | Typed share per party per sale version | sale_id, party_id, amount, version | append |
 | `ledger_entries` | Investor and company ledger | party_id, car_id, type, amount, date, ref, line_no | append |

@@ -78,11 +78,12 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
 - Funding must add up to the purchase price. The form shows what is left and puts the remainder on the company by default.
 - The investor dropdown lists **only investors with free balance above zero**, showing that balance. An investor cannot be put into a car for more than their free balance. The database enforces this too, not just the form.
 - Car expenses (repairs, RTO, transport, ...) are added on the car. Whoever paid an expense has that amount counted as their money in the car. An investor-paid expense also needs free balance.
+- **Who can pay a car expense**: only the company, or an investor with money in that car (a contribution, even if their free balance is now ₹0). Having only paid an expense does not count. An investor-paid expense also needs free balance, and cannot be more than it. The server refuses any other investor.
 - Profit, investor share and company profit are shown **only after the sale**.
 
 ### 3.3 Selling a car (NEW)
 - **Car cost** = purchase price + expenses. **Profit** = sale price − car cost. Negative means a loss.
-- At sale, the dealer types **each party's share of the profit by hand** (the company and each investor in the car). The **last party auto-fills the remainder**. Typed amounts can't be negative, can't exceed the total, and must **sum exactly to the total profit**, to the paisa.
+- At sale, the dealer types **each party's share of the profit by hand** (the company and each investor in the car). The **last party auto-fills the remainder**. Typed amounts can't be negative, can't exceed the total, and must **sum exactly to the total profit**, to the paisa. Typing the company share fills the investors with an editable suggestion: amounts the owner typed stay and blank ones split what is left equally; when every investor is filled (or the typed amounts exceed what is left), the typed amounts scale in proportion and blank ones get 0. A suggestion still on screen counts as blank the next time the company share is typed; a typed amount that was scaled still counts as typed, as do the saved shares of an existing sale (W18).
 - **Loss works the same way**: the dealer types each party's share of the loss (any split: 0, all, equal, anything), summing exactly to the total loss.
 - The split is **independent of how much each party invested**. The dealer decides per car (often 50/50).
 - Only the company and parties with money in that car can get a share. A company-only car gives everything to the company with no typing.
@@ -322,6 +323,9 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W15. No future dates** (today = the date in India)
 - Record or edit with a sale date after today: BLOCKED "Sale date cannot be in the future." Entry date after today: BLOCKED "Entry date cannot be in the future." Today itself is allowed.
 - At 2025-02-28 19:00 UTC, today in India is 2025-03-01.
+
+**CE1-CE5. Who can pay a car expense**
+- Only the company, or an investor with money in that car (a contribution, even if their free balance is now ₹0). Having only paid an expense does not count. An investor-paid expense also needs free balance, and cannot be more than it. The server refuses any other investor.
 
 ### Company capital
 
