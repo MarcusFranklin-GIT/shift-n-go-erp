@@ -15,7 +15,8 @@
     "db:up": "docker compose up -d --wait",
     "db:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/setup.ts",
     "db:create-owner": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/create-owner.ts",
-    "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/seed.ts"
+    "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/seed.ts",
+    "db:convert-prices": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/db/convert-prices.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

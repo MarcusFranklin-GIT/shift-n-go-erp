@@ -10,11 +10,11 @@ import type { Reader, Split } from "../capital/service";
 import type { Tx } from "../db/tx";
 import { insert, update as write } from "../db/write";
 import { UserError } from "../errors";
-import { toDbPaise, toRupees } from "../money";
+import { inr, toDbPaise, toRupees } from "../money";
 
 /**
  * Park & Sell: other people's cars, not stock and not an investment. Income = final price -
- * owner's price, only when Sold; the write gateway keeps company capital in step with it.
+ * owner's money, only when Sold; the write gateway keeps company capital in step with it.
  * Amounts going in are integer paise; amounts coming out are rupees. Two writers of one car
  * conflict on its row, so the second is retried on fresh data.
  */
@@ -22,17 +22,20 @@ import { toDbPaise, toRupees } from "../money";
 export interface PsCarInput {
   owner_name: string;
   owner_phone?: string | null;
-  owner_price: number;
-  listed_price: number;
+  /** The agreed price, for information only; it does not drive income. */
+  owner_price?: number | null;
+  expected_price?: number | null;
 }
 
 /** A status the owner sets directly; Sold comes only from `recordSale`. */
 export type ListingStatus = Exclude<PsCarStatus, "Sold">;
 
-/** `cash` and `bank` split the income (its size, when negative). */
+/** `cash` and `bank` split our share, which with `owner_paid` makes `final_price`. */
 export interface PsSaleInput extends Split {
   id: string;
   final_price: number;
+  owner_paid: number;
+  our_share: number;
 }
 
 type Row = Document & { _id: string };
@@ -52,10 +55,11 @@ export async function list(reader: Reader): Promise<PsCar[]> {
     id: row._id,
     owner_name: row.owner_name,
     owner_phone: row.owner_phone,
-    owner_price: toRupees(row.owner_price),
-    listed_price: toRupees(row.listed_price),
+    owner_price: row.owner_price === null ? null : toRupees(row.owner_price),
+    expected_price: row.expected_price === null ? null : toRupees(row.expected_price),
     status: row.status,
     final_price: row.final_price === null ? null : toRupees(row.final_price),
+    owner_paid: row.owner_paid === null ? null : toRupees(row.owner_paid),
     sold_on: row.sold_on,
     created_at: row.created_at.toISOString(),
     deleted_at: null,
@@ -72,7 +76,7 @@ export async function income({ db, session }: Reader): Promise<number> {
         {
           $group: {
             _id: null,
-            total: { $sum: { $subtract: ["$final_price", "$owner_price"] } },
+            total: { $sum: { $subtract: ["$final_price", "$owner_paid"] } },
           },
         },
       ],
@@ -85,12 +89,16 @@ export async function income({ db, session }: Reader): Promise<number> {
 function fields(input: PsCarInput) {
   const owner_name = input.owner_name.trim();
   if (!owner_name) throw new UserError("Enter the owner's name.");
-  if (!(input.owner_price > 0) || !(input.listed_price > 0)) throw new UserError(AMOUNT_ERROR);
+  const price = (paise: number | null | undefined) => {
+    if (paise == null) return null;
+    if (!(paise > 0)) throw new UserError(AMOUNT_ERROR);
+    return toDbPaise(paise);
+  };
   return {
     owner_name,
     owner_phone: input.owner_phone?.trim() || null,
-    owner_price: toDbPaise(input.owner_price),
-    listed_price: toDbPaise(input.listed_price),
+    owner_price: price(input.owner_price),
+    expected_price: price(input.expected_price),
   };
 }
 
@@ -100,6 +108,7 @@ export async function create(tx: Tx, input: PsCarInput): Promise<string> {
     ...fields(input),
     status: "Available",
     final_price: null,
+    owner_paid: null,
     sold_on: null,
   });
   return row._id;
@@ -122,8 +131,18 @@ export async function setStatus(
 
 /** Dated today in India. */
 export async function recordSale(tx: Tx, input: PsSaleInput): Promise<void> {
-  const { id, final_price, cash, bank } = input;
+  const { id, final_price, owner_paid, our_share, cash, bank } = input;
   if (!(final_price > 0)) throw new UserError("final_price must be positive");
+  if (!(owner_paid > 0)) throw new UserError("The owner's money must be above zero.");
+  if (owner_paid > final_price || !(our_share >= 0)) {
+    throw new UserError("The owner's money cannot be more than the sold price.");
+  }
+  if (owner_paid + our_share !== final_price) {
+    throw new UserError(
+      `Owner's money ${inr(owner_paid)} + our share ${inr(our_share)} ` +
+        `must equal the sold price ${inr(final_price)}.`
+    );
+  }
   const car = await find(tx, id);
   if (car?.status !== "Available" && car?.status !== "Reserved") {
     throw new UserError("car not found or not in a sellable status");
@@ -135,6 +154,7 @@ export async function recordSale(tx: Tx, input: PsSaleInput): Promise<void> {
     {
       status: "Sold",
       final_price: toDbPaise(final_price),
+      owner_paid: toDbPaise(owner_paid),
       sold_on: todayIST(tx.now),
       cash_amount: cash == null ? null : toDbPaise(cash),
       bank_amount: bank == null ? null : toDbPaise(bank),
@@ -150,7 +170,7 @@ export async function cancelSale(tx: Tx, id: string): Promise<void> {
     tx,
     "ps_cars",
     id,
-    { status: "Available", final_price: null, sold_on: null },
+    { status: "Available", final_price: null, owner_paid: null, sold_on: null },
     { bySale: true }
   );
 }

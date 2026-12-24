@@ -1,6 +1,7 @@
 /**
- * Park & Sell: worked examples W10 and C6 (their Park & Sell parts). Ported from
- * supabase/tests/00003.
+ * Park & Sell: worked examples W10 and C6 (their Park & Sell parts), ported from
+ * supabase/tests/00003, and PS1-PS5, PS7, PS8 and PS10 (docs/plans/ps-owner-payout.md).
+ * A sale's payouts are the owner's money and our share; together they are the sold price.
  *
  * pgTAP checks dropped, and what replaces them:
  * - RLS enabled and owner policy: auth/action.test.ts (every action is an ownerAction).
@@ -8,6 +9,8 @@
  * - record_ps_sale / cancel_ps_sale exist: the tests below call record and cancel.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { AMOUNT_ERROR } from "@/lib/paise";
 
 import { accounts, deposit, log, withdrawal } from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
@@ -48,22 +51,49 @@ const car = (extra: Partial<PsCarInput> = {}) =>
     create(t, {
       owner_name: "Suresh",
       owner_price: r(400000),
-      listed_price: r(450000),
+      expected_price: r(450000),
       ...extra,
     })
   );
 
-const sell = (id: string, rupees: number, parts: { cash?: number; bank?: number } = {}) =>
-  tx((t) => recordSale(t, { id, final_price: r(rupees), ...parts }));
+/** Rupees; our share is the rest unless a test types it. Cash and bank are paise. */
+const sell = (
+  id: string,
+  price: number,
+  paid = 400000,
+  { share = price - paid, ...parts }: { share?: number; cash?: number; bank?: number } = {}
+) =>
+  tx((t) =>
+    recordSale(t, {
+      id,
+      final_price: r(price),
+      owner_paid: r(paid),
+      our_share: r(share),
+      ...parts,
+    })
+  );
 
 const cancel = (id: string) => tx((t) => cancelSale(t, id));
-
-const dep = (rupees: number) =>
-  tx((t) => deposit(t, { amount: r(rupees), date: "2025-01-02", source: "owner_funds" }));
 
 const total = async () => (await accounts({ db })).total;
 const logRows = () => log({ db });
 const only = async () => (await list({ db }))[0];
+const byId = async (id: string) => (await list({ db })).find((c) => c.id === id)!;
+
+/** Both payouts of one sale to the paisa, and that they sum to the sold price. */
+async function expectPayouts(id: string, price: number, paid: number, share: number) {
+  const row = (await db.collection<{ _id: string }>("ps_cars").findOne({ _id: id })) as unknown as {
+    final_price: number;
+    owner_paid: number;
+  };
+  const logged = await db.collection("capital_entries").find({ source_id: id }).toArray();
+  const ours = logged.reduce((sum, entry) => sum + entry.amount, 0);
+
+  expect(row.owner_paid, "owner's money").toBe(r(paid));
+  expect(ours, "our share").toBe(r(share));
+  expect(row.final_price, "sold price").toBe(r(price));
+  expect(row.owner_paid + ours, "payouts sum to the sale price").toBe(r(price));
+}
 
 describe("listing", () => {
   it("adds an Available car with no money moved, newest first", async () => {
@@ -74,9 +104,10 @@ describe("listing", () => {
     expect(rows[1]).toMatchObject({
       owner_phone: "98450",
       owner_price: 400000,
-      listed_price: 450000,
+      expected_price: 450000,
       status: "Available",
       final_price: null,
+      owner_paid: null,
       sold_on: null,
       deleted_at: null,
     });
@@ -87,20 +118,20 @@ describe("listing", () => {
   it("rejects a blank name and non-positive prices", async () => {
     await expect(car({ owner_name: "  " })).rejects.toThrow("Enter the owner's name.");
     await expect(car({ owner_price: 0 })).rejects.toThrow("amount");
-    await expect(car({ listed_price: -1 })).rejects.toThrow("amount");
+    await expect(car({ expected_price: -1 })).rejects.toThrow("amount");
     expect(await list({ db })).toEqual([]);
   });
 
   it("edits a car", async () => {
     const id = await car();
     await tx((t) =>
-      update(t, id, { owner_name: "Ravi", owner_price: r(300000), listed_price: r(350000) })
+      update(t, id, { owner_name: "Ravi", owner_price: r(300000), expected_price: r(350000) })
     );
     expect(await only()).toMatchObject({
       owner_name: "Ravi",
       owner_phone: null,
       owner_price: 300000,
-      listed_price: 350000,
+      expected_price: 350000,
     });
   });
 
@@ -130,8 +161,10 @@ describe("sale", () => {
     expect(await only()).toMatchObject({
       status: "Sold",
       final_price: 430000,
+      owner_paid: 400000,
       sold_on: "2025-06-01",
     });
+    await expectPayouts(id, 430000, 400000, 30000);
     expect(await income({ db })).toBe(30000);
     expect(await total()).toBe(30000);
   });
@@ -139,9 +172,15 @@ describe("sale", () => {
   it("C6 P&S sold +30,000, then sale cancelled reversal -30,000", async () => {
     const id = await car();
     await sell(id, 430000);
+    await expectPayouts(id, 430000, 400000, 30000);
     await cancel(id);
 
-    expect(await only()).toMatchObject({ status: "Available", final_price: null, sold_on: null });
+    expect(await only()).toMatchObject({
+      status: "Available",
+      final_price: null,
+      owner_paid: null,
+      sold_on: null,
+    });
     expect(await income({ db })).toBe(0);
     expect(await total()).toBe(0);
     const [reversal, sale] = await logRows();
@@ -173,7 +212,8 @@ describe("sale", () => {
 
   it("splits the income between cash and bank", async () => {
     const id = await car();
-    await sell(id, 430000, { cash: r(10000), bank: r(20000) });
+    await sell(id, 430000, 400000, { cash: r(10000), bank: r(20000) });
+    await expectPayouts(id, 430000, 400000, 30000);
     expect(await accounts({ db })).toEqual({ cash: 10000, bank: 20000, total: 30000 });
     await cancel(id);
     expect(await accounts({ db })).toEqual({ cash: 0, bank: 0, total: 0 });
@@ -181,23 +221,10 @@ describe("sale", () => {
 
   it("rejects a split that does not add up to the income", async () => {
     const id = await car();
-    await expect(sell(id, 430000, { cash: r(10000), bank: r(10000) })).rejects.toThrow(
+    await expect(sell(id, 430000, 400000, { cash: r(10000), bank: r(10000) })).rejects.toThrow(
       "Cash ₹10,000 + bank ₹10,000 must equal ₹30,000."
     );
     expect((await only()).status).toBe("Available");
-  });
-
-  it("a price below the owner's price lowers capital, and is blocked without it", async () => {
-    const id = await car();
-    await expect(sell(id, 390000)).rejects.toThrow(
-      "Not enough company capital: available ₹0, this needs ₹10,000."
-    );
-    expect((await only()).status).toBe("Available");
-
-    await dep(50000);
-    await sell(id, 390000);
-    expect(await total()).toBe(40000);
-    expect(await income({ db })).toBe(-10000);
   });
 
   it("blocks cancelling when the income is already spent", async () => {
@@ -223,10 +250,148 @@ describe("sale", () => {
     );
   });
 
+  it("checks the amounts in order, before looking for the car", async () => {
+    await expect(sell("nope", 0, 0)).rejects.toThrow("final_price must be positive");
+    await expect(sell("nope", 940000, 0, { share: -1 })).rejects.toThrow(
+      "The owner's money must be above zero."
+    );
+    await expect(sell("nope", 940000, 950000, { share: 0 })).rejects.toThrow(
+      "The owner's money cannot be more than the sold price."
+    );
+    await expect(sell("nope", 940000, 920000, { share: 30000 })).rejects.toThrow(
+      "must equal the sold price"
+    );
+  });
+
   it("two sales of one car at once: only one is recorded", async () => {
     const id = await car();
     const results = await Promise.allSettled([sell(id, 430000), sell(id, 440000)]);
     expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(await logRows()).toHaveLength(1);
+  });
+});
+
+describe("sale: owner's money and our share", () => {
+  it("PS1-PS5", async () => {
+    await tx((t) =>
+      deposit(t, {
+        amount: r(100000),
+        date: "2025-01-02",
+        source: "owner_funds",
+        cash: r(60000),
+        bank: r(40000),
+      })
+    );
+    const balances = async (cash: number, bank: number) =>
+      expect(await accounts({ db })).toEqual({ cash, bank, total: cash + bank });
+    const agreed = { owner_price: r(950000), expected_price: r(1000000) };
+
+    // PS1
+    const first = await car(agreed);
+    await sell(first, 1000000, 950000);
+    await expectPayouts(first, 1000000, 950000, 50000);
+    await balances(110000, 40000);
+    await cancel(first);
+    expect((await logRows())[0]).toMatchObject({ category: "reversal", amount: -50000 });
+    expect(await byId(first)).toMatchObject({
+      status: "Available",
+      owner_price: 950000,
+      owner_paid: null,
+      final_price: null,
+    });
+    await balances(60000, 40000);
+
+    // PS2: below the agreed price
+    await expect(
+      sell(first, 940000, 920000, { cash: r(5000), bank: r(10000) })
+    ).rejects.toThrow("Cash ₹5,000 + bank ₹10,000 must equal ₹20,000.");
+    await sell(first, 940000, 920000, { cash: r(5000), bank: r(15000) });
+    await expectPayouts(first, 940000, 920000, 20000);
+    await balances(65000, 55000);
+    expect(await income({ db })).toBe(20000);
+
+    // PS3: the parts must make the sold price, to the paisa
+    const second = await car(agreed);
+    await expect(sell(second, 940000, 920000, { share: 30000 })).rejects.toThrow(
+      "Owner's money ₹9,20,000 + our share ₹30,000 must equal the sold price ₹9,40,000."
+    );
+    expect((await byId(second)).status).toBe("Available");
+    await sell(second, 940000.5, 920000.25, { share: 20000.25 });
+    await expectPayouts(second, 940000.5, 920000.25, 20000.25);
+    expect(await total()).toBe(140000.25);
+    await cancel(second);
+    await balances(65000, 55000);
+
+    // PS4: our share 0
+    const rows = (await logRows()).length;
+    await expect(sell(second, 950000, 950000, { cash: r(1), bank: 0 })).rejects.toThrow(
+      "Cash ₹1 + bank ₹0 must equal ₹0."
+    );
+    await sell(second, 950000, 950000);
+    expect(await byId(second)).toMatchObject({
+      status: "Sold",
+      final_price: 950000,
+      owner_paid: 950000,
+    });
+    // The car's earlier sale and reversal net to zero, so the payout helper still holds.
+    await expectPayouts(second, 950000, 950000, 0);
+    expect(await logRows()).toHaveLength(rows);
+    await balances(65000, 55000);
+    await cancel(second);
+    expect(await logRows()).toHaveLength(rows);
+
+    // PS5
+    await expect(sell(second, 940000, 950000)).rejects.toThrow(
+      "The owner's money cannot be more than the sold price."
+    );
+    await expect(sell(second, 940000, 0)).rejects.toThrow(
+      "The owner's money must be above zero."
+    );
+    expect((await byId(second)).status).toBe("Available");
+    await balances(65000, 55000);
+    expect(await total()).toBe(120000);
+  });
+
+  it("PS7: the agreed price of a Sold car changes neither income nor capital", async () => {
+    const id = await car();
+    await sell(id, 430000);
+    const before = await logRows();
+
+    await tx((t) => update(t, id, { owner_name: "Suresh", owner_price: r(500000) }));
+
+    expect((await only()).owner_price).toBe(500000);
+    expect(await income({ db })).toBe(30000);
+    expect(await total()).toBe(30000);
+    expect(await logRows()).toEqual(before);
+    await expectPayouts(id, 430000, 400000, 30000);
+  });
+
+  it("PS8: the expected price is optional; 0 is rejected", async () => {
+    await car({ expected_price: null });
+    await car({ expected_price: undefined });
+    expect((await list({ db })).map((c) => c.expected_price)).toEqual([null, null]);
+    await expect(car({ expected_price: 0 })).rejects.toThrow(AMOUNT_ERROR);
+    expect(await list({ db })).toHaveLength(2);
+  });
+
+  it("PS10: the agreed price is optional; a sale works without it", async () => {
+    await expect(car({ owner_price: 0 })).rejects.toThrow(AMOUNT_ERROR);
+    await car({ owner_price: undefined });
+    expect((await only()).owner_price).toBeNull();
+    const { id } = await only();
+    await tx((t) => update(t, id, { owner_name: "Suresh", owner_price: null }));
+    expect((await only()).owner_price).toBeNull();
+    await sell(id, 940000, 920000);
+    await expectPayouts(id, 940000, 920000, 20000);
+    expect(await income({ db })).toBe(20000);
+    expect(await total()).toBe(20000);
+
+    await cancel(id);
+    expect(await only()).toMatchObject({
+      status: "Available",
+      owner_price: null,
+      owner_paid: null,
+    });
+    expect(await total()).toBe(0);
   });
 });

@@ -3,6 +3,7 @@ import "server-only";
 import type { Document } from "mongodb";
 
 import { todayIST } from "@/lib/date";
+import { AMOUNT_ERROR } from "@/lib/paise";
 import type {
   CapitalSummaryRow,
   Car,
@@ -33,7 +34,7 @@ export interface CarInput {
   model?: string | null;
   year?: number | null;
   purchase_price: number;
-  listed_price?: number | null;
+  expected_price?: number | null;
   /** Absent or null = today in India. */
   purchased_on?: string | null;
 }
@@ -135,6 +136,7 @@ async function checkFree(tx: Tx, party: Row, extra: number) {
 export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Promise<string> {
   const price = car.purchase_price;
   positive(price, "purchase_price must be positive");
+  if (car.expected_price != null && !(car.expected_price > 0)) throw new UserError(AMOUNT_ERROR);
   await company(tx);
   await lock(tx, { parties: funding.map((row) => row.party_id) });
 
@@ -166,7 +168,7 @@ export async function create(tx: Tx, car: CarInput, funding: FundingInput[]): Pr
     model: car.model ?? null,
     year: car.year ?? null,
     purchase_price: toDbPaise(price),
-    listed_price: dbPaise(car.listed_price),
+    expected_price: dbPaise(car.expected_price),
     status: "Available",
     purchased_on: date,
   });
@@ -417,7 +419,7 @@ const toCar = (row: Row): Car => ({
   model: row.model,
   year: row.year,
   purchase_price: toRupees(row.purchase_price),
-  listed_price: rupeesOrNull(row.listed_price),
+  expected_price: rupeesOrNull(row.expected_price),
   status: row.status,
   purchased_on: row.purchased_on,
   created_at: row.created_at.toISOString(),

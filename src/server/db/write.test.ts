@@ -50,7 +50,7 @@ describe("insert and update", () => {
   it("write audit rows that match before and after", async () => {
     const car = await create("cars");
     const before = await db.collection("cars").findOne({}, { promoteLongs: false });
-    await change("cars", car._id, { listed_price: paise(45_000_000) });
+    await change("cars", car._id, { expected_price: paise(45_000_000) });
     const after = await db.collection("cars").findOne({}, { promoteLongs: false });
 
     const [first, second] = await audits();
@@ -65,7 +65,7 @@ describe("insert and update", () => {
     expect(second).toMatchObject({ action: "UPDATE", row_id: car._id });
     expect(second.old_data).toEqual(before);
     expect(second.new_data).toEqual(after);
-    expect(second.new_data.listed_price).toEqual(Long.fromNumber(45_000_000));
+    expect(second.new_data.expected_price).toEqual(Long.fromNumber(45_000_000));
   });
 
   it("do not audit the tables that had no audit trigger", async () => {

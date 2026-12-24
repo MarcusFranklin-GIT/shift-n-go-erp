@@ -35,7 +35,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | --- | --- | --- | --- |
 | `app_owner` | The one owner (`_id: "owner"`) | user_id | read |
 | `parties` | Company (one) and investors | kind, name, phone, notes | write |
-| `cars` | Stock cars | kind, reg_no, make, model, year, purchase_price, listed_price, status, purchased_on | write |
+| `cars` | Stock cars | kind, reg_no, make, model, year, purchase_price, expected_price (optional), status, purchased_on | write |
 | `car_contributions` | Money a party put into a car | car_id, party_id, amount, cash_amount, bank_amount, date | write |
 | `car_expenses` | Repairs and other costs | car_id, paid_by_party_id, category, amount, split, date, note | write |
 | `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date | write |
@@ -44,7 +44,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals | write |
 | `statement_lines` | Frozen lines of an approved statement | statement_id, date, type, car_id, description, amount, line_no | append |
 | `capital_entries` | Company capital log | seq, entry_date, amount, bank_amount, cash_amount, direction, category, reason, source_table, source_id, corrects_entry_id | append |
-| `ps_cars` | Park & Sell | owner_name, owner_price, listed_price, status, final_price, sold_on, split | write |
+| `ps_cars` | Park & Sell | owner_name, owner_price (agreed, optional), expected_price (optional), status, final_price (sold), owner_paid (set on Sold only), sold_on, split | write |
 | `commissions` | Deal and loan commissions | kind, car_id, amount, split, received_on | write |
 | `office_expense_templates` | Monthly items | name, amount, day_of_month, active | write |
 | `office_expenses` | Each payment | template_id, name, amount, due_on, paid, paid_on, split | write |

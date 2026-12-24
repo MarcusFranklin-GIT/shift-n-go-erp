@@ -4,7 +4,7 @@
 Sale section: [car-sale.md](car-sale.md).
 
 ## Today
-- Tiles: purchase price, listed price, total cost, purchase date; status chip.
+- Tiles: purchase price, expected price (shown as none when blank), total cost, purchase date; status chip.
 - "Capital in this car" per party.
 - Contributions and expenses: add, edit and remove in drawers (remove asks first and names the amount). Hidden once sold.
 - Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
@@ -35,5 +35,6 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-22: MongoDB port step 10: reads and writes moved to the server; total cost comes from the service. Not checked in a browser.
 - 2026-12-22: MongoDB port step 9: contributions, expenses, capital summary and car page service; same rules and error messages.
 - 2026-12-22: Expense "Paid by" dropdown now shows only the company and investors who have capital in this car (filtered from the capital summary). Contributions still accept any investor.
+- 2026-12-24: "Listed price" tile renamed "Expected price" (plan ps-owner-payout).
 - 2026-12-24: merged into the MongoDB version; the "Paid by" limit is on the form only.
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.

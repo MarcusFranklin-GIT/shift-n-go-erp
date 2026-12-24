@@ -32,7 +32,7 @@ export function SaleDrawer({
   open,
   onOpenChange,
   carId,
-  listedPrice,
+  expectedPrice,
   capitalSummary,
   sale,
   saleShares,
@@ -40,13 +40,13 @@ export function SaleDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   carId: string;
-  listedPrice: number | null;
+  expectedPrice: number | null;
   capitalSummary: CapitalSummaryRow[];
   sale: CarSale | null;
   saleShares: CarSaleShare[];
 }) {
   const parties = useMemo(() => saleParties(capitalSummary), [capitalSummary]);
-  const initialPrice = sale?.sale_price ?? listedPrice;
+  const initialPrice = sale?.sale_price ?? expectedPrice;
   const [salePrice, setSalePrice] = useState(initialPrice ? String(initialPrice) : "");
   const [buyer, setBuyer] = useState(sale?.buyer ?? "");
   const [soldOn, setSoldOn] = useState(() => sale?.sold_on ?? todayIST());

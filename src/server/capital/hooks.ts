@@ -33,8 +33,8 @@ const COUNTED: Record<string, (tx: Tx, row: Document) => Promise<number | null> 
     office_expenses: (_, row) => (row.paid ? row.amount : null),
     receivables_payables: (_, row) => (row.settled ? row.amount : null),
     ps_cars: (_, row) =>
-      row.status === "Sold" && row.final_price != null
-        ? Math.abs(row.final_price - row.owner_price)
+      row.status === "Sold" && row.final_price != null && row.owner_paid != null
+        ? row.final_price - row.owner_paid
         : null,
   };
 
@@ -92,7 +92,8 @@ const SIGNED: Record<string, (tx: Tx, row: Document) => Promise<number> | number
   office_expenses: (_, row) => (row.paid ? -row.amount : 0),
   receivables_payables: (_, row) =>
     !row.settled ? 0 : row.direction === "receivable" ? row.amount : -row.amount,
-  ps_cars: (_, row) => (row.status === "Sold" ? row.final_price - row.owner_price : 0),
+  ps_cars: (_, row) =>
+    row.status === "Sold" && row.owner_paid != null ? row.final_price - row.owner_paid : 0,
 };
 
 type Described = Pick<PostInput, "category" | "date" | "label" | "link" | "counterparty">;

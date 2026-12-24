@@ -41,7 +41,7 @@ export const createCar = ownerAction(
       model: text,
       year: z.number().int("Enter a 4-digit year").nullish(),
       purchase_price: amount,
-      listed_price: text,
+      expected_price: text,
       purchased_on: date,
     }),
     funding: z.array(z.object({ party_id: party, amount, ...split })),
@@ -53,8 +53,8 @@ export const createCar = ownerAction(
         {
           ...input.car,
           purchase_price: parseRupees(input.car.purchase_price),
-          listed_price:
-            input.car.listed_price === null ? null : parseRupees(input.car.listed_price),
+          expected_price:
+            input.car.expected_price === null ? null : parseRupees(input.car.expected_price),
         },
         input.funding.map((row) => ({ ...row, ...money(row) }))
       )

@@ -42,3 +42,13 @@ export function parseRupees(
 export function toRupees(paise: number): number {
   return check(paise) / 100;
 }
+
+const INR = new Intl.NumberFormat("en-IN");
+
+/** Indian grouping, paise only when there are some: ₹10,00,000 or ₹1,00,000.50. */
+export function inr(paise: number): string {
+  const abs = Math.abs(paise);
+  const rest = abs % 100;
+  const fraction = rest ? `.${String(rest).padStart(2, "0")}` : "";
+  return `${paise < 0 ? "-" : ""}₹${INR.format((abs - rest) / 100)}${fraction}`;
+}

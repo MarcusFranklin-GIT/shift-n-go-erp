@@ -113,6 +113,27 @@ async function expectPayouts(
   expect(company + paid, `${label}: payouts sum to the sale price`).toBe(r(price));
 }
 
+/** A Park & Sell sale: the owner's money plus our logged share is the sold price. */
+async function expectPsPayouts(
+  label: string,
+  id: string,
+  price: number,
+  ownerPay: number,
+  ourShare: number
+) {
+  const row = (await db.collection<{ _id: string }>("ps_cars").findOne({ _id: id })) as unknown as {
+    final_price: number;
+    owner_paid: number;
+  };
+  const logged = await db.collection("capital_entries").find({ source_id: id }).toArray();
+  const company = logged.reduce((sum, entry) => sum + entry.amount, 0);
+
+  expect(row.owner_paid, `${label}: owner's money`).toBe(r(ownerPay));
+  expect(company, `${label}: our share`).toBe(r(ourShare));
+  expect(row.final_price, `${label}: sold price`).toBe(r(price));
+  expect(row.owner_paid + company, `${label}: payouts sum to the sale price`).toBe(r(price));
+}
+
 const by = (party_id: string, rupees: number) => ({ party_id, amount: r(rupees) });
 
 const investor = (name: string, rupees: number, date: string) =>
@@ -282,12 +303,22 @@ describe("company capital position", () => {
     );
     await step("CP5: commission edited", { profit: 68000, free: 1068000 });
 
-    const psCar = (owner_name: string, listed: number) =>
+    const psCar = (owner_name: string, expected: number) =>
       tx((t) =>
-        parkSell.create(t, { owner_name, owner_price: r(400000), listed_price: r(listed) })
+        parkSell.create(t, { owner_name, owner_price: r(400000), expected_price: r(expected) })
+      );
+    const psSale = (id: string, price: number, paid: number) =>
+      tx((t) =>
+        parkSell.recordSale(t, {
+          id,
+          final_price: r(price),
+          owner_paid: r(paid),
+          our_share: r(price - paid),
+        })
       );
     const suresh = await psCar("Suresh", 450000);
-    await tx((t) => parkSell.recordSale(t, { id: suresh, final_price: r(430000) }));
+    await psSale(suresh, 430000, 400000);
+    await expectPsPayouts("CP5: P&S sold", suresh, 430000, 400000, 30000);
     await step("CP5: P&S sold", { profit: 98000, free: 1098000 });
     await tx((t) => parkSell.cancelSale(t, suresh));
     await step("CP5: P&S cancelled", { profit: 68000, free: 1068000 });
@@ -299,8 +330,13 @@ describe("company capital position", () => {
     await step("CP5: rent edited, net return 41,000", { loss: 27000, free: 1041000 });
 
     const imran = await psCar("Imran", 420000);
-    await tx((t) => parkSell.recordSale(t, { id: imran, final_price: r(390000) }));
-    await step("CP5: shortfall reduces profit, not loss", { profit: 58000, free: 1031000 });
+    await expect(psSale(imran, 390000, 400000)).rejects.toThrow(
+      "The owner's money cannot be more than the sold price."
+    );
+    await step("CP5: owner's money above the sold price is blocked", {});
+    await psSale(imran, 390000, 385000);
+    await expectPsPayouts("CP5: below the agreed price", imran, 390000, 385000, 5000);
+    await step("CP5: below the agreed price", { profit: 73000, free: 1046000 });
     await tx((t) => parkSell.cancelSale(t, imran));
     await step("CP5: below-price sale cancelled", { profit: 68000, free: 1041000 });
 

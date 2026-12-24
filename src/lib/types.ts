@@ -43,10 +43,11 @@ export interface PsCar {
   id: string;
   owner_name: string;
   owner_phone: string | null;
-  owner_price: number;
-  listed_price: number;
+  owner_price: number | null;
+  expected_price: number | null;
   status: PsCarStatus;
   final_price: number | null;
+  owner_paid: number | null;
   sold_on: string | null;
   created_at: string;
   deleted_at: string | null;
@@ -75,7 +76,7 @@ export interface Car {
   model: string | null;
   year: number | null;
   purchase_price: number;
-  listed_price: number | null;
+  expected_price: number | null;
   status: CarStatus;
   purchased_on: string;
   created_at: string;

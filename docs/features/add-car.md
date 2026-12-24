@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/cars/{add-car-form,load-add-car}`, `cars/new/page.tsx`
 
 ## Today
-- One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, listed price, purchase date (IST today).
+- One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, expected price (optional, blank is stored as none; 0 or less is refused), purchase date (IST today).
 - The company amount follows what investors do not cover until it is typed; "Fill the remainder" restores that.
 - Investor rows list investors with free balance.
 - Shows what is left or over (whole paise). Amounts accept Indian commas; invalid text is rejected. Opens the new car after saving.
@@ -33,5 +33,6 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-22: MongoDB port: the car service rejects a party listed twice in the funding (W17).
 - 2026-12-22: "Use full balance" button added to each investor row, fills the investor's entire free balance as their contribution amount.
 - 2026-12-22: fixed the button filling 1/100th of the balance. Not yet checked in a browser.
+- 2026-12-24: "Listed price" renamed "Expected price" and made optional (plan ps-owner-payout).
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.

@@ -65,7 +65,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - Payouts from the 5,00,000 sale: Ravi 2,35,000, company 2,65,000.
 
 **W10. Company-only items (no investor effect)**
-- Park & Sell: owner's price 4,00,000, sold 4,30,000 → company income 30,000, only when Sold.
+- Park & Sell: agreed 4,00,000, sold 4,30,000, owner paid 4,00,000 → company income 30,000.
 - Commission 10,000 on a loan → company only.
 - Confidential profit 25,000 on KA-01 → company capital +25,000, with no capital log row. It counts in the company capital total (Home, /capital); it is not shown separately there, on the KA-01 page or on Ravi's statement.
 
@@ -143,11 +143,25 @@ Position on `/capital`: free = cash + bank, total = net value = free + in cars. 
 - **CP2** Sold 5,00,000, company 40,000 / Ravi 40,000 (company gets 2,55,000, Ravi 2,45,000): in cars 0, free = total = 10,40,000, profit 40,000.
 - **CP3** Sale edited to company 50,000 / Ravi 30,000 (company 2,65,000, Ravi 2,35,000): profit 50,000, total 10,50,000.
 - **CP4** MH-01 bought 4,20,000 (2,10,000 each), sold 3,90,000, loss 15,000 each (1,95,000 each): loss 15,000, total 10,35,000. Edited to company 10,000 / Ravi 20,000 (company 2,00,000, Ravi 1,90,000): loss 10,000 (not 40,000), total 10,40,000. Edited to price 4,40,000, profit 10,000 each (2,20,000 each): loss 0, profit 60,000, total 10,60,000.
-- **CP5** Commission 10,000 edited to 8,000: profit 68,000. Park & Sell 4,00,000 to 4,30,000: profit 98,000; cancelled: 68,000. Rent 25,000 paid, then edited to 27,000: loss 27,000. Net return 41,000, total 10,41,000. A Park & Sell car (owner 4,00,000) sold 3,90,000 lowers profit to 58,000, loss stays 27,000, total 10,31,000; cancelled: profit 68,000, total 10,41,000.
+- **CP5** Commission 10,000 edited to 8,000: profit 68,000. Park & Sell 4,00,000 to 4,30,000: profit 98,000; cancelled: 68,000. Rent 25,000 paid, then edited to 27,000: loss 27,000. Net return 41,000, total 10,41,000. A Park & Sell car (agreed 4,00,000) sold 3,90,000 with 4,00,000 to the owner is BLOCKED; with 3,85,000 to the owner, share 5,000: profit 73,000, loss stays 27,000, total 10,46,000; cancelled: profit 68,000, total 10,41,000.
 - **CP6** Receivable 20,000 and payable 12,000 settled: profit 68,000 and loss 27,000 unchanged, total 10,49,000.
 - **CP7** Deposit 1,00,000 then reversed: deposited 10,00,000. Withdrawal 40,000 then reversed: withdrawn 0. Withdrawal 49,000: withdrawn 49,000, total 10,00,000. Transfer 3,00,000 to bank: cash 7,00,000 + bank 3,00,000 = free 10,00,000.
 - **CP8** Confidential 25,000 (cash): free and total 10,25,000; deposited, profit and loss unchanged.
 - **CP9** Investor totals: Ravi deposited 5,00,000 (profit 40,000 after CP3-CP4). Meena deposited 1,00,000, Meena-only car 1,00,000 sold 90,000 (Meena gets 90,000). Totals: deposited 6,00,000, profit 40,000, loss 10,000, net return 30,000.
+
+## Park & Sell sale
+
+Agreed 9,50,000, expected 10,00,000. Start: deposit 1,00,000 = C 60,000 + B 40,000 (C cash, B bank, T total). PS1-PS5 run on.
+- **PS1** Sold 10,00,000, owner 9,50,000, share 50,000 (cash): C 1,10,000 / B 40,000 / T 1,50,000. Cancelled: reversal -50,000, T 1,00,000, owner's money empty, agreed price still 9,50,000.
+- **PS2** Sold 9,40,000 (below the agreed price), owner 9,20,000, share 20,000 (C 5,000 + B 15,000): C 65,000 / B 55,000 / T 1,20,000, P&S income 20,000. Split C 5,000 + B 10,000: BLOCKED "Cash ₹5,000 + bank ₹10,000 must equal ₹20,000."
+- **PS3** Second car, sold 9,40,000, owner 9,20,000, share 30,000: BLOCKED "Owner's money ₹9,20,000 + our share ₹30,000 must equal the sold price ₹9,40,000." With paise, 9,40,000.50 = 9,20,000.25 + 20,000.25 is allowed (then cancelled).
+- **PS4** Second car sold 9,50,000, owner 9,50,000, share 0: Sold, no capital row, T 1,20,000. Typed cash 1: BLOCKED "Cash ₹1 + bank ₹0 must equal ₹0." Cancelled: no row.
+- **PS5** Sold 9,40,000, owner 9,50,000, share -10,000: BLOCKED "The owner's money cannot be more than the sold price." Owner's money 0: BLOCKED. The car stays Available, T 1,20,000.
+- **PS6** (form) Sold 9,40,000, share typed 20,000: owner 9,20,000. Sold changed to 9,60,000: share stays 20,000, owner 9,40,000. Owner typed 9,45,000: share 15,000. Sold changed to 9,50,000: owner stays 9,45,000, share 5,000. Sold changed to 9,40,000: share empty, error.
+- **PS7** Changing the agreed price of a Sold car changes neither income nor capital.
+- **PS8** Both kinds of car are saved without an expected price; expected price 0 is rejected.
+- **PS9** Conversion: an old Sold car (agreed 4,00,000, sold 4,30,000, listed 4,50,000) gets owner's money 4,00,000 and expected price 4,50,000; income 30,000 and capital unchanged; a second run changes nothing. An old sale at 3,90,000 stops the run and nothing changes.
+- **PS10** A P&S car is saved without an agreed price (stored empty; 0 is rejected). Sold 9,40,000, owner 9,20,000, share 20,000: works the same, income 20,000. Cancelled: agreed price still empty.
 
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.

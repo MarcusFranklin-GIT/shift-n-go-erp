@@ -42,3 +42,4 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-22: MongoDB port: sale preview and record reject a party listed twice in the shares (W17).
 - 2026-12-22: MongoDB port step 14: drawer moved to Server Actions. Not checked in a browser.
 - 2026-12-22: MongoDB port step 13: sale edit, changed parties and entry date added to the sale service.
+- 2026-12-24: the sale drawer prefills from the expected price (was listed price), as before (plan ps-owner-payout).

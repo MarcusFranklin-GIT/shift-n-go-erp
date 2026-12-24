@@ -32,7 +32,7 @@
 | Company car funding or expense | - | row date |
 | Car sale | + company money in the car, plus profit or minus loss share | sale date; after an edit, its entry date |
 | Commission | + | received date |
-| Park & Sell, Sold | + income | sale date |
+| Park & Sell, Sold | + income (sold price - owner's money; none when our share is 0) | sale date |
 | Receivable / payable settled | + / - | settled date |
 | Office expense paid | - | paid date |
 
@@ -72,6 +72,7 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-22: `/capital` switched to MongoDB (owner read and actions); same look and wording.
 - 2026-12-22: Position stat cards added (Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return) via `company_capital_position()` RPC. Profit and Loss show percentage of deposited. Net return card (profit - loss with %) shown when deposited > 0.
 - 2026-12-22: position fixed in the database (free and total balance, reversed rows, loss after sale edits, receivables and payables excluded).
+- 2026-12-24: Park & Sell income is sold price - owner's money (was final - agreed price); capital entry and position follow it (plan ps-owner-payout). Not run on a real database.
 - 2026-12-22: percentages moved to corner badges. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version: figures come from `src/server/capital/position.ts` (CP1-CP9).
 - 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Figures, badges and layout checked in a browser on MongoDB (360 px and laptop).

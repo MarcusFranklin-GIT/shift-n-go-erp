@@ -17,6 +17,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { AMOUNT_ERROR } from "@/lib/paise";
+
 import * as capital from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { insert, update } from "../db/write";
@@ -191,6 +193,24 @@ async function w1AndKa04() {
 // --- create -------------------------------------------------------------------
 
 describe("create car", () => {
+  it("PS8: the expected price is optional; 0 or less is rejected", async () => {
+    await seedCapital();
+
+    const without = await newCar("KA-08", 1000, [by(company, 1000)]);
+    const blank = await newCar("KA-09", 1000, [by(company, 1000)], { expected_price: null });
+    const priced = await newCar("KA-10", 1000, [by(company, 1000)], { expected_price: r(1500) });
+    expect((await doc("cars", without))!.expected_price).toBeNull();
+    expect((await doc("cars", blank))!.expected_price).toBeNull();
+    expect((await doc("cars", priced))!.expected_price).toBe(r(1500));
+
+    for (const expected_price of [0, -100]) {
+      await expect(
+        newCar("KA-11", 1000, [by(company, 1000)], { expected_price })
+      ).rejects.toThrow(AMOUNT_ERROR);
+    }
+    expect(await count("cars")).toBe(3);
+  });
+
   it("W1: stores the car and both contributions; Ravi 3,00,000 free", async () => {
     const { ravi, ka01 } = await w1();
 
@@ -201,7 +221,7 @@ describe("create car", () => {
       model: "City",
       year: 2020,
       purchase_price: r(400000),
-      listed_price: null,
+      expected_price: null,
       status: "Available",
       purchased_on: "2025-01-15",
       deleted_at: null,
@@ -669,7 +689,7 @@ describe("capital summary, list and car page", () => {
       model: "City",
       year: 2020,
       purchase_price: 400000,
-      listed_price: null,
+      expected_price: null,
       status: "Available",
       purchased_on: "2025-01-15",
       created_at: expect.any(String),

@@ -14,7 +14,7 @@ import { lock, nextCapitalSeq } from "../db/locks";
 import type { Tx } from "../db/tx";
 import { insert } from "../db/write";
 import { UserError } from "../errors";
-import { toDbPaise, toRupees } from "../money";
+import { inr, toDbPaise, toRupees } from "../money";
 
 /**
  * Company capital: the append-only log of company money.
@@ -94,16 +94,6 @@ export interface LogFilter {
 type Row = Document & { _id: string };
 
 const entries = ({ db }: Reader) => db.collection<Row>("capital_entries");
-
-const INR = new Intl.NumberFormat("en-IN");
-
-/** Indian grouping, paise only when there are some: ₹10,00,000 or ₹1,00,000.50. */
-function inr(paise: number): string {
-  const abs = Math.abs(paise);
-  const rest = abs % 100;
-  const fraction = rest ? `.${String(rest).padStart(2, "0")}` : "";
-  return `${paise < 0 ? "-" : ""}₹${INR.format((abs - rest) / 100)}${fraction}`;
-}
 
 /** The bank part of `amount`; throws when a typed split is negative or does not add up. */
 export function split(amount: number, parts: Split): number {
