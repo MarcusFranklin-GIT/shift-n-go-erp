@@ -14,6 +14,21 @@ The source of truth is `src/server/db/schema.ts`: every collection has its index
 - **Company capital** = sum of `capital_entries` + active confidential profits, never below 0. Cash + Bank = total; neither goes below 0.
 - Confidential profit lives only in `confidential_profits`.
 
+## Company capital position (derived, never stored)
+
+Computed in paise by `position` (`src/server/capital/position.ts`).
+
+- free balance = cash + bank = sum of `capital_entries` + active confidential profits.
+- in cars = company contributions + expenses on cars whose status is not Sold.
+- total capital = net value = free balance + in cars.
+- Effective category of a `capital_entries` row = the corrected row's category when the row is a `reversal`, else its own. Only `reversal` rows follow `corrects_entry_id`. Always sum signed amounts.
+- deposited = net of `deposit`; withdrawn = -(net of `withdrawal`).
+- profit = net company ledger `profit_share` + net `commission` + net `park_sell`.
+- loss = -(net company ledger `loss_share` + `loss_absorbed`) - (net `office_expense`).
+- net return = profit - loss. Percentages = value / deposited, one decimal; no badge when deposited is 0.
+- Receivables and payables are excluded from profit and loss.
+- Investor totals (`totals` in `src/server/investors/service.ts`): deposited, profit, loss and net return over live investors, with each investor's profit and loss as shown on their own position.
+
 ## Collections
 
 | Collection | Purpose | Key fields | App role |

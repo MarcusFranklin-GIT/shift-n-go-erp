@@ -253,7 +253,7 @@ export interface InvestorPosition {
   net_value: number;
 }
 
-/** One row over all investors, from investor_totals(). */
+/** Totals over all live investors. */
 export interface InvestorTotals {
   deposited: number;
   profit: number;

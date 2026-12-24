@@ -54,7 +54,7 @@ Screens are built from `src/components/app/` (barrel `@/components/app`). Don't 
 ## Golden rules
 1. Money is whole paise (int64, `Long` in MongoDB). Integer maths only in `src/server`; rupees only at the UI edge (`src/lib/paise.ts`).
 2. Every collection has a strict validator and indexes in `src/server/db/schema.ts`; all access goes through `ownerRead` / `ownerAction`.
-3. Confidential profit lives only in `confidential_profits`, imported only by its module and the capital total (exception unchanged: included in the company capital total and its Cash and Bank balances on Home and `/capital`, never shown as a separate confidential figure).
+3. Confidential profit lives only in `confidential_profits`, imported only by its module and the capital total (exception unchanged: included in the company capital total and its Cash and Bank balances on Home and `/capital`, never shown as a separate confidential figure; the owner accepts, 2026-12-24, that it can be worked out by subtraction on `/capital`).
 4. Money writes only through service functions in `src/server/<component>/service.ts`, in one transaction, through the write gateway (`db/write.ts`), taking the locks (`db/locks.ts`). Ledgers are insert-only. Ledger is the source of truth and is never updated or deleted (corrections = reversing rows).
 5. Sale shares are typed by the dealer and must sum exactly to the profit (or loss). Investor total capital never negative (block). Free balance is derived, never stored.
 6. New money rule = worked example in `docs/worked-examples.md` -> failing Vitest test (`*.test.ts` under `src/server`) -> code.

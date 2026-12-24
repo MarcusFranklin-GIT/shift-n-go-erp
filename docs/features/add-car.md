@@ -18,6 +18,7 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - A party, the company included, has at most one funding row (W17).
 - The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
 - The company row has a Cash + Bank split (empty = all cash); investor rows have none.
+- Each investor row has a "Use full balance" button that fills their entire free balance; hidden when the typed amount already equals the balance (commas allowed), disabled when the balance is zero or negative.
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the server check reports it.
@@ -30,3 +31,6 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-22: MongoDB port step 10: create goes through a Server Action. Not checked in a browser.
 - 2026-12-22: MongoDB port step 9: car service (`src/server/cars/service.ts`), tested on MongoDB.
 - 2026-12-22: MongoDB port: the car service rejects a party listed twice in the funding (W17).
+- 2026-12-22: "Use full balance" button added to each investor row, fills the investor's entire free balance as their contribution amount.
+- 2026-12-22: fixed the button filling 1/100th of the balance. Not yet checked in a browser.
+- 2026-12-24: merged into the MongoDB version.

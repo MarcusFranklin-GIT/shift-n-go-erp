@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { createInvestor } from "@/server/investors/actions";
-import type { InvestorPosition } from "@/lib/types";
+import type { InvestorPosition, InvestorTotals } from "@/lib/types";
 import { toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -13,15 +13,24 @@ import { FormDrawer } from "@/components/app/form-drawer";
 import { MoneyField, TextField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
+import { PercentBadge } from "@/components/app/percent-badge";
+import { StatCard } from "@/components/app/stat-card";
 import { ToneBadge } from "@/components/app/tone-badge";
 import { useAction } from "@/components/app/use-action";
 
-export function InvestorsList({ positions }: { positions: InvestorPosition[] }) {
+export function InvestorsList({
+  positions,
+  totals,
+}: {
+  positions: InvestorPosition[];
+  totals: InvestorTotals;
+}) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
+  const netTone = Number(totals.net_return) >= 0 ? "success" : "danger";
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Investors"
         actions={
@@ -38,6 +47,33 @@ export function InvestorsList({ positions }: { positions: InvestorPosition[] }) 
         }
       />
 
+      {positions.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard
+            label="Total deposited"
+            value={<Money amount={totals.deposited} />}
+          />
+          <StatCard
+            label="Net return"
+            tone={netTone}
+            value={<Money amount={totals.net_return} sign />}
+            badge={<PercentBadge value={totals.net_return} base={totals.deposited} tone={netTone} />}
+          />
+          <StatCard
+            label="Total profit"
+            tone="success"
+            value={<Money amount={totals.profit} />}
+            badge={<PercentBadge value={totals.profit} base={totals.deposited} tone="success" />}
+          />
+          <StatCard
+            label="Total loss"
+            tone="danger"
+            value={<Money amount={totals.loss} />}
+            badge={<PercentBadge value={totals.loss} base={totals.deposited} tone="danger" />}
+          />
+        </div>
+      )}
+
       <DataTable
         label="Investors"
         rows={positions}
@@ -52,6 +88,28 @@ export function InvestorsList({ positions }: { positions: InvestorPosition[] }) 
             mobile: "badge",
             cell: (row) =>
               Number(row.free_balance) < 0 && <ToneBadge tone="warning">Negative balance</ToneBadge>,
+          },
+          {
+            key: "profit",
+            header: "Profit",
+            align: "right",
+            cell: (row) => (
+              <>
+                <Money amount={row.profit} />
+                <PercentBadge value={row.profit} base={row.deposited} tone="success" className="ml-1" />
+              </>
+            ),
+          },
+          {
+            key: "loss",
+            header: "Loss",
+            align: "right",
+            cell: (row) => (
+              <>
+                <Money amount={row.loss} />
+                <PercentBadge value={row.loss} base={row.deposited} tone="danger" className="ml-1" />
+              </>
+            ),
           },
           {
             key: "free",

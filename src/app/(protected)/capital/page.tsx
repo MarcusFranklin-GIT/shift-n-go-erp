@@ -1,10 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
 import { ownerRead } from "@/server/auth/owner";
+import { position as companyPosition } from "@/server/capital/position";
 import * as capital from "@/server/capital/service";
 import { UserError } from "@/server/errors";
 import { CapitalView } from "./capital-view";
 import { CAPITAL_CATEGORIES } from "./categories";
-import type { CapitalAccount, CapitalCategory, CapitalLogRow, CompanyCapitalAccounts } from "@/lib/types";
+import type { CapitalAccount, CapitalCategory, CapitalLogRow, CompanyCapitalPosition } from "@/lib/types";
 
 const PAGE_SIZE = 25;
 
@@ -26,13 +27,13 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   const to = asDate(one(sp.to));
   const account = ["cash", "bank"].includes(one(sp.account)) ? one(sp.account) : "";
 
-  let accounts: CompanyCapitalAccounts | null = null;
+  let position: CompanyCapitalPosition | null = null;
   let rows: CapitalLogRow[] = [];
   let loadError: string | null = null;
   try {
-    [accounts, rows] = await ownerRead((ctx) =>
+    [position, rows] = await ownerRead((ctx) =>
       Promise.all([
-        capital.accounts(ctx),
+        companyPosition(ctx),
         capital.log(ctx, {
           categories: category ? [category as CapitalCategory] : null,
           from: from || null,
@@ -53,7 +54,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   return (
     <CapitalView
       key={`${category}|${from}|${to}|${account}`}
-      accounts={accounts}
+      position={position}
       rows={rows}
       loadError={loadError}
       page={page}

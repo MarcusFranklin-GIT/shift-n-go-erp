@@ -2,7 +2,7 @@
 
 Paths are under `src/server/`. A test is found by the example id at the start of its name.
 
-## Worked examples (39: W1-W17, C1-C10, B1-B12)
+## Worked examples (48: W1-W17, C1-C10, B1-B12, CP1-CP9)
 
 | Id | Tests |
 | --- | --- |
@@ -34,8 +34,9 @@ Paths are under `src/server/`. A test is found by the example id at the start of
 | B8 | capital/service, receivables-payables/service |
 | B10 | capital/service, confidential/service |
 | B11 | capital, cars, confidential, investors (service) |
+| CP1-CP9 | capital/position |
 
-## pgTAP files (18)
+## pgTAP files (19)
 
 Each ported test file's header lists the checks it drops and what replaces them.
 
@@ -59,6 +60,7 @@ Each ported test file's header lists the checks it drops and what replaces them.
 | 00015_capital_cash_bank | capital/service and the car, sale and company item services |
 | 00016_flow_bug_fixes | sales/edit, sales/service |
 | 00017_edit_car_sale | sales/edit, statements/service (W16) |
+| 00018_company_position | capital/position, test/confidential-marker, test/parity |
 
 Method: files and examples were mapped by test names and file headers; the 494 pgTAP checks
 were not matched one by one.

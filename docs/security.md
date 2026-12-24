@@ -17,7 +17,7 @@
 
 ## Confidential profit
 
-Only in `confidential_profits`. It counts in the company capital total and its Cash and Bank balances, never as a separate figure; a marker test checks that other reads do not show it.
+Only in `confidential_profits`. It counts in the company capital total (free balance, total capital and net value on `/capital`) and its Cash and Bank balances, never as a separate figure. The owner accepts that it can be worked out by subtraction on `/capital`; a marker test checks that other reads do not show it.
 
 ## Login
 

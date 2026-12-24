@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/dashboard/{page,dashboard-view}.tsx`
 
 ## Today
-- "Company capital" tile linking to [`/capital`](capital.md); with Cash and Bank lines; shows a dash if it could not be loaded.
+- "Company free balance" tile (cash + bank, without money in cars) linking to [`/capital`](capital.md); with Cash and Bank lines; shows a dash if it could not be loaded.
 - Linked tiles: cars in stock (available, reserved, money invested), sold this month, Park & sell income, commissions, expenses unpaid and paid, to receive, to pay.
 - "Due expenses" cards (due within 7 days or overdue, oldest first) with Mark paid opening a drawer for the Cash + Bank split.
 - "Investor total capital" list, linking to each investor.
@@ -32,3 +32,5 @@ Mark paid calls the `markExpensePaid` action (office expenses). It lowers compan
 - 2026-12-15: company capital tile; merged with the company capital change.
 - 2026-12-15: Cash and Bank on the capital tile; Mark paid takes the split.
 - 2026-12-22: moved from Supabase to MongoDB (port step 20); dates use India time.
+- 2026-12-22: tile renamed from "Company capital" to "Company free balance"; the number is unchanged.
+- 2026-12-24: merged into the MongoDB version.
