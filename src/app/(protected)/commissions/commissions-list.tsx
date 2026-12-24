@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Wallet } from "lucide-react";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -46,7 +47,7 @@ export function CommissionsList({ commissions, total }: { commissions: Commissio
           </Button>
         }
       />
-      <StatCard label="Total received" value={<Money amount={total} />} />
+      <StatCard icon={Wallet} label="Total received" value={<Money amount={total} />} />
 
       <DataTable
         label="Commissions"

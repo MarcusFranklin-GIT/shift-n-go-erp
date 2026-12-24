@@ -316,7 +316,7 @@ function Source({ row }: { row: CapitalLogRow }) {
   return (
     <>
       {row.link_path && row.link_path !== "/capital" ? (
-        <Link href={row.link_path} className="block text-primary underline underline-offset-4">
+        <Link href={row.link_path} className="flex min-h-11 items-center text-foreground underline decoration-primary underline-offset-4 lg:block lg:min-h-0">
           {row.source_label}
         </Link>
       ) : (

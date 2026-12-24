@@ -55,25 +55,25 @@ Agents do not commit. After each wave the coordinator runs `pnpm lint` and `pnpm
 - [ ] **0. Baseline** (test-runner, then coordinator in a browser; section 5). Lint, typecheck, vitest, build, e2e. Screenshots of every route at 360 and 1440; PDF of a short and a multi-page statement, noting blank pages or cut-off columns. No file changes.
 
 ### Wave 1 (1, 2, 3 in parallel)
-- [ ] **1. Assets** (ui-builder). Python Pillow script in the scratchpad, sources in `docs/design/logo/`. Create:
+- [x] **1. Assets** (ui-builder). Python Pillow script in the scratchpad, sources in `docs/design/logo/`. Create:
   - `public/brand/logo-tag.webp`: cropped to its bbox, 1000px high (sharp at 170mm in print), transparent
   - `public/brand/logo-wheel.webp`: cropped to its bbox, 256px square, transparent
   - `src/app/favicon.ico` (16/32/48) and `src/app/icon.png` (192): whole wheel edge to edge on a white rounded tile
   - `src/app/apple-icon.png` (180): wheel on white with about 8% margin, since iOS rounds the corners
 
   Crop and resize only; never redraw. Accept: agent views each file, nothing cut off; tag under 120 KB, wheel under 30 KB.
-- [ ] **2. Tokens and metadata** (ui-builder). `src/app/globals.css`, `src/app/layout.tsx` (`viewport.themeColor` `#0c1011`; title and description unchanged). Accept: section 2 values, no hue 175/200 left.
-- [ ] **3. Test first** (test-writer). Create `src/test/brand-components.test.tsx` (`pnpm vitest run --project unit`): a linked `StatCard` keeps its accessible name with and without `icon` and `variant="hero"`; its icon is `aria-hidden`; `BrandMark size="lg"` has one image with alt "Shift N' GO, The car shop"; the small mark's image has empty alt beside visible text; `BrandWatermark` is `aria-hidden` and adds nothing to the accessible tree. Accept: fails only because the new props and component are missing.
+- [x] **2. Tokens and metadata** (ui-builder). `src/app/globals.css`, `src/app/layout.tsx` (`viewport.themeColor` `#0c1011`; title and description unchanged). Accept: section 2 values, no hue 175/200 left.
+- [x] **3. Test first** (test-writer). Create `src/test/brand-components.test.tsx` (`pnpm vitest run --project unit`): a linked `StatCard` keeps its accessible name with and without `icon` and `variant="hero"`; its icon is `aria-hidden`; `BrandMark size="lg"` has one image with alt "Shift N' GO, The car shop"; the small mark's image has empty alt beside visible text; `BrandWatermark` is `aria-hidden` and adds nothing to the accessible tree. Accept: fails only because the new props and component are missing.
 
 ### Wave 2 (4, 5, 6 in parallel; after wave 1)
-- [ ] **4. Cards, tables, states** (ui-builder). `stat-card`, `list-card`, `data-table`, `empty-state`, `page-header`, `section` in `src/components/app/`; `src/components/ui/table.tsx`; `src/app/(protected)/loading.tsx`.
+- [x] **4. Cards, tables, states** (ui-builder). `stat-card`, `list-card`, `data-table`, `empty-state`, `page-header`, `section` in `src/components/app/`; `src/components/ui/table.tsx`; `src/app/(protected)/loading.tsx`.
   - `StatCard`: `icon?: LucideIcon` in a near-black chip with a `--sidebar-primary` icon; `variant?: "default" | "hero"` (`bg-sidebar brand-hero`, value 28px, sub text `text-sidebar-foreground`). Keep `@container` and the existing value clamp
   - `DataTable`: muted header, 600 weight, stronger row hover, wrapper `overflow-hidden`; keep the direct-child structure
   - `EmptyState`: white card, neutral icon circle, same words. `loading.tsx`: title, four tiles, five rows; keep "Loading" and `motion-safe`
   - `PageHeader`, `Section`: spacing and weight only
 
   Accept: step 3 `StatCard` tests pass; a crore amount still fits a tile at 360px.
-- [ ] **5. Brand components, frame, login** (ui-builder). `brand-mark`, `sidebar`, `app-shell`, `bottom-nav`, new `brand-watermark` and `index.ts` in `src/components/app/`; `src/app/(protected)/sign-out-button.tsx`; `src/app/login/{page,login-form}.tsx`.
+- [x] **5. Brand components, frame, login** (ui-builder). `brand-mark`, `sidebar`, `app-shell`, `bottom-nav`, new `brand-watermark` and `index.ts` in `src/components/app/`; `src/app/(protected)/sign-out-button.tsx`; `src/app/login/{page,login-form}.tsx`.
   - `BrandMark`: `size="sm"` = wheel on a 44px white `rounded-lg` tile, name in white (text stays exactly `SHIFT N' GO` as today), "The car shop" (not uppercase, 11px or more); `size="lg"` = tag logo, size set by `className`. Drop `"use client"`. Images load eagerly and unoptimised, so print never waits (check the installed Next image docs)
   - `BrandWatermark`: section 4
   - Active nav: logo-red bar, `--sidebar-primary` icon; bottom nav gets a 3px red bar on top of the active tab
@@ -81,16 +81,16 @@ Agents do not commit. After each wave the coordinator runs `pnpm lint` and `pnpm
   - Login: tag logo centred, about 176px high on phone, 224px on laptop. Fields, disabled-until-ready, wording and sign-in logic unchanged
 
   Accept: `BrandMark`, `BrandWatermark` and `login-form` tests pass; login fits 360x640 without sideways scroll; header stays 56px.
-- [ ] **6. Overlays and controls** (ui-builder). `src/components/app/{drawer,modal,form-section}.tsx`; `src/components/ui/{dialog,input,select,button}.tsx`.
+- [x] **6. Overlays and controls** (ui-builder). `src/components/app/{drawer,modal,form-section}.tsx`; `src/components/ui/{dialog,input,select,button}.tsx`.
   - Overlay `bg-black/45`; drawer and dialog titles 18px/600; drawer header with a short red bar; white field background; disabled fields `bg-muted`; `outline` button `bg-card`
   - Keep names, roles, focus handling, Close and the `destructive` variant
 
   Accept: focused, invalid and disabled fields look different; Esc and Close work; no harsh grey flash as login loads.
 
 ### Wave 3 (7, 8, 9 in parallel; after wave 2)
-- [ ] **7. Home and More** (ui-builder). `dashboard/dashboard-view.tsx`: hero on "Company free balance", icons on the eight tiles, matching `nav.ts` where a tile links to that screen; investor cards (cash, bank, in cars) unchanged. `more/page.tsx`: same icon chip. Accept: every label, value, `sub`, `meta` and `href` unchanged in the diff.
-- [ ] **8. List and capital screens** (ui-builder). Icons on summary tiles in `expenses/expenses-list.tsx`, `receivables-payables/rp-list.tsx`, `commissions/commissions-list.tsx`, `park-sell/park-sell-list.tsx`, `confidential/confidential-list.tsx`; `Source` link style in `capital/capital-view.tsx`. No icons where tiles carry percentage badges (`/capital`, `/investors`, investor detail): no room at 360px. Accept: confidential amounts still masked on every visit.
-- [ ] **9. Statement** (ui-builder). `statements/[id]/statement-detail.tsx` only, as section 4. Accept: section 4 checks; no figure, row or wording changed in the diff.
+- [x] **7. Home and More** (ui-builder). `dashboard/dashboard-view.tsx`: hero on "Company free balance", icons on the eight tiles, matching `nav.ts` where a tile links to that screen; investor cards (cash, bank, in cars) unchanged. `more/page.tsx`: same icon chip. Accept: every label, value, `sub`, `meta` and `href` unchanged in the diff.
+- [x] **8. List and capital screens** (ui-builder). Icons on summary tiles in `expenses/expenses-list.tsx`, `receivables-payables/rp-list.tsx`, `commissions/commissions-list.tsx`, `park-sell/park-sell-list.tsx`, `confidential/confidential-list.tsx`; `Source` link style in `capital/capital-view.tsx`. No icons where tiles carry percentage badges (`/capital`, `/investors`, investor detail): no room at 360px. Accept: confidential amounts still masked on every visit.
+- [x] **9. Statement** (ui-builder). `statements/[id]/statement-detail.tsx` only, as section 4. Accept: section 4 checks; no figure, row or wording changed in the diff.
 
 ### Wave 4
 - [ ] **10. Design docs** (ui-builder; parallel with 11). `docs/design/brand-ui-rules.md`: tokens (3), no red text except loss and error (4), hero, icon chip (5, 6), frame, login, print and watermark (7), logo files, crop boxes and which logo goes where (8), checklist (9). `docs/design/project-profile.yaml`: `brand_color`, `neutral_family`, `illustration_style`, `print_export`. `docs/design/README.md`: link this plan.
