@@ -7,7 +7,7 @@ Every example here becomes a Vitest test under `src/server`. Add a new example h
 1. Car cost = purchase price + expenses. Result = sale price - car cost (positive profit, negative loss).
 2. The dealer types each party's share of the profit (or loss). Only the company and parties with money in the car. Each share >= 0 and <= total; shares sum exactly to the total, to the paisa. The last party auto-fills the remainder in the UI.
 3. Post one `profit_share` (+) or `loss_share` (-) ledger row per party with a non-zero share. Money in the car becomes free again because the car is Sold.
-4. Block if any investor's total capital (deposits - withdrawals + profit - loss) would go below zero. Warn (don't block) if free balance goes negative.
+4. Block if any investor's total capital (deposits - withdrawals + profit - loss + holding charges returned) would go below zero. Warn (don't block) if free balance goes negative.
 5. Edits post reversing rows, then new rows, dated an **entry date** the owner can pick (default: the sale date; today if that is not after an affected investor's latest approved statement). The entry date must be after the latest approved statement period of every investor whose share changes. Approved statements never change.
 6. Sale date and entry date are never after today (IST).
 
@@ -214,6 +214,23 @@ Agreed 9,50,000, expected 10,00,000. Start: deposit 1,00,000 = C 60,000 + B 40,0
 - **PS8** Both kinds of car are saved without an expected price; expected price 0 is rejected.
 - **PS9** Conversion: an old Sold car (agreed 4,00,000, sold 4,30,000, listed 4,50,000) gets owner's money 4,00,000 and expected price 4,50,000; income 30,000 and capital unchanged; a second run changes nothing. An old sale at 3,90,000 stops the run and nothing changes.
 - **PS10** A P&S car is saved without an agreed price (stored empty; 0 is rejected). Sold 9,40,000, owner 9,20,000, share 20,000: works the same, income 20,000. Cancelled: agreed price still empty.
+
+## Holding charge
+
+A refundable charge inside a car's price. It stays in the car's cost; when it comes back it is returned capital, never profit. It waits on Receivables and payables until the car is sold, then the company or an investor with money in the car receives it. Today is 5 Mar 2026. H1-H10 run on (C cash, B bank, F free; "sum" = company + Ravi total capital). No split = all cash. Company deposits 10,00,000, Ravi 5,00,000, Meena 1,00,000, all cash on 1 Jan.
+- **H1** KA-01 bought 1 Jan for 4,50,000 incl. 5,000 from City Showroom: company 2,50,000, Ravi 2,00,000. Company C 7,50,000; Ravi C 3,00,000 / F 3,00,000; cost 4,50,000; to receive 5,000. A car without a charge has no entry.
+- **H2** Charge 0, -1, 4,50,000 or 4,60,000: BLOCKED, and in Add Car no car, funding or capital row. Setting it again on KA-01 changes the one entry. An older car, sold or not, can get one; its cost does not change.
+- **H3** Receive before the sale: BLOCKED "Sell the car first."
+- **H4** Sold 10 Jan for 5,00,000, profit 50,000, 25,000 each. Company gets 2,75,000 cash: C 10,25,000. Ravi gets 2,25,000 (C 25,000 + B 2,00,000): C 3,25,000 / B 2,00,000 / F 5,25,000. Sum 15,50,000. Still 5,000 to receive.
+- **H5** Company receives, dated 20 Jan. C 2,000 + B 2,000: BLOCKED "Cash ₹2,000 + bank ₹2,000 must equal ₹5,000." C 2,000 + B 3,000: C 10,27,000 / B 3,000 / total 10,30,000, sum 15,55,000, to receive 0. **Unchanged:** company deposited 10,00,000, withdrawn 0, profit 25,000 (2.5%), loss 0; Ravi's position; investor totals. Receive again: BLOCKED, no new row. Set, remove, and the four generic actions: BLOCKED.
+- **H6** Company transfers 3,000 bank to cash; reopen: BLOCKED "Not enough in bank: available ₹0, this needs ₹3,000." Transfer it back; reopen: reversal -5,000 (C -2,000, B -3,000) dated 5 Mar; C 10,25,000 / B 0, profit still 25,000, pending. Separately, all capital withdrawn after a receipt: BLOCKED "Not enough company capital: available ₹0, this needs ₹5,000."
+- **H7** Meena (no money in KA-01): BLOCKED. Ravi receives, dated 20 Jan (allowed: the earlier receipt was the company's), C 1,000 + B 4,000: C 3,26,000 / B 2,04,000 / F = total 5,30,000. One ledger row, no capital row; company 10,25,000; sum 15,55,000; returned 5,000. **Unchanged:** Ravi deposited 5,00,000, profit 25,000 (5.0%), loss 0; investor totals (deposited 6,00,000, profit 25,000); KA-01 result 25,000.
+- **H8** Sale edited to 5,10,000, 30,000 each. Company return 2,80,000 cash: C 10,30,000. Ravi's 2,30,000 (C 30,000 + B 2,00,000): C 3,31,000 / B 2,04,000 / F 5,35,000. Sum 15,65,000. The refund row is untouched.
+- **H9** Ravi withdraws 5,35,000 (C 3,31,000 + B 2,04,000). Reopen: BLOCKED "Ravi has only ₹0.00 free". He deposits 5,000 cash. Reopen: BLOCKED "Not enough in bank for Ravi: available ₹0, this needs ₹4,000." Transfer 4,000 to bank, reopen: C 0 / B 0, total 0 = 5,05,000 - 5,35,000 + 30,000 + returned 0. Profit still 30,000. Separately, after H7, all 5,30,000 put into another car: total capital 5,30,000 but free 0, reopen BLOCKED.
+- **H10** Pending 5,000 changed to 4,000; company receives it: C 10,34,000, profit still 30,000. Reopen and remove: C 10,30,000, to receive 0.
+- **H11** (from H4) Dated 6 Mar or 9 Jan: BLOCKED. Ravi's January statement approved (closing 5,25,000): his receipt dated 20 Jan is BLOCKED, the company's is allowed; Ravi's dated 1 Feb is allowed. February: opening 5,25,000, one line +5,000 "Holding charge returned" KA-01, closing 5,30,000, the same in draft and approved; report profit 0, deposited 0. A statement ending 5 Mar approved today: reopening is BLOCKED until tomorrow.
+- **H12** (fresh) TN-09 bought 6,00,000 incl. 5,000 (company 2,00,000, Ravi 3,00,000, Meena 1,00,000), sold 10 Jan for 6,90,000. Ravi receives 20 Jan, reopened 5 Mar. Dated 25 Jan again: BLOCKED for Ravi (January would count 10,000), for Meena, and after remove-and-re-add. Allowed: the company dated 25 Jan, or Meena dated 5 Mar.
+- **H13** Two parallel receipts: one passes, one row. A manual entry without the new fields can still be edited, settled, reopened and deleted.
 
 ## Checks every test makes
 - Shares sum exactly to the profit or loss.

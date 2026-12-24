@@ -11,6 +11,7 @@ The source of truth is `src/server/db/schema.ts`: every collection has its index
 - **Ledger** (`ledger_entries`) holds every change to a party's capital. Insert only: corrections are reversing rows.
 - **Money in cars** is not a ledger row. It is derived from contributions and expenses of unsold cars.
 - Investor numbers are derived, never stored: total capital = sum of the ledger; free = total - in cars.
+- A holding charge returned (`ledger_entries` type `holding_charge_return`, with `car_id`) is capital: it counts in total capital and free, never in profit, loss or deposited.
 - Investor cash = sum of `ledger_entries.cash_amount` - cash of live contributions and expenses on unsold cars (removed cars count as neither) + `investor_returns.cash` of live sales. Bank = free - cash. Missing or null `cash_amount` counts as 0, so old rows are bank. Existing investor money stays bank until moved with a transfer.
 - **Company capital available** (free balance) = sum of `capital_entries` + active confidential profits, never below 0. Cash + Bank = free balance; neither goes below 0.
 - Confidential profit lives only in `confidential_profits`.
@@ -41,7 +42,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `car_expenses` | Repairs and other costs. An investor payer must have a live contribution in the car (enforced in `addExpense`; older rows may differ) | car_id, paid_by_party_id, category, amount, split, date, note | write |
 | `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date, investor_returns (optional: party_id, cash, bank) | write |
 | `car_sale_shares` | Typed share per party per sale version | sale_id, party_id, amount, version | append |
-| `ledger_entries` | Investor and company ledger | party_id, car_id, type, amount, date, ref, line_no | append |
+| `ledger_entries` | Investor and company ledger (type includes `holding_charge_return`) | party_id, car_id, type, amount, date, ref, line_no | append |
 | `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals | write |
 | `statement_lines` | Frozen lines of an approved statement | statement_id, date, type, car_id, description, amount, line_no | append |
 | `capital_entries` | Company capital log | seq, entry_date, amount, bank_amount, cash_amount, direction, category, reason, source_table, source_id, corrects_entry_id | append |
@@ -49,7 +50,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `commissions` | Deal and loan commissions | kind, car_id, amount, split, received_on | write |
 | `office_expense_templates` | Monthly items | name, amount, day_of_month, active | write |
 | `office_expenses` | Each payment | template_id, name, amount, due_on, paid, paid_on, split | write |
-| `receivables_payables` | Money owed in or out | direction, counterparty, amount, due_on, settled, settled_on, split | write |
+| `receivables_payables` | Money owed in or out; a car's holding charge has `car_id` and `received_by_party_id` (optional, null = company) | direction, counterparty, amount, due_on, settled, settled_on, split | write |
 | `confidential_profits` | Owner-only earnings | car_id, amount, date, note, account | write |
 | `audit_log` | Inserts and updates made through the gateway | table_name, row_id, action, old_data, new_data, changed_by | append |
 | `locks` | Company capital lock and log counter | seq, lock_v | write |
@@ -59,7 +60,7 @@ App role: `read` = find; `append` = find, insert; `write` = find, insert, update
 
 ## Indexes that enforce rules
 
-One live company party; one live sale per car; unique `capital_entries.seq`; unique user email, session token and account. The rest are lookup indexes.
+One live company party; one live sale per car; one live holding charge per car (`one_holding_charge`, only where `car_id` is a string); unique `capital_entries.seq`; unique user email, session token and account. The rest are lookup indexes.
 
 ## Concurrency
 

@@ -132,7 +132,7 @@ const ledgerCashCheck: Rule = {
         then: { $and: [{ $eq: ["$amount", 0] }, { $ne: [ledgerCash, 0] }] },
       },
       {
-        case: { $in: ["$type", ["deposit", "withdrawal"]] },
+        case: { $in: ["$type", ["deposit", "withdrawal", "holding_charge_return"]] },
         then: {
           $and: [
             { $gte: [ledgerCash, { $min: [0, "$amount"] }] },
@@ -170,6 +170,25 @@ const returnSignsCheck: Rule = {
     },
   ],
 };
+
+/**
+ * An entry with a `car_id` is that car's holding charge: money to receive, and only such a
+ * settled one can name the investor who received it. A missing field is not null in `$expr`.
+ */
+const holdingChargeChecks: Rule[] = [
+  {
+    $or: [
+      { $eq: [{ $ifNull: ["$car_id", null] }, null] },
+      { $eq: ["$direction", "receivable"] },
+    ],
+  },
+  {
+    $or: [
+      { $eq: [{ $ifNull: ["$received_by_party_id", null] }, null] },
+      { $and: ["$settled", { $ne: [{ $ifNull: ["$car_id", null] }, null] }] },
+    ],
+  },
+];
 
 const psSoldCheck: Rule = {
   $cond: [
@@ -360,7 +379,8 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
           "confidential",
           "deposit",
           "withdrawal",
-          "transfer"
+          "transfer",
+          "holding_charge_return"
         ),
         amount: money(),
         date: day,
@@ -539,8 +559,21 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...split,
         ...stamps,
       },
-      { checks: [splitCheck] }
+      {
+        optional: { car_id: uuid, received_by_party_id: uuidOrNull },
+        checks: [splitCheck, ...holdingChargeChecks],
+      }
     ),
+    indexes: [
+      index(
+        { car_id: 1 },
+        {
+          name: "one_holding_charge",
+          unique: true,
+          partialFilterExpression: { car_id: { $type: "string" }, ...live },
+        }
+      ),
+    ],
   },
   confidential_profits: {
     access: "write",

@@ -93,7 +93,7 @@ export function ConfirmDialog({
           <Button variant="outline" className="h-11" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel}
           </Button>
-          <Button className={`h-11 ${confirmClass[tone]}`} disabled={pending} aria-busy={pending} onClick={confirm}>
+          <Button className={`h-auto min-h-11 py-2 whitespace-normal ${confirmClass[tone]}`} disabled={pending} aria-busy={pending} onClick={confirm}>
             {pending ? "Working…" : confirmLabel}
           </Button>
         </DialogFooter>

@@ -37,6 +37,11 @@ describe("ledger text", () => {
     expect(ledgerLabel("loss_share", -10)).toBe("Loss share");
   });
 
+  it("names a returned holding charge and its reversal", () => {
+    expect(ledgerLabel("holding_charge_return", 5000)).toBe("Holding charge returned");
+    expect(ledgerLabel("holding_charge_return", -5000)).toBe("Holding charge return reversed");
+  });
+
   it("names the direction of a transfer by the cash moved", () => {
     expect(ledgerLabel("transfer", 0, -100000)).toBe("Transfer: cash to bank");
     expect(ledgerLabel("transfer", 0, 100000)).toBe("Transfer: bank to cash");

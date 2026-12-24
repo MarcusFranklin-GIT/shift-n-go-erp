@@ -181,6 +181,59 @@ describe("receivables and payables", () => {
     expect(await list({ db })).toEqual([]);
   });
 
+  it("H13: a manual entry without the new fields is edited, settled, reopened and deleted", async () => {
+    const id = await add(entry("receivable", "Suresh", 5000));
+    await change(id, entry("receivable", "Suresh", 4000));
+    await pay(id);
+    expect((await capitalNow()).total).toBe(4000);
+    await tx((t) => reopen(t, id));
+    expect(await only()).toMatchObject({ settled: false, amount: 4000, car_id: null });
+    await tx((t) => remove(t, id));
+    expect(await list({ db })).toEqual([]);
+    expect((await capitalNow()).total).toBe(0);
+  });
+
+  describe("a car's holding charge is refused here", () => {
+    const CAR = "00000000-0000-4000-8000-000000000001";
+    const MESSAGE = "This is a car's holding charge. Change it on the car's page.";
+
+    /** A linked entry written past the service. */
+    async function linked(settled: boolean) {
+      const id = await add(entry("receivable", "City Showroom", 5000));
+      if (settled) await pay(id);
+      await db
+        .collection<{ _id: string }>("receivables_payables")
+        .updateOne({ _id: id }, { $set: { car_id: CAR } });
+      return id;
+    }
+
+    const stored = () => db.collection("receivables_payables").find().toArray();
+
+    const actions: [string, (id: string) => Promise<unknown>][] = [
+      ["edit", (id) => change(id, entry("receivable", "Suresh", 4000))],
+      ["settle", (id) => pay(id)],
+      ["reopen", (id) => tx((t) => reopen(t, id))],
+      ["remove", (id) => tx((t) => remove(t, id))],
+    ];
+
+    describe.each([
+      ["pending", false],
+      ["received", true],
+    ])("%s", (_label, settled) => {
+      it.each(actions)("%s", async (_name, act) => {
+        const id = await linked(settled);
+        const before = { entries: await stored(), log: await rowCount() };
+        await expect(act(id)).rejects.toThrow(MESSAGE);
+        expect({ entries: await stored(), log: await rowCount() }).toEqual(before);
+      });
+    });
+
+    it("list names the car of a linked entry", async () => {
+      await linked(false);
+      expect(await only()).toMatchObject({ car_id: CAR, amount: 5000 });
+    });
+  });
+
   it("C6: open entries first, by due date with undated last", async () => {
     const settled = await add(entry("receivable", "A", 1, { due_on: "2025-01-01" }));
     await pay(settled);

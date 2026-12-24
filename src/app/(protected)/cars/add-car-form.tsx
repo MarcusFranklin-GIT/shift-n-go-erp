@@ -53,6 +53,9 @@ export function AddCarForm({
   const [purchasePrice, setPurchasePrice] = useState("");
   const [expectedPrice, setExpectedPrice] = useState("");
   const [purchasedOn, setPurchasedOn] = useState(() => todayIST());
+  const [holding, setHolding] = useState("no");
+  const [holdingAmount, setHoldingAmount] = useState("");
+  const [holdingFrom, setHoldingFrom] = useState("");
   const [rows, setRows] = useState<InvestorRow[]>([]);
   // null = follow the remainder.
   const [companyTyped, setCompanyTyped] = useState<string | null>(null);
@@ -72,7 +75,16 @@ export function AddCarForm({
   const used = new Set(rows.map((row) => row.partyId));
   const unused = investors.filter((inv) => !used.has(inv.party_id));
 
+  // The holding charge is part of the purchase price, so funding is not changed by it.
+  const hasHolding = holding === "yes";
+
   const errors = {
+    holding: hasHolding
+      ? (amountError(holdingAmount) ??
+        (price > 0 && typedPaise(holdingAmount) >= price
+          ? "Must be less than the purchase price"
+          : undefined))
+      : undefined,
     regNo: regNoError(regNo),
     price: amountError(purchasePrice),
     expected: amountError(expectedPrice, false),
@@ -122,6 +134,7 @@ export function AddCarForm({
           purchased_on: purchasedOn,
         },
         funding,
+        ...(hasHolding && { holding_charge: { amount: holdingAmount, from: holdingFrom } }),
       });
       carId = result.data ?? "";
       return result;
@@ -170,6 +183,31 @@ export function AddCarForm({
           error={show(errors.date)}
           onChange={(e) => setPurchasedOn(e.target.value)}
         />
+        <SelectField
+          label="Does the price include a refundable holding charge?"
+          value={holding}
+          onValueChange={setHolding}
+          options={[
+            { value: "no", label: "No" },
+            { value: "yes", label: "Yes" },
+          ]}
+        />
+        {hasHolding && (
+          <>
+            <MoneyField
+              label="Holding charge amount"
+              hint="Already inside the purchase price. Funding still totals the full price."
+              value={holdingAmount}
+              error={show(errors.holding)}
+              onChange={(e) => setHoldingAmount(e.target.value)}
+            />
+            <TextField
+              label="To receive from (optional)"
+              value={holdingFrom}
+              onChange={(e) => setHoldingFrom(e.target.value)}
+            />
+          </>
+        )}
       </Section>
 
       <Section title="Funding">

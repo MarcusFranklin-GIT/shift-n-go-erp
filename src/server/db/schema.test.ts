@@ -87,6 +87,12 @@ const bad: Record<string, [string, Document][]> = {
       { type: "withdrawal", amount: paise(-100), cash_amount: paise(-101) },
     ],
     ["cash on a profit share", { type: "profit_share", cash_amount: paise(1) }],
+    ["holding return cash above the amount", { type: "holding_charge_return", cash_amount: paise(101) }],
+    ["holding return cash below 0", { type: "holding_charge_return", cash_amount: paise(-1) }],
+    [
+      "holding reversal cash above 0",
+      { type: "holding_charge_return", amount: paise(-100), cash_amount: paise(1) },
+    ],
   ],
   statements: [
     ["period backwards", { period_to: "2025-12-31" }],
@@ -158,6 +164,12 @@ const bad: Record<string, [string, Document][]> = {
     ["unknown direction", { direction: "loan" }],
     ["zero amount", { amount: paise(0) }],
     ["cash without bank", { cash_amount: paise(1) }],
+    ["car id that is not a UUID", { car_id: "car-1" }],
+    ["a null car id", { car_id: null }],
+    ["a holding charge we would pay", { car_id: ID, direction: "payable" }],
+    ["a receiver without a car", { received_by_party_id: ID, settled: true, settled_on: "2026-01-20" }],
+    ["a receiver on a pending entry", { car_id: ID, received_by_party_id: ID }],
+    ["a receiver that is not a UUID", { car_id: ID, received_by_party_id: "ravi" }],
   ],
   confidential_profits: [
     ["zero amount", { amount: paise(0) }],
@@ -253,6 +265,32 @@ describe("validators", () => {
     }
   });
 
+  it("accept a holding charge: pending, received, and the new ledger type with cash", async () => {
+    const settled = { car_id: ID, settled: true, settled_on: "2026-01-20" };
+    const cash = { cash_amount: paise(40), bank_amount: paise(60) };
+    for (const change of [
+      { car_id: ID },
+      { car_id: ID, received_by_party_id: null },
+      { ...settled, ...cash, received_by_party_id: null },
+      { ...settled, ...cash, received_by_party_id: ID },
+      { received_by_party_id: null }, // a manual entry
+    ]) {
+      await insert("receivables_payables", { ...goodRows.receivables_payables(), ...change });
+    }
+    for (const change of [
+      { cash_amount: paise(100) },
+      { cash_amount: paise(40) },
+      { amount: paise(-100), cash_amount: paise(-40) },
+    ]) {
+      await insert("ledger_entries", {
+        ...goodRows.ledger_entries(),
+        type: "holding_charge_return",
+        car_id: ID,
+        ...change,
+      });
+    }
+  });
+
   it("allow a P&S car without an agreed or expected price", async () => {
     await insert("ps_cars", { ...goodRows.ps_cars(), owner_price: null, expected_price: null });
   });
@@ -292,6 +330,18 @@ describe("unique indexes", () => {
     await sales.insertOne(first);
     await expect(sales.insertOne(again())).rejects.toMatchObject(duplicate);
     await sales.insertOne({ ...again(), deleted_at: gone });
+  });
+
+  it("allow one live holding charge per car", async () => {
+    const first = { ...goodRows.receivables_payables(), car_id: ID };
+    const again = () => ({ ...goodRows.receivables_payables(), car_id: ID });
+    const entries = db.collection("receivables_payables");
+    await entries.insertOne(first);
+    await expect(entries.insertOne(again())).rejects.toMatchObject(duplicate);
+    await entries.insertOne({ ...again(), deleted_at: gone });
+    // Manual entries have no car and are not limited.
+    await entries.insertOne(goodRows.receivables_payables());
+    await entries.insertOne(goodRows.receivables_payables());
   });
 
   it("keep capital seq unique", async () => {

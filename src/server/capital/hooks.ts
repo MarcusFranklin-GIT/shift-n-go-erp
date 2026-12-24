@@ -104,8 +104,13 @@ const SIGNED: Record<string, (tx: Tx, row: Document) => Promise<number> | number
     (await isCompany(tx, row.paid_by_party_id)) ? -row.amount : 0,
   commissions: (_, row) => row.amount,
   office_expenses: (_, row) => (row.paid ? -row.amount : 0),
+  // An investor who received a holding charge holds the money, not the company.
   receivables_payables: (_, row) =>
-    !row.settled ? 0 : row.direction === "receivable" ? row.amount : -row.amount,
+    !row.settled || row.received_by_party_id
+      ? 0
+      : row.direction === "receivable"
+        ? row.amount
+        : -row.amount,
   ps_cars: (_, row) =>
     row.status === "Sold" && row.owner_paid != null ? row.final_price - row.owner_paid : 0,
 };

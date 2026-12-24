@@ -145,7 +145,8 @@ export type LedgerEntryType =
   | "confidential"
   | "deposit"
   | "withdrawal"
-  | "transfer";
+  | "transfer"
+  | "holding_charge_return";
 
 export interface LedgerEntry {
   id: string;
@@ -153,7 +154,7 @@ export interface LedgerEntry {
   car_id: string | null;
   type: LedgerEntryType;
   amount: number;
-  /** Deposits, withdrawals and transfers only; signed. */
+  /** Deposits, withdrawals, transfers and returned holding charges only; signed. */
   cash_amount: number | null;
   bank_amount: number | null;
   date: string;
@@ -256,6 +257,8 @@ export interface InvestorPosition {
   withdrawn: number;
   profit: number;
   loss: number;
+  /** Refunded holding charges: capital, never profit. */
+  holding_charge_returned: number;
   total_capital: number;
   in_cars: number;
   free_balance: number;
@@ -320,8 +323,28 @@ export interface ReceivablePayable {
   settled_on: string | null;
   cash_amount: number | null;
   bank_amount: number | null;
+  /** Set on a car's holding charge. */
+  car_id: string | null;
   created_at: string;
   deleted_at: string | null;
+}
+
+/** A refundable charge inside a car's purchase price. */
+export interface HoldingCharge {
+  id: string;
+  car_id: string;
+  reg_no: string | null;
+  amount: number;
+  counterparty: string;
+  sold_on: string | null;
+  /** Null while pending. */
+  received_on: string | null;
+  /** Name of the company or the investor; null while pending. */
+  received_by: string | null;
+  /** The company's name, as a choice of receiver. */
+  company: string;
+  /** Investors with money in the car; empty unless it can be received now. */
+  receivers: { party_id: string; party_name: string }[];
 }
 
 export type CapitalCategory =

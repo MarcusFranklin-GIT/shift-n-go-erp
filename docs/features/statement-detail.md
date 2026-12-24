@@ -14,11 +14,13 @@ MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveSta
 - A statement whose period ends after today (IST) cannot be approved (W16).
 - No confidential profit.
 - Transfers between cash and bank are not shown as lines, in drafts or approved statements.
+- A holding charge return shows as "Holding charge returned" with the car number, dated the receipt date. A reopen shows "Holding charge return reversed".
 - Approval locks the investor (not company capital); rows of one date keep ledger order.
 
 ## Known issues
 - Edited sales show as reversal rows labelled "Adjustment" plus new rows, not one net line (W9).
 - No PDF file or storage; print only.
+- A car without a registration number shows no car number on its line.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -28,3 +30,4 @@ MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveSta
 - 2026-12-22: statement service ported to MongoDB (step 12); `statement_lines.line_no` added.
 - 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.
 - 2026-12-24: transfer rows left out of draft and approved lines. Not yet checked in a browser.
+- 2026-12-25: holding charge return lines, with the car number. Not yet checked in a browser.

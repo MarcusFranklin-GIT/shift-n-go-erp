@@ -33,6 +33,7 @@ export function CarDetail({
   expensePayers,
   sale,
   saleShares,
+  holdingSection,
 }: {
   car: Car;
   contributions: CarContribution[];
@@ -44,6 +45,8 @@ export function CarDetail({
   expensePayers: InvestorFreeBalance[];
   sale: CarSale | null;
   saleShares: CarSaleShare[];
+  /** Passed in by the page, so this component does not import its server actions. */
+  holdingSection?: React.ReactNode;
 }) {
   const isSold = car.status === "Sold";
   const names = new Map<string, string>([[company.id, company.name]]);
@@ -74,6 +77,8 @@ export function CarDetail({
         <StatCard label="Total cost" value={<Money amount={totalCost} />} />
         <StatCard label="Purchased on" value={formatDate(car.purchased_on)} />
       </div>
+
+      {holdingSection}
 
       {capitalSummary.length > 0 && (
         <Section title="Capital in this car">

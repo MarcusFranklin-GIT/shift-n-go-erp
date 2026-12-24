@@ -5,7 +5,8 @@ description: Rules and worked examples for splitting a car sale between company 
 # Profit engine v2 (full spec: `docs/fix-plan.md` sections 3 and 7)
 
 Investor numbers (derived, never stored):
-- total capital = sum(ledger: deposit + profit_share - loss_share - withdrawal)
+- total capital = sum(ledger: deposit + profit_share - loss_share - withdrawal + holding_charge_return)
+  Holding charge returns are capital, never profit (not in deposited, profit or loss).
 - in cars = contributions + expenses paid, on cars not Sold
 - free balance = total capital - in cars (may go negative: warn); net value = total capital
 - Total capital must never go negative: BLOCK with a message naming the investor and the most they can take.

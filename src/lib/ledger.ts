@@ -9,6 +9,7 @@ export const LEDGER_TYPE_LABELS: Record<string, string> = {
   payout: "Payout",
   reinvest: "Reinvest",
   transfer: "Transfer",
+  holding_charge_return: "Holding charge returned",
 };
 
 /**
@@ -25,6 +26,7 @@ export function ledgerLabel(
   }
   const label = LEDGER_TYPE_LABELS[type] ?? type;
   const n = Number(amount);
+  if (type === "holding_charge_return" && n < 0) return "Holding charge return reversed";
   const reversed =
     (type === "profit_share" && n < 0) ||
     ((type === "loss_share" || type === "loss_absorbed") && n > 0);

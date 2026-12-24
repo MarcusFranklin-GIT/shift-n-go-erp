@@ -194,6 +194,7 @@ describe("create and deposit", () => {
       net_value: 500000,
       cash: 500000,
       bank: 0,
+      holding_charge_returned: 0,
     });
     const rows = await ledger(id);
     expect(rows).toHaveLength(1);

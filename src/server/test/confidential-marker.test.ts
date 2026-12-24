@@ -11,6 +11,7 @@ import * as cars from "../cars/service";
 import * as commissions from "../commissions/service";
 import * as confidential from "../confidential/service";
 import * as dashboard from "../dashboard/service";
+import * as holding from "../holding-charges/service";
 import * as investors from "../investors/service";
 import * as expenses from "../office-expenses/service";
 import * as parkSell from "../park-sell/service";
@@ -39,6 +40,7 @@ beforeEach(async () => {
     receivables.create(t, { direction: "receivable", counterparty: "Suresh", amount: r(100) })
   );
   await tx((t) => expenses.create(t, { name: "Rent", amount: r(100), due_on: "2025-05-01" }));
+  await tx((t) => holding.set(t, { car_id: story.mh01, amount: r(100), from: null }));
 });
 
 /** Every read outside the confidential module. */
@@ -70,6 +72,11 @@ async function reads(): Promise<Record<string, unknown>> {
       const { summary, investors: rows } = await dashboard.home(at, NOW);
       return [summary, rows];
     },
+    "holding-charges.list": () => holding.list(at),
+    "holding-charges.forCar": async () => [
+      await holding.forCar(at, ka01),
+      await holding.forCar(at, mh01),
+    ],
     "investors.investor": () => investors.investor(at, ravi),
     "investors.accounts": async () => [
       await investors.accounts(at, ravi),
@@ -107,6 +114,7 @@ async function reads(): Promise<Record<string, unknown>> {
       await sales.preview(at, sale(mh01)),
       await sales.preview(at, sale(ka01)),
     ],
+    "sales.approvedFrom": () => sales.approvedFrom(at, [ravi, meena], "2025-01-01"),
     "sales.changedParties": () => sales.changedParties(at, sale(ka01)),
     "sales.entryDate": () => sales.entryDate(at, { ...sale(ka01), sold_on: "2025-02-01" }),
     "statements.report": () => statements.report(at, period),
@@ -146,6 +154,7 @@ const NOT_SWEPT: Record<string, string[]> = {
   ],
   commissions: ["create", "remove", "update"],
   dashboard: [],
+  "holding-charges": ["receive", "remove", "reopen", "set"],
   investors: ["checkAccounts", "create", "deposit", "transfer", "withdraw"],
   "office-expenses": [
     "create",
@@ -170,6 +179,7 @@ const modules: Record<string, object> = {
   cars,
   commissions,
   dashboard,
+  "holding-charges": holding,
   investors,
   "office-expenses": expenses,
   "park-sell": parkSell,

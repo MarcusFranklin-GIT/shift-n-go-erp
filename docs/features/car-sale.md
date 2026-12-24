@@ -12,7 +12,7 @@
 MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSale` (once for the result, once with the shares), `saleEntryDate`, `recordSale` and `editSale` in `actions.ts`, which validate input, turn rupees into paise and call `preview`, `entryDate`, `record` and `edit` in `service.ts`. Previews are debounced (400 ms) and stale answers ignored. Writes `car_sales`, `car_sale_shares`, `ledger_entries`; `car_sales.entry_date` (null = sale date).
 
 ## Rules (examples W2-W7, W9, W18 in `docs/worked-examples.md`)
-- Result = sale price - cost. Shares are typed or suggested (W18), each between 0 and |result|, summing exactly to it.
+- Result = sale price - cost. The cost includes a holding charge. When it comes back it is capital, not profit, so it does not change the sale or its shares. Shares are typed or suggested (W18), each between 0 and |result|, summing exactly to it.
 - Only parties with money in the car get a share; a company-only car needs no typing.
 - A party, the company included, is listed once in the shares, in preview, record and edit (W17).
 - An edit locks the car, then every party with money in the car or a posted share, then company capital, so it cannot pass a statement approval or a withdrawal running at the same time. With no split typed, the old split is kept if the return is unchanged, or becomes all cash if it was all cash; otherwise it is rejected.
@@ -50,3 +50,4 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-24: investor returns take a Cash + Bank split (`investor_returns`); returns for every investor in the car. Checked in a browser on a local test database.
 - 2026-12-24: company share is editable and fills the investor shares (W18). Not yet checked in a browser.
 - 2026-12-24: suggested investor shares no longer count as typed after another investor is edited (W18k, W18l); hint on a cleared company field.
+- 2026-12-25: a holding charge stays in the cost; its return is capital and does not change the sale. Not yet checked in a browser.

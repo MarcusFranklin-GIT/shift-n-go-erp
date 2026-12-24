@@ -121,6 +121,12 @@ export function InvestorDetail({
           value={<Money amount={position.loss} />}
           badge={<PercentBadge value={position.loss} base={position.deposited} tone="danger" />}
         />
+        {Number(position.holding_charge_returned) !== 0 && (
+          <StatCard
+            label="Holding charges returned"
+            value={<Money amount={position.holding_charge_returned} />}
+          />
+        )}
         {deposited > 0 && (
           <StatCard
             label="Net return"

@@ -385,7 +385,7 @@ export async function changedParties(reader: Reader, input: PreviewInput): Promi
 }
 
 /** Approved statements of the investors among `partyIds` that end on or after `day`. */
-async function approvedFrom({ db, session }: Reader, partyIds: string[], day: string) {
+export async function approvedFrom({ db, session }: Reader, partyIds: string[], day: string) {
   const investorRows = await db
     .collection<Row>("parties")
     .find({ _id: { $in: partyIds }, kind: "investor" }, { session })

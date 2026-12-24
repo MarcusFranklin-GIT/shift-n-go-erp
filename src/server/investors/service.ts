@@ -279,6 +279,7 @@ interface LedgerSums {
   withdrawn: number;
   profit: number;
   loss: number;
+  returned: number;
   cash: number;
 }
 
@@ -306,6 +307,7 @@ async function ledgerSums({ db, session }: Reader, ids: string[], exceptRef?: st
             withdrawn: of("withdrawal", "payout"),
             profit: of("profit_share"),
             loss: of("loss_share", "loss_absorbed"),
+            returned: of("holding_charge_return"),
             cash: { $sum: "$cash_amount" },
           },
         },
@@ -378,8 +380,9 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
     const withdrawn = sums?.withdrawn ?? 0;
     const profit = sums?.profit ?? 0;
     const loss = sums?.loss ?? 0;
+    const returned = sums?.returned ?? 0;
     // Signed: withdrawals and losses are stored negative, and a sale edit reverses shares.
-    const total = deposited + withdrawn + profit + loss;
+    const total = deposited + withdrawn + profit + loss + returned;
     const tied = inCars.get(party._id) ?? 0;
     const cash = cashes.get(party._id) ?? 0;
     return {
@@ -389,6 +392,7 @@ async function positionsOf(reader: Reader, investors: Row[]): Promise<InvestorPo
       withdrawn: toRupees(Math.abs(withdrawn)),
       profit: toRupees(shown(sums).profit),
       loss: toRupees(shown(sums).loss),
+      holding_charge_returned: toRupees(returned),
       total_capital: toRupees(total),
       in_cars: toRupees(tied),
       free_balance: toRupees(total - tied),
@@ -485,10 +489,11 @@ export async function history(reader: Reader, partyId: string): Promise<HistoryE
     )
     .toArray();
 
-  // Cash and bank are known for money moved by hand; rows without a split are all bank.
+  // Cash and bank are known for money moved by hand and for returned holding charges; rows
+  // without a split are all bank.
   const parts = (row: Row) => {
     const cash: number = row.cash_amount ?? 0;
-    if (row.type === "deposit" || row.type === "withdrawal") {
+    if (["deposit", "withdrawal", "holding_charge_return"].includes(row.type)) {
       return { cash_amount: toRupees(cash), bank_amount: toRupees(row.amount - cash) };
     }
     if (row.type === "transfer") {

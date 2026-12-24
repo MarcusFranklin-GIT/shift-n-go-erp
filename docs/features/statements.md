@@ -12,6 +12,7 @@ MongoDB `src/server/statements/service.ts`: `listPage` (`statements`, investor p
 - Owner approves each statement; approved ones are frozen.
 - A payout is a withdrawal and is limited to the free balance; it takes a Cash + Bank split (empty = all cash) and cannot take cash or bank below 0.
 - Transfers between an investor's cash and bank are left out of drafts and approved statements, so the closing balance is the same.
+- A holding charge returned to an investor is a capital line in the period and in the closing balance.
 - A period cannot end before it starts; drafts are for live investors only.
 
 ## Known issues
@@ -25,3 +26,4 @@ MongoDB `src/server/statements/service.ts`: `listPage` (`statements`, investor p
 - 2026-12-22: statement service ported to MongoDB (step 12).
 - 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.
 - 2026-12-24: payout drawer takes a Cash + Bank split; transfers left out of statements. Not yet checked in a browser.
+- 2026-12-25: holding charge returns count in the closing balance; draft and approved closings match. Not yet checked in a browser.

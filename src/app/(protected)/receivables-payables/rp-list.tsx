@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -21,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { AMOUNT_ERROR, positiveRupees } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
-import type { ReceivablePayable, RPDirection } from "@/lib/types";
+import type { HoldingCharge, ReceivablePayable, RPDirection } from "@/lib/types";
+import { reopenHoldingCharge } from "@/server/holding-charges/actions";
 import {
   createEntry,
   deleteEntry,
@@ -29,6 +31,7 @@ import {
   settleEntry,
   updateEntry,
 } from "@/server/receivables-payables/actions";
+import { ReceiveHoldingDrawer } from "./receive-holding-drawer";
 
 type Action = { kind: "unsettle" | "delete"; entry: ReceivablePayable };
 
@@ -37,12 +40,31 @@ const ACTIONS = {
   delete: { title: "Delete entry?", label: "Delete entry", effect: "It is removed from this list and the totals." },
 };
 
+function HoldingBadge({ charge }: { charge: HoldingCharge }) {
+  if (charge.received_on) {
+    return (
+      // Wraps, so a long name does not squeeze the phone card.
+      <ToneBadge className="max-w-40 text-right whitespace-normal">
+        Received {formatDate(charge.received_on)} by {charge.received_by}
+      </ToneBadge>
+    );
+  }
+  return (
+    <ToneBadge tone={charge.sold_on ? "info" : "neutral"}>
+      {charge.sold_on ? "Ready to receive" : "Waiting for sale"}
+    </ToneBadge>
+  );
+}
+
 export function RPList({
   entries,
+  charges,
   totalReceivable,
   totalPayable,
 }: {
   entries: ReceivablePayable[];
+  /** Entries with a car_id are these; they change on the car's page. */
+  charges: HoldingCharge[];
   totalReceivable: number;
   totalPayable: number;
 }) {
@@ -51,6 +73,11 @@ export function RPList({
   const settling = useDialog<ReceivablePayable>();
   const router = useRouter();
   const { run } = useAction();
+  const receiving = useDialog<HoldingCharge>();
+  const reopening = useDialog<HoldingCharge>();
+  // A new key per opening, so the drawer starts empty.
+  const [opening, setOpening] = useState(0);
+  const chargeById = new Map(charges.map((c) => [c.id, c]));
   const today = todayIST();
   const overdue = (r: ReceivablePayable) => !r.settled && !!r.due_on && r.due_on < today;
 
@@ -69,42 +96,79 @@ export function RPList({
         emptyMessage={direction === "receivable" ? "Nothing to receive." : "Nothing to pay."}
         columns={[
           { key: "who", header: "Counterparty", cell: (r) => r.counterparty },
-          { key: "description", header: "Description", mobile: "subtitle", cell: (r) => r.description ?? "—" },
+          {
+            key: "description",
+            header: "Description",
+            mobile: "subtitle",
+            cell: (r) =>
+              r.car_id ? (
+                <Link
+                  href={`/cars/${r.car_id}`}
+                  className="inline-flex min-h-11 items-center underline underline-offset-4 lg:min-h-0"
+                >
+                  {r.description ?? "View car"}
+                </Link>
+              ) : (
+                (r.description ?? "—")
+              ),
+          },
           { key: "due", header: "Due", cell: (r) => (r.due_on ? formatDate(r.due_on) : "—") },
           { key: "amount", header: "Amount", align: "right", mobile: "value", cell: (r) => <Money amount={r.amount} /> },
           {
             key: "status",
             header: "Status",
             mobile: "badge",
-            cell: (r) =>
-              r.settled ? (
+            cell: (r) => {
+              const charge = chargeById.get(r.id);
+              if (charge) return <HoldingBadge charge={charge} />;
+              return r.settled ? (
                 <ToneBadge>Settled {r.settled_on ? formatDate(r.settled_on) : ""}</ToneBadge>
               ) : (
                 <ToneBadge tone={overdue(r) ? "warning" : "info"}>{overdue(r) ? "Overdue" : "Open"}</ToneBadge>
-              ),
+              );
+            },
           },
         ]}
-        rowActions={(r) => (
-          <>
-            <Button
-              variant="outline"
-              className="h-11 lg:h-8"
-              onClick={() => (r.settled ? confirming.show({ kind: "unsettle", entry: r }) : settling.show(r))}
-            >
-              {r.settled ? "Reopen" : "Mark settled"}
-            </Button>
-            <Button variant="outline" className="h-11 lg:h-8" onClick={() => form.show(r)}>
-              Edit
-            </Button>
-            <Button
-              variant="destructive"
-              className="h-11 lg:h-8"
-              onClick={() => confirming.show({ kind: "delete", entry: r })}
-            >
-              Delete
-            </Button>
-          </>
-        )}
+        rowActions={(r) => {
+          if (r.car_id) {
+            const charge = chargeById.get(r.id);
+            if (!charge || (!charge.received_on && !charge.sold_on)) return null;
+            return (
+              <Button
+                variant="outline"
+                className="h-11 lg:h-8"
+                onClick={() => {
+                  if (charge.received_on) return reopening.show(charge);
+                  setOpening(opening + 1);
+                  receiving.show(charge);
+                }}
+              >
+                {charge.received_on ? "Reopen" : "Mark received"}
+              </Button>
+            );
+          }
+          return (
+            <>
+              <Button
+                variant="outline"
+                className="h-11 lg:h-8"
+                onClick={() => (r.settled ? confirming.show({ kind: "unsettle", entry: r }) : settling.show(r))}
+              >
+                {r.settled ? "Reopen" : "Mark settled"}
+              </Button>
+              <Button variant="outline" className="h-11 lg:h-8" onClick={() => form.show(r)}>
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-11 lg:h-8"
+                onClick={() => confirming.show({ kind: "delete", entry: r })}
+              >
+                Delete
+              </Button>
+            </>
+          );
+        }}
       />
     </Section>
   );
@@ -168,6 +232,31 @@ export function RPList({
         }
         confirmLabel={action ? ACTIONS[action.kind].label : "Confirm"}
         onConfirm={() => apply(action!)}
+      />
+
+      {receiving.item && (
+        <ReceiveHoldingDrawer
+          key={opening}
+          charge={receiving.item}
+          open={receiving.open}
+          onOpenChange={receiving.onOpenChange}
+        />
+      )}
+
+      <ConfirmDialog
+        open={reopening.open}
+        onOpenChange={reopening.onOpenChange}
+        title="Reopen holding charge?"
+        description={
+          reopening.item &&
+          `${formatINR(reopening.item.amount)} is taken out of ${reopening.item.received_by}'s capital and shows as to receive again.`
+        }
+        confirmLabel={
+          reopening.item
+            ? `Take ${formatINR(reopening.item.amount)} out of ${reopening.item.received_by}'s capital`
+            : "Confirm"
+        }
+        onConfirm={() => run(() => reopenHoldingCharge({ id: reopening.item!.id }))}
       />
     </div>
   );

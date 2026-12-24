@@ -8,6 +8,7 @@
 - Investor rows list investors with free balance.
 - The registration number keeps only English letters and digits, in capitals, as it is typed or pasted (while a keyboard is composing, it is cleaned when composing ends).
 - Shows what is left or over (whole paise). Amounts accept Indian commas; invalid text is rejected. Opens the new car after saving.
+- "Does the price include a refundable holding charge?" No / Yes. Yes shows "Holding charge amount" (more than 0, less than the purchase price) and "To receive from (optional)", blank = Seller. The charge is part of the price, so funding does not change. It is saved in the same write as the car, so a bad charge creates no car.
 
 ## Data
 MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` Server Action (`actions.ts`: zod-checked, typed rupee text parsed on the server, blank text stored as nothing).
@@ -19,6 +20,7 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - No profit% or loss% fields.
 - A party, the company included, has at most one funding row (W17).
 - The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
+- The holding charge waits on Receivables and payables until the car is sold. It is not a funding row.
 - The company row and each investor row have a Cash + Bank split (empty = all cash). An investor's cash or bank cannot go below 0 while free balance is 0 or more, so an existing investor (cash 0 until moved with Transfer) must type bank or move money first.
 - Each investor row has a "Use full balance" button that fills their entire free balance and its Cash + Bank split; hidden when the typed amount already equals the balance (commas allowed), disabled when the balance is zero or negative.
 
@@ -26,8 +28,10 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - An investor row can be typed above that investor's free balance; only the server check reports it.
 - The server does not check the registration number format.
 - The registration field is not yet checked on an Android phone.
+- The holding charge fields are not yet checked in a browser.
 
 ## Change log
+- 2026-12-25: optional holding charge (Yes/No, amount, To receive from), saved with the car in one write. Checked in a browser on a throwaway test database.
 - 2026-12-14: written from the code (read, not run).
 - 2026-12-14: fixed commas, float totals, company pre-fill and labels.
 - 2026-12-14: company funding lowers company capital; inline errors; commas accepted.

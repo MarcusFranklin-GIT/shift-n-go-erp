@@ -31,7 +31,7 @@ export function FormActions({
           {cancelLabel}
         </Button>
       )}
-      <Button type="submit" form={formId} className="h-11 px-4" disabled={pending || disabled} aria-busy={pending}>
+      <Button type="submit" form={formId} className="h-auto min-h-11 px-4 py-2 whitespace-normal" disabled={pending || disabled} aria-busy={pending}>
         {pending ? pendingLabel : submitLabel}
       </Button>
     </div>

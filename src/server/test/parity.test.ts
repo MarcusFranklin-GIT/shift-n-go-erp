@@ -194,9 +194,15 @@ describe("parity with Supabase", () => {
         expect(cash + bank).toBe(row.free_balance);
         return row;
       });
-    expect(bare(withoutAccounts(await investors.positions({ db })))).toEqual(
-      expected.investor_positions
-    );
+    // Holding charges did not exist in Supabase either; the story has none.
+    const positions = withoutAccounts(await investors.positions({ db })).map((row) => {
+      const { holding_charge_returned, ...rest } = row as typeof row & {
+        holding_charge_returned?: number;
+      };
+      expect(holding_charge_returned).toBe(0);
+      return rest;
+    });
+    expect(bare(positions)).toEqual(expected.investor_positions);
     expect(bare(withoutAccounts(await investors.freeBalances({ db })))).toEqual(
       expected.investors_with_free_balance
     );

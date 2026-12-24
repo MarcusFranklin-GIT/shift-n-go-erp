@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AMOUNT_ERROR } from "@/lib/paise";
 
 import { ownerAction } from "../auth/action";
+import * as holding from "../holding-charges/service";
 import { parseRupees } from "../money";
 import * as cars from "./service";
 
@@ -32,7 +33,7 @@ const money = (input: { amount: string; cash?: string | null; bank?: string | nu
   bank: part(input.bank),
 });
 
-/** Returns the new car's id. */
+/** Returns the new car's id. A bad holding charge saves no car. */
 export const createCar = ownerAction(
   z.object({
     car: z.object({
@@ -45,10 +46,12 @@ export const createCar = ownerAction(
       purchased_on: date,
     }),
     funding: z.array(z.object({ party_id: party, amount, ...split })),
+    /** A refundable charge inside the price. */
+    holding_charge: z.object({ amount, from: z.string().nullish() }).nullish(),
   }),
   (input, { write }) =>
-    write((tx) =>
-      cars.create(
+    write(async (tx) => {
+      const id = await cars.create(
         tx,
         {
           ...input.car,
@@ -57,8 +60,13 @@ export const createCar = ownerAction(
             input.car.expected_price === null ? null : parseRupees(input.car.expected_price),
         },
         input.funding.map((row) => ({ ...row, ...money(row) }))
-      )
-    )
+      );
+      if (input.holding_charge) {
+        const { amount, from } = input.holding_charge;
+        await holding.set(tx, { car_id: id, amount: parseRupees(amount), from });
+      }
+      return id;
+    })
 );
 
 export const addCarContribution = ownerAction(

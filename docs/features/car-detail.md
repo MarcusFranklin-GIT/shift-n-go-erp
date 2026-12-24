@@ -8,6 +8,7 @@ Sale section: [car-sale.md](car-sale.md).
 - "Capital in this car" per party.
 - Contributions and expenses: add, edit and remove in drawers (remove asks first and names the amount). Hidden once sold.
 - Edit changes amount (contribution) or amount, category and note (expense); party and date are fixed.
+- "Holding charge ₹5,000, included in cost" section with its state (waiting for sale, ready to receive, received). Add, edit or remove while pending, sold or not. A received charge is changed only after Reopen on the receivables screen.
 
 ## Data
 MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributions, expenses, capital summary, total cost, company, investors with free balance, expense payers, sale and its current shares). Writes are the Server Actions in `actions.ts` (add, update and remove for contributions and expenses).
@@ -18,6 +19,7 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - Company money in (contribution or expense) lowers [company capital](capital.md) and is blocked if there is not enough. Removing it gives it back. Investor money is never logged.
 - A blocked or failed save shows the message and keeps the drawer open.
 - Company and investor contributions and expenses take a Cash + Bank split on add and edit (empty = all cash). An investor's cash or bank cannot go below 0 while free balance is 0 or more; removing money only gives it back. An old row with no split counts as all bank; changing its amount needs the split typed again.
+- The holding charge is part of the car cost. Adding, changing or removing it does not change the purchase price, funding or the cost, and it can be added to an older car.
 - Nothing changes on a sold car (write gateway); purchase price never changes.
 - Never show confidential profit here.
 - Every car write locks the car, then the party, then company capital, so parallel writes cannot spend the same money twice.
@@ -41,3 +43,4 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-24: capital summary and the "Paid by" list checked in a browser on MongoDB.
 - 2026-12-24: investor contributions and expenses take a Cash + Bank split; old rows count as all bank. Not yet checked in a browser.
 - 2026-12-24: "Paid by" lists investors with a contribution in the car (0 free included, expense-only payers excluded); investor options show the free amount.
+- 2026-12-25: holding charge section (add, edit, remove while pending). Checked in a browser on a throwaway test database.

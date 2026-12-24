@@ -202,7 +202,9 @@ export async function report(reader: Reader, input: PeriodInput): Promise<Invest
   const withdrawn = sum(rows, "withdrawal", "payout");
   const profit = sum(rows, "profit_share");
   const loss = sum(rows, "loss_share", "loss_absorbed");
-  const closing = opening + deposited + withdrawn + profit + loss;
+  // Returned capital: part of the closing total, in none of the figures above.
+  const returned = sum(rows, "holding_charge_return");
+  const closing = opening + deposited + withdrawn + profit + loss + returned;
   const inCars = await inCarsOn(reader, party_id, period_to);
 
   const results = new Map<string, InvestorReport["car_results"][number]>();
