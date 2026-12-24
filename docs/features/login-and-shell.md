@@ -42,3 +42,5 @@ Environment: `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL
 - 2026-12-22: MongoDB port step 23: Supabase removed; `pnpm db:seed` makes local test data and a test owner; CI runs the end-to-end flow on a seeded MongoDB.
 - 2026-12-22: fixed email typed before the page loaded being wiped on `/login` (found by the end-to-end run).
 - 2026-12-22: Brand refresh — red primary, Inter font, dark sidebar/header/bottom-nav with BrandMark, rounded-xl cards with shadow-sm, red accent bar under page titles, dark gradient login backdrop. Appearance only; no text, routes or behaviour changed.
+- 2026-12-24: colour tokens changed to the logo red, near-black and silver (all screens), browser theme colour set, A4 print page set. No text or behaviour changed; not checked in a browser.
+- 2026-12-24: logo image files added (`public/brand/`) and the browser tab, app and Apple touch icons changed to the wheel logo; not checked in a browser.

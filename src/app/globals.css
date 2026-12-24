@@ -54,60 +54,60 @@
 }
 
 :root {
-  --background: #f5f6f8;
-  --foreground: #111827;
+  --background: #f4f5f5;
+  --foreground: #0c1011;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0c1011;
   --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #dc2626;
+  --popover-foreground: #0c1011;
+  --primary: #e11f25;
   --primary-foreground: #ffffff;
-  --secondary: #f1f2f4;
-  --secondary-foreground: #111827;
-  --muted: #f1f2f4;
-  --muted-foreground: #4b5563;
-  --accent: #f1f2f4;
-  --accent-foreground: #111827;
+  --secondary: #eceeee;
+  --secondary-foreground: #0c1011;
+  --muted: #eceeee;
+  --muted-foreground: #55595a;
+  --accent: #eceeee;
+  --accent-foreground: #0c1011;
   --destructive: #b91c1c;
   --success: oklch(0.52 0.14 155);
   --success-foreground: oklch(0.98 0 0);
   --warning: oklch(0.75 0.15 75);
   --warning-foreground: oklch(0.25 0.05 75);
   --info: oklch(0.5 0.15 250);
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: #334155;
-  --chart-1: #334155;
-  --chart-2: #dc2626;
+  --border: #dfe1e1;
+  --input: #8c8f90;
+  --ring: #393939;
+  --chart-1: #393939;
+  --chart-2: #e11f25;
   --chart-3: #16a34a;
   --chart-4: #d97706;
   --chart-5: #2563eb;
   --radius: 0.5rem;
-  --sidebar: #111827;
-  --sidebar-foreground: #e5e7eb;
-  --sidebar-primary: #f87171;
-  --sidebar-primary-foreground: #111827;
-  --sidebar-accent: #1f2937;
+  --sidebar: #0c1011;
+  --sidebar-foreground: #e6e7e7;
+  --sidebar-primary: #ff5a5f;
+  --sidebar-primary-foreground: #0c1011;
+  --sidebar-accent: #232829;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #374151;
-  --sidebar-ring: #f87171;
+  --sidebar-border: #393939;
+  --sidebar-ring: #ff5a5f;
 }
 
 .dark {
-  --background: oklch(0.15 0.01 200);
-  --foreground: oklch(0.96 0.005 200);
-  --card: oklch(0.2 0.01 200);
-  --card-foreground: oklch(0.96 0.005 200);
-  --popover: oklch(0.2 0.01 200);
-  --popover-foreground: oklch(0.96 0.005 200);
-  --primary: #ef4444;
-  --primary-foreground: #111827;
-  --secondary: oklch(0.25 0.01 200);
-  --secondary-foreground: oklch(0.96 0.005 200);
-  --muted: oklch(0.25 0.01 200);
-  --muted-foreground: oklch(0.65 0.015 200);
-  --accent: oklch(0.25 0.01 200);
-  --accent-foreground: oklch(0.96 0.005 200);
+  --background: #0c1011;
+  --foreground: #f4f5f5;
+  --card: #171b1c;
+  --card-foreground: #f4f5f5;
+  --popover: #171b1c;
+  --popover-foreground: #f4f5f5;
+  --primary: #ff5a5f;
+  --primary-foreground: #0c1011;
+  --secondary: #232829;
+  --secondary-foreground: #f4f5f5;
+  --muted: #232829;
+  --muted-foreground: #a9adae;
+  --accent: #232829;
+  --accent-foreground: #f4f5f5;
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.6 0.14 155);
   --success-foreground: oklch(0.15 0.01 155);
@@ -116,20 +116,20 @@
   --info: oklch(0.72 0.12 250);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: #94a3b8;
-  --chart-1: oklch(0.6 0.12 175);
-  --chart-2: oklch(0.5 0.08 200);
+  --ring: #c6c9ca;
+  --chart-1: #c6c9ca;
+  --chart-2: #ff5a5f;
   --chart-3: oklch(0.6 0.14 155);
   --chart-4: oklch(0.75 0.15 75);
   --chart-5: oklch(0.704 0.191 22.216);
-  --sidebar: oklch(0.18 0.01 200);
-  --sidebar-foreground: oklch(0.96 0.005 200);
-  --sidebar-primary: oklch(0.6 0.12 175);
-  --sidebar-primary-foreground: oklch(0.96 0.005 200);
-  --sidebar-accent: oklch(0.25 0.02 175);
-  --sidebar-accent-foreground: oklch(0.96 0.005 200);
+  --sidebar: #0c1011;
+  --sidebar-foreground: #e6e7e7;
+  --sidebar-primary: #ff5a5f;
+  --sidebar-primary-foreground: #0c1011;
+  --sidebar-accent: #232829;
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.6 0.12 175);
+  --sidebar-ring: #ff5a5f;
 }
 
 @layer base {
@@ -149,6 +149,19 @@
     font-variant-numeric: tabular-nums;
   }
   .dark-backdrop {
-    background: linear-gradient(to bottom, var(--sidebar), var(--sidebar-accent), #000000);
+    background:
+      radial-gradient(ellipse 90% 55% at 50% 0%, color-mix(in srgb, var(--primary) 28%, transparent), transparent 70%),
+      linear-gradient(to bottom, var(--sidebar), var(--sidebar-accent));
   }
+  /* Image only: pair with bg-sidebar. */
+  .brand-hero {
+    background-image:
+      radial-gradient(ellipse 80% 100% at 100% 0%, color-mix(in srgb, var(--primary) 28%, transparent), transparent 70%),
+      linear-gradient(135deg, var(--sidebar), var(--sidebar-accent));
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
 }
