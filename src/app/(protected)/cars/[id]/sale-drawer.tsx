@@ -5,7 +5,7 @@ import type { CarSale, CarSaleShare, CapitalSummaryRow, SalePreview } from "@/li
 import { formatDate, formatINR, parseAmount, toRupeeString } from "@/lib/format";
 import { amountError } from "@/lib/paise";
 import { saleParties } from "@/lib/sale";
-import { buildSaleShares, type SaleShare } from "@/lib/sale-shares";
+import { buildSaleShares, fillInvestors, type SaleShare } from "@/lib/sale-shares";
 import { todayIST } from "@/lib/date";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -53,6 +53,10 @@ export function SaleDrawer({
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(saleShares.map((s) => [s.party_id, String(s.amount)])),
   );
+  // Investors whose amount in `typed` is only a suggestion kept on screen, not the owner's.
+  const [suggested, setSuggested] = useState<ReadonlySet<string>>(() => new Set());
+  // The company share as typed; null = calculated from the investors. The side typed last stays.
+  const [companyTyped, setCompanyTyped] = useState<string | null>(null);
   // An all-cash return starts empty, so it follows a changed price or share.
   const [split, setSplit] = useState(() =>
     Number(sale?.return_bank) > 0 ? splitFrom(sale?.return_cash, sale?.return_bank) : EMPTY_SPLIT,
@@ -70,12 +74,30 @@ export function SaleDrawer({
   const price = priceError ? null : toRupeeString(salePrice);
   const currentBase = price && base?.key === price ? base : null;
   const totals = currentBase?.data ?? null;
-  // Only the company share is filled in (it is last); every other share is as typed.
+  const investors = parties.filter((p) => p.party_kind !== "company");
+  const companyEditable = investors.length > 0;
+  const invalidInvestor = investors.some((p) => {
+    const text = (typed[p.party_id] ?? "").trim();
+    return text !== "" && parseAmount(text) === null;
+  });
+  // What the owner typed; suggestions count as blank when the company share is typed.
+  const ownTyped = Object.fromEntries(Object.entries(typed).filter(([id]) => !suggested.has(id)));
+  // Derived from what the owner typed on every render, so keystrokes never compound.
+  // Invalid investor text is left on screen with its error instead of being filled over.
+  const filled =
+    totals && companyTyped !== null && !invalidInvestor
+      ? fillInvestors(parties, ownTyped, totals.result, companyTyped)
+      : null;
+  const shown = filled && !filled.error ? filled.typed : typed;
+  const isSuggested = (partyId: string) =>
+    filled && !filled.error ? !(ownTyped[partyId] ?? "").trim() : suggested.has(partyId);
   const built = !totals
     ? null
-    : parties.length > 0
-      ? buildSaleShares(parties, typed, totals.result)
-      : { shares: [] as SaleShare[], autoAmount: null, error: null };
+    : filled?.error
+      ? { shares: [] as SaleShare[], autoAmount: null, error: filled.error }
+      : parties.length > 0
+        ? buildSaleShares(parties, shown, totals.result)
+        : { shares: [] as SaleShare[], autoAmount: null, error: null };
   const key = built && !built.error ? JSON.stringify([price, built.shares]) : null;
   const current = key !== null && checked?.key === key ? checked : null;
   const preview = current?.data ?? null;
@@ -148,6 +170,13 @@ export function SaleDrawer({
   const futureError = "Date cannot be in the future";
   const datesSet =
     !!soldOn && soldOn <= today && (!sale || (!entryPending && !!entryDate && entryDate <= today));
+
+  function typeInvestor(partyId: string, value: string) {
+    // The other investors keep what is on screen; the company takes the rest.
+    setTyped({ ...shown, [partyId]: value });
+    setSuggested(new Set(investors.map((p) => p.party_id).filter((id) => id !== partyId && isSuggested(id))));
+    setCompanyTyped(null);
+  }
 
   function submit() {
     if (ready && datesSet) setConfirming(true);
@@ -258,35 +287,56 @@ export function SaleDrawer({
       {built && parties.length > 0 && (
         <Section title={`${profitOrLoss === "loss" ? "Loss" : "Profit"} shares`}>
           {parties.map((party) => {
-            const isAuto = party.party_kind === "company";
+            const isCompany = party.party_kind === "company";
             const free = preview?.parties.find((p) => p.party_id === party.party_id)?.new_free_balance;
-            const text = (typed[party.party_id] ?? "").trim();
+            const text = (shown[party.party_id] ?? "").trim();
+            const own = (ownTyped[party.party_id] ?? "").trim();
+            // A typed amount that was scaled is shown as calculated but still counts as typed.
+            const calculated = isCompany
+              ? companyTyped === null
+              : isSuggested(party.party_id) ||
+                (!!filled && !filled.error && parseAmount(own) !== parseAmount(text));
             return (
               <MoneyField
                 key={party.party_id}
                 label={`${party.party_name} share`}
-                value={isAuto ? (built.autoAmount ?? 0).toFixed(2) : (typed[party.party_id] ?? "")}
-                readOnly={isAuto}
+                value={
+                  isCompany
+                    ? (companyTyped ?? (built.autoAmount ?? 0).toFixed(2))
+                    : (shown[party.party_id] ?? "")
+                }
+                readOnly={isCompany && !companyEditable}
                 error={
-                  isAuto
-                    ? (built.autoAmount ?? 0) < 0 && "More than the total"
+                  isCompany
+                    ? companyTyped === null
+                      ? (built.autoAmount ?? 0) < 0 && "More than the total"
+                      : filled?.error
                     : text && parseAmount(text) === null && "Enter an amount like 4,00,000"
                 }
                 hint={[
                   `Capital in car ${formatINR(party.total_capital)}`,
-                  isAuto && "takes the remainder",
+                  calculated && isCompany && "takes the remainder",
+                  calculated && !isCompany && "calculated, you can change it",
+                  isCompany && companyTyped?.trim() === "" && "empty counts as 0",
                   free != null && free < 0 && `free balance after ${formatINR(free)}`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-                onChange={(e) => setTyped({ ...typed, [party.party_id]: e.target.value })}
+                onFocus={(e) => {
+                  // Select a calculated figure so it is easy to type over on a phone.
+                  if (calculated && (!isCompany || companyEditable)) e.target.select();
+                }}
+                onChange={(e) => {
+                  if (isCompany) setCompanyTyped(e.target.value);
+                  else typeInvestor(party.party_id, e.target.value);
+                }}
               />
             );
           })}
         </Section>
       )}
 
-      {built?.error && <Alert tone="danger">{built.error}</Alert>}
+      {built?.error && !filled?.error && <Alert tone="danger">{built.error}</Alert>}
 
       {companyReturn !== 0 && (
         <Section title={`${returnLabel} ${formatINR(Math.abs(companyReturn))}`}>

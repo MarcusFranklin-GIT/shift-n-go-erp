@@ -86,7 +86,14 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.getByRole("button", { name: "Record sale" }).click();
     await page.getByLabel("Sale price").fill("5,00,000");
     await page.getByLabel("Buyer").fill("E2E Buyer");
-    await page.getByLabel(`${INVESTOR} share`).fill("40,000");
+    // Both directions: the company share fills the investor, then the investor fills the company.
+    const investorShare = page.getByLabel(`${INVESTOR} share`);
+    // The company is listed after the investors, so its share field is the last one.
+    const companyShare = page.getByLabel(/ share$/).last();
+    await companyShare.fill("35,000");
+    await expect(investorShare).toHaveValue("45000.00");
+    await investorShare.fill("40,000");
+    await expect(companyShare).toHaveValue("40000.00");
     await page.getByRole("button", { name: "Review sale" }).click();
     await page.getByRole("button", { name: "Confirm sale" }).click();
     await expect(page.getByRole("button", { name: "Edit sale" })).toBeVisible();
