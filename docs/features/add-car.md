@@ -6,6 +6,7 @@
 - One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, listed price, purchase date (IST today).
 - The company amount follows what investors do not cover until it is typed; "Fill the remainder" restores that.
 - Investor rows list investors with free balance.
+- The registration number keeps only English letters and digits, in capitals, as it is typed or pasted (while a keyboard is composing, it is cleaned when composing ends).
 - Shows what is left or over (whole paise). Amounts accept Indian commas; invalid text is rejected. Opens the new car after saving.
 
 ## Data
@@ -13,6 +14,7 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 
 ## Rules
 - Funding must equal the purchase price exactly.
+- The registration number may be blank; otherwise it must be like `KA01AB1234` (0 to 3 series letters, 4 final digits), a one-digit Delhi plate (`DL1CAB1234`) or a Bharat plate (`22BH1234AA`). Checked in the form only.
 - An investor cannot fund more than their free balance (the service locks and checks).
 - No profit% or loss% fields.
 - A party, the company included, has at most one funding row (W17).
@@ -22,6 +24,8 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the server check reports it.
+- The server does not check the registration number format.
+- The registration field is not yet checked on an Android phone.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
@@ -35,3 +39,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-22: fixed the button filling 1/100th of the balance. Not yet checked in a browser.
 - 2026-12-24: merged into the MongoDB version.
 - 2026-12-24: "Use full balance" and creating a car checked in a browser on MongoDB.
+- 2026-12-24: registration number cleaned to capitals and digits and format checked. Not yet checked in a browser.

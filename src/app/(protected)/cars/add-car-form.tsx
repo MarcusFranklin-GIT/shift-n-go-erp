@@ -7,13 +7,14 @@ import type { InvestorFreeBalance } from "@/lib/types";
 import { formatINR } from "@/lib/format";
 import { amountError, formatPaise, fromPaise, rupeesToText, toPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
+import { regNoError } from "@/lib/reg-no";
 import { createCar } from "@/server/cars/actions";
 import { Button } from "@/components/ui/button";
 import { CashBankSplit, EMPTY_SPLIT, splitError, splitValues } from "@/components/cash-bank-split";
 import { Alert } from "@/components/app/alert";
 import { FormActions } from "@/components/app/form-actions";
 import { FormDrawer } from "@/components/app/form-drawer";
-import { DateField, MoneyField, TextField } from "@/components/app/form-field";
+import { DateField, MoneyField, RegNoField, TextField } from "@/components/app/form-field";
 import { Section } from "@/components/app/section";
 import { SelectField } from "@/components/app/select-field";
 import { SurfaceCard } from "@/components/app/surface-card";
@@ -64,6 +65,7 @@ export function AddCarForm({
   const unused = investors.filter((inv) => !used.has(inv.party_id));
 
   const errors = {
+    regNo: regNoError(regNo),
     price: amountError(purchasePrice),
     listed: amountError(listedPrice, false),
     company: companyTyped?.trim() ? amountError(companyTyped, false) : undefined,
@@ -98,7 +100,7 @@ export function AddCarForm({
     const message = await run(async () => {
       const result = await createCar({
         car: {
-          reg_no: regNo.trim() || null,
+          reg_no: regNo || null,
           make: make.trim() || null,
           model: model.trim() || null,
           year: year ? Number(year) : null,
@@ -121,7 +123,12 @@ export function AddCarForm({
     <>
       <Section title="Car details">
         <div className="grid grid-cols-2 gap-4">
-          <TextField label="Registration no." value={regNo} onChange={(e) => setRegNo(e.target.value)} />
+          <RegNoField
+            label="Registration no."
+            value={regNo}
+            error={show(errors.regNo)}
+            onValueChange={setRegNo}
+          />
           <TextField
             label="Year"
             inputMode="numeric"

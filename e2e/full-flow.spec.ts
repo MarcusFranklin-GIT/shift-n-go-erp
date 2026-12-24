@@ -8,7 +8,7 @@ const PASSWORD = process.env.E2E_PASSWORD ?? "";
 // Unique per run so earlier data does not make names ambiguous.
 const RUN = String(Date.now()).slice(-6);
 const INVESTOR = `E2E Ravi ${RUN}`;
-const REG_NO = `KA-E2E-${RUN}`;
+const REG_NO = `KA01EE${RUN.slice(-4)}`;
 
 async function openInvestor(page: Page) {
   await page.getByRole("link", { name: "Investors", exact: true }).click();
@@ -65,7 +65,7 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.waitForURL("/cars");
     await page.getByRole("button", { name: "Add car" }).click();
 
-    await page.getByLabel("Registration no.").fill(REG_NO);
+    await page.getByLabel("Registration no.").fill(`ka-01-ee-${RUN.slice(-4)}`);
     await page.getByLabel("Purchase price").fill("4,00,000");
     await page.getByRole("button", { name: "Add investor" }).click();
     await page.getByLabel("Investor 1", { exact: true }).click();

@@ -26,6 +26,7 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - Adding, editing or removing a contribution can leave funding different from the purchase price; business rule to confirm.
 - Removing an expense does not recompute `cars.kind`.
 - No tabs (Funding / Expenses / Sale / Documents) as fix-plan section 5 describes; no editing of car details.
+- Older cars may show a registration number in another format (saved before the Add car check, e.g. `KA-01` or lowercase); it shows as saved and cannot be edited.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).

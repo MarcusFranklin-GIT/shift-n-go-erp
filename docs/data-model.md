@@ -35,7 +35,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | --- | --- | --- | --- |
 | `app_owner` | The one owner (`_id: "owner"`) | user_id | read |
 | `parties` | Company (one) and investors | kind, name, phone, notes | write |
-| `cars` | Stock cars | kind, reg_no, make, model, year, purchase_price, listed_price, status, purchased_on | write |
+| `cars` | Stock cars; new ones store reg_no in capitals with no spaces or hyphens (form check only; older ones keep their saved value) | kind, reg_no, make, model, year, purchase_price, listed_price, status, purchased_on | write |
 | `car_contributions` | Money a party put into a car | car_id, party_id, amount, cash_amount, bank_amount, date | write |
 | `car_expenses` | Repairs and other costs | car_id, paid_by_party_id, category, amount, split, date, note | write |
 | `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date | write |
