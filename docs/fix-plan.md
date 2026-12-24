@@ -78,6 +78,7 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
 - Funding must add up to the purchase price. The form shows what is left and puts the remainder on the company by default.
 - The investor dropdown lists **only investors with free balance above zero**, showing that balance. An investor cannot be put into a car for more than their free balance. The database enforces this too, not just the form.
 - Car expenses (repairs, RTO, transport, ...) are added on the car. Whoever paid an expense has that amount counted as their money in the car. An investor-paid expense also needs free balance.
+- **Who can pay a car expense**: only the company, or an investor with money in that car (a contribution, even if their free balance is now ₹0). Having only paid an expense does not count. An investor-paid expense also needs free balance, and cannot be more than it. The server refuses any other investor.
 - Profit, investor share and company profit are shown **only after the sale**.
 
 ### 3.3 Selling a car (NEW)
@@ -322,6 +323,9 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 **W15. No future dates** (today = the date in India)
 - Record or edit with a sale date after today: BLOCKED "Sale date cannot be in the future." Entry date after today: BLOCKED "Entry date cannot be in the future." Today itself is allowed.
 - At 2025-02-28 19:00 UTC, today in India is 2025-03-01.
+
+**CE1-CE5. Who can pay a car expense**
+- Only the company, or an investor with money in that car (a contribution, even if their free balance is now ₹0). Having only paid an expense does not count. An investor-paid expense also needs free balance, and cannot be more than it. The server refuses any other investor.
 
 ### Company capital
 

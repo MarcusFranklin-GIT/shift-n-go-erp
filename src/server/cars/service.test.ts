@@ -3,6 +3,7 @@
  * (investor funding carrying cash/bank), sold-car blocks and parallel contributions.
  * Ported from supabase/tests/00010, the car parts of 00014 and 00015.
  * None of these examples is a sale, so there are no payouts to assert here (step 11).
+ * CE1-CE5 (who can pay a car's expenses) are new here; CE5 ends in a sale, with payouts.
  *
  * pgTAP checks dropped, and what replaces them:
  * - non-owner raises on create_car and add_car_expense (00010: 2): auth/action.test.ts; the
@@ -24,6 +25,7 @@ import { clock, runTx, type Tx } from "../db/tx";
 import { insert, update } from "../db/write";
 import * as investors from "../investors/service";
 import { toDbPaise } from "../money";
+import * as sales from "../sales/service";
 import { testDb } from "../test/db";
 import {
   addCarData,
@@ -532,23 +534,23 @@ describe("contributions", () => {
 // --- expenses -----------------------------------------------------------------
 
 describe("expenses", () => {
-  it("an investor expense uses free balance and makes the car investor_funded", async () => {
-    const { ravi, ka04 } = await w1AndKa04();
+  it("an investor expense uses free balance and the car stays investor_funded", async () => {
+    const { ravi, ka01 } = await w1();
 
-    await expect(spend(ka04, ravi, "RTO", 300000.01)).rejects.toThrow(
+    await expect(spend(ka01, ravi, "RTO", 300000.01)).rejects.toThrow(
       "Ravi has only ₹300000.00 free"
     );
-    const id = await spend(ka04, ravi, "  RTO ", 5000, { note: "fees" });
+    const id = await spend(ka01, ravi, "  RTO ", 5000, { note: "fees" });
 
     expect(await doc("car_expenses", id)).toMatchObject({
-      car_id: ka04,
+      car_id: ka01,
       paid_by_party_id: ravi,
       category: "RTO",
       amount: r(5000),
       date: "2025-01-18",
       note: "fees",
     });
-    expect((await doc("cars", ka04))!.kind).toBe("investor_funded");
+    expect((await doc("cars", ka01))!.kind).toBe("investor_funded");
     expect(await free(ravi)).toBe(295000);
   });
 
@@ -589,6 +591,174 @@ describe("expenses", () => {
     await expect(spend(ka01, company, "Polish", 0)).rejects.toThrow("amount must be positive");
     await expect(spend(ka01, company, "   ", 100)).rejects.toThrow("category is required");
     expect(await count("car_expenses")).toBe(0);
+  });
+});
+
+// --- expense payers -----------------------------------------------------------
+
+describe("CE1-CE5: only the company and the car's investors pay its expenses", () => {
+  const notInCar = (name: string) =>
+    `${name} has no money in this car. Only the company and this car's investors can pay its expenses.`;
+
+  /** KA-08 6,00,000 = company 2,00,000 + Ravi 3,00,000 (0 free) + Meena 1,00,000 (2,000 free). */
+  async function ka08() {
+    await seedCapital();
+    const ravi = await investor("Ravi", 300000);
+    const meena = await investor("Meena", 102000);
+    const asha = await investor("Asha", 50000);
+    const car = await newCar("KA-08", 600000, [
+      by(company, 200000),
+      by(ravi, 300000),
+      by(meena, 100000),
+    ]);
+    return { ravi, meena, asha, car };
+  }
+
+  it("CE1: a member with 0 free is refused for the free balance", async () => {
+    const { ravi, car } = await ka08();
+
+    await expect(spend(car, ravi, "RTO", 5000)).rejects.toThrow("Ravi has only ₹0.00 free");
+    expect(await count("car_expenses")).toBe(0);
+  });
+
+  it("CE2: a member can pay up to the free balance", async () => {
+    const { meena, car } = await ka08();
+
+    await expect(spend(car, meena, "RTO", 5000)).rejects.toThrow("Meena has only ₹2000.00 free");
+    expect(await count("car_expenses")).toBe(0);
+
+    await spend(car, meena, "RTO", 2000);
+    expect(await investors.position({ db }, meena)).toMatchObject({
+      in_cars: 102000,
+      free_balance: 0,
+    });
+  });
+
+  it("CE3: an outsider with plenty free is refused and nothing is written", async () => {
+    const { asha, car } = await ka08();
+    const before = await accounts();
+    const audits = await count("audit_log");
+
+    await expect(spend(car, asha, "RTO", 1000)).rejects.toThrow(notInCar("Asha"));
+    // Above the free balance too: membership is checked first.
+    await expect(spend(car, asha, "RTO", 60000)).rejects.toThrow(notInCar("Asha"));
+
+    expect(await count("car_expenses")).toBe(0);
+    expect(await count("audit_log")).toBe(audits);
+    expect(await free(asha)).toBe(50000);
+    expect(await accounts()).toEqual(before);
+  });
+
+  it("CE3: money in another car does not count; a company-only car stays company_owned", async () => {
+    const { asha } = await ka08();
+    const own = await newCar("KA-04", 100000, [by(company, 100000)]);
+    await newCar("KA-09", 10000, [by(asha, 10000)]);
+
+    await expect(spend(own, asha, "RTO", 1000)).rejects.toThrow(notInCar("Asha"));
+
+    expect(await count("car_expenses")).toBe(0);
+    expect((await doc("cars", own))!.kind).toBe("company_owned");
+  });
+
+  it("an investor who only paid an expense is refused", async () => {
+    const { asha, car } = await ka08();
+    // A row from before the rule.
+    await tx((t) =>
+      insert(t, "car_expenses", {
+        car_id: car,
+        paid_by_party_id: asha,
+        category: "RTO",
+        amount: toDbPaise(r(1000)),
+        date: "2025-01-18",
+        note: null,
+        cash_amount: null,
+        bank_amount: null,
+      })
+    );
+
+    await expect(spend(car, asha, "Polish", 500)).rejects.toThrow(notInCar("Asha"));
+    expect(await count("car_expenses")).toBe(1);
+  });
+
+  it("CE4: after the contribution is removed, the old expense can be edited and removed", async () => {
+    const { asha, car } = await ka08();
+    await fund(car, asha, 10000);
+    const expense = await spend(car, asha, "RTO", 1000);
+    await dropContribution(await contributionId(car, asha));
+    expect(await free(asha)).toBe(49000);
+
+    await setExpense(expense, 1500);
+    expect(await free(asha)).toBe(48500);
+    await setExpense(expense, 500);
+    expect(await free(asha)).toBe(49500);
+
+    await expect(spend(car, asha, "Polish", 100)).rejects.toThrow(notInCar("Asha"));
+    expect(await count("car_expenses")).toBe(1);
+
+    await dropExpense(expense);
+    expect(await free(asha)).toBe(50000);
+  });
+
+  it("CE5: the company pays repairs; the payouts add up to the sale price", async () => {
+    const { ravi, meena, car } = await ka08();
+    await spend(car, meena, "RTO", 2000);
+    await spend(car, company, "Repairs", 18000);
+    const sale = {
+      car_id: car,
+      sale_price: r(710000),
+      sold_on: "2025-02-01",
+      shares: [by(ravi, 22500), by(meena, 22500), by(company, 45000)],
+    };
+
+    const preview = await sales.preview({ db }, sale);
+    expect(preview).toMatchObject({
+      cost: 620000,
+      result: 90000,
+      company_return: 263000,
+      errors: [],
+    });
+    const payouts = Object.fromEntries(
+      preview.parties.map((row) => [row.party_id, row.capital_in_car + row.share])
+    );
+    expect(payouts).toEqual({ [company]: 263000, [ravi]: 322500, [meena]: 124500 });
+    expect(payouts[company] + payouts[ravi] + payouts[meena]).toBe(710000);
+
+    await tx((t) => sales.record(t, sale));
+    expect((await accounts()).total).toBe(1045000);
+    expect(await free(ravi)).toBe(322500);
+    expect(await free(meena)).toBe(124500);
+  });
+
+  it("the company can pay on a car it has no money in", async () => {
+    const { asha } = await ka08();
+    const theirs = await newCar("KA-09", 10000, [by(asha, 10000)]);
+
+    await spend(theirs, company, "Repairs", 1000);
+
+    expect(await count("car_expenses", { car_id: theirs })).toBe(1);
+    expect((await accounts()).total).toBe(799000);
+  });
+
+  it("car page: expensePayers are the investors with a live contribution, at any balance", async () => {
+    const { ravi, meena, asha, car } = await ka08();
+    const members = [
+      { party_id: meena, party_name: "Meena", free_balance: 2000, cash: 2000, bank: 0 },
+      { party_id: ravi, party_name: "Ravi", free_balance: 0, cash: 0, bank: 0 },
+    ];
+    const page = async () => (await carPage({ db }, car))!;
+    expect((await page()).expensePayers).toEqual(members);
+    expect((await page()).investors.map((row) => row.party_name)).toEqual(["Asha", "Meena"]);
+
+    await fund(car, asha, 10000);
+    await spend(car, asha, "RTO", 1000);
+    expect((await page()).expensePayers).toEqual([
+      { party_id: asha, party_name: "Asha", free_balance: 39000, cash: 39000, bank: 0 },
+      ...members,
+    ]);
+
+    // Only the expense is left.
+    await dropContribution(await contributionId(car, asha));
+    expect((await page()).expensePayers).toEqual(members);
   });
 });
 

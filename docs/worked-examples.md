@@ -118,6 +118,25 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 - **k** After (a), Ravi typed 30,000 (Meena stays 22,500, company 37,500), then company 50,000: Meena's 22,500 was only a suggestion, so she is blank -> Ravi 30,000, Meena 10,000.
 - **l** Company 90,000 (both investors 0), Ravi typed 10,000, then company 60,000: Meena's 0 was only a suggestion -> Ravi 10,000, Meena 20,000.
 
+## Car expenses: who can pay
+
+Setup for CE1 to CE3: Ravi deposits 3,00,000, Meena 1,02,000, Asha 50,000. Company capital 10,00,000. KA-08 bought for 6,00,000: company 2,00,000, Ravi 3,00,000, Meena 1,00,000. "Paid by" lists the company, Ravi (₹0 free) and Meena (₹2,000 free), not Asha.
+
+**CE1. Investor with 0 free**
+- Ravi (0 free) pays 5,000: BLOCKED "Ravi has only ₹0.00 free". Nothing saved.
+
+**CE2. Investor with some free**
+- Meena (2,000 free) pays 5,000: BLOCKED. She pays 2,000: saved; in cars 1,02,000, free 0.
+
+**CE3. Investor not in the car**
+- Asha (50,000 free, not in the car) pays 1,000: BLOCKED "Asha has no money in this car...". On a company-only car she is also BLOCKED, and the car stays `company_owned`.
+
+**CE4. Contribution removed after an expense**
+- Asha adds 10,000 to KA-08, pays 1,000, then her contribution is removed. The 1,000 row stays: it can be changed to 1,500 or 500, or removed. A new expense by Asha is BLOCKED. (Then remove the row.)
+
+**CE5. Company pays, sale split**
+- Continues CE2, where Meena paid 2,000. Company pays repairs 18,000. Cost 6,20,000, sold 7,10,000, profit 90,000, typed company 45,000, Ravi 22,500, Meena 22,500. Gets back: company 2,63,000 (2,00,000 + 18,000 + 45,000), Ravi 3,22,500 (3,00,000 + 22,500), Meena 1,24,500 (1,00,000 + 2,000 + 22,500). Sum 7,10,000. Company capital 10,45,000.
+
 ## Company capital
 
 Company capital = sum of the capital log + active confidential profits. It never goes below 0. Investor money is never logged.

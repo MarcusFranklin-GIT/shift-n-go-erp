@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaleDrawer } from "@/app/(protected)/cars/[id]/sale-drawer";
 import type { CarSale, CarSaleShare, CapitalSummaryRow } from "@/lib/types";
 
-// W4 / W18 car: cost 6,00,000, listed at 6,90,000, so profit 90,000. The Server Actions are mocked.
+// W4 / W18 car: cost 6,00,000, expected price 6,90,000, so profit 90,000. The Server Actions are mocked.
 const actions = vi.hoisted(() => ({
   previewSale: vi.fn(async (input: { sale_price: string }) => ({
     data: {
@@ -38,7 +38,7 @@ function open(sale: CarSale | null = null, saleShares: CarSaleShare[] = []) {
       open
       onOpenChange={() => {}}
       carId="car"
-      listedPrice={690000}
+      expectedPrice={690000}
       capitalSummary={capital}
       sale={sale}
       saleShares={saleShares}
