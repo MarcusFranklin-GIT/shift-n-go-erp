@@ -43,7 +43,9 @@ Server code, collections, money rules, worked examples: **none**.
 | `--sidebar` / `--sidebar-accent` / `--sidebar-border` | `#0c1011` / `#232829` / `#393939` |
 | `--sidebar-foreground` / `--sidebar-accent-foreground` | `#e6e7e7` / `#ffffff` |
 | `--sidebar-primary`, `--sidebar-ring` / `--sidebar-primary-foreground` | `#ff5a5f` / `#0c1011` |
-| `--destructive`, success, warning, info, radius | unchanged (`#b91c1c` stays darker than the brand red) |
+| `--destructive` | `#a81818` (was `#b91c1c`): badges on tinted cards measured 4.28:1 |
+| `--success` | `oklch(0.44 0.13 155)` (was 0.52 0.14): badges on tinted cards measured 3.59:1 |
+| warning, info, radius | unchanged |
 | `.dark` | replace every hue 175 and 200 value with neutral or logo equivalents; primary `#ff5a5f` on `#0c1011`. No toggle |
 
 Also: `.dark-backdrop` = near-black to charcoal with a soft red glow; new `.brand-hero` = the same idea with `background-image` only, over `bg-sidebar`; `@page { size: A4 portrait; margin: 12mm; }` (the statement is the only screen made for print).

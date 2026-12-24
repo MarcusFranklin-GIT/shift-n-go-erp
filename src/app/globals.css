@@ -68,8 +68,8 @@
   --muted-foreground: #55595a;
   --accent: #eceeee;
   --accent-foreground: #0c1011;
-  --destructive: #b91c1c;
-  --success: oklch(0.52 0.14 155);
+  --destructive: #a81818;
+  --success: oklch(0.44 0.13 155);
   --success-foreground: oklch(0.98 0 0);
   --warning: oklch(0.75 0.15 75);
   --warning-foreground: oklch(0.25 0.05 75);
@@ -91,6 +91,13 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #393939;
   --sidebar-ring: #ff5a5f;
+}
+
+/* Paper stays white even with "Background graphics" on. */
+@media print {
+  :root {
+    --background: #ffffff;
+  }
 }
 
 .dark {
