@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { editSplit, fullSplit, splitError, splitValues } from "@/lib/split";
+import { editSplit, followTotal, splitError, splitValues } from "@/lib/split";
 
 describe("splitValues", () => {
   it("sends nothing when blank, and fills a blank side with 0", () => {
@@ -62,26 +62,26 @@ describe("editSplit", () => {
   });
 });
 
-describe("fullSplit", () => {
-  it("takes both accounts", () => {
-    expect(fullSplit({ free: 295000, cash: 145000, bank: 150000 })).toEqual({
-      cash: "145000",
-      bank: "150000",
+describe("followTotal", () => {
+  it("keeps an all-cash or all-bank split on the new total", () => {
+    expect(followTotal({ cash: "0", bank: "500000.00" }, "5,00,000", "300000.00")).toEqual({
+      cash: "0",
+      bank: "300000.00",
+    });
+    expect(followTotal({ cash: "5,00,000", bank: "" }, "500000", "2,00,000")).toEqual({
+      cash: "2,00,000",
+      bank: "",
     });
   });
 
-  it("puts the free balance on one side when the other has nothing", () => {
-    expect(fullSplit({ free: 230000, cash: 0, bank: 230000 })).toEqual({
-      cash: "0",
-      bank: "230000",
-    });
-    expect(fullSplit({ free: 50000, cash: -50000, bank: 100000 })).toEqual({
-      cash: "0",
-      bank: "50000",
-    });
-    expect(fullSplit({ free: 50000, cash: 100000, bank: -50000 })).toEqual({
-      cash: "50000",
-      bank: "0",
-    });
+  it("leaves an empty, mixed or part-typed split alone", () => {
+    for (const split of [
+      { cash: "", bank: "" },
+      { cash: "1,00,000", bank: "4,00,000" },
+      { cash: "5", bank: "" },
+      { cash: "abc", bank: "5,00,000" },
+    ]) {
+      expect(followTotal(split, "5,00,000", "3,00,000")).toEqual(split);
+    }
   });
 });

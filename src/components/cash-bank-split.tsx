@@ -13,7 +13,7 @@ import { useAction } from "@/components/app/use-action";
 export {
   EMPTY_SPLIT,
   editSplit,
-  fullSplit,
+  followTotal,
   splitError,
   splitFrom,
   splitValues,

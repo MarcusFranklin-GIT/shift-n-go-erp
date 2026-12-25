@@ -73,9 +73,17 @@ export function editSplit(split: Split, total: string): Split {
   return blank(split) ? { cash: total, bank: "0" } : split;
 }
 
-/** The split that uses a whole free balance. */
-export function fullSplit({ free, cash, bank }: { free: number } & Available): Split {
-  if (bank <= 0) return { cash: String(free), bank: "0" };
-  if (cash <= 0) return { cash: "0", bank: String(free) };
-  return { cash: String(cash), bank: String(bank) };
+/**
+ * `split` was entered for `was`; the amount is now `total`. All cash or all bank stays so on
+ * the new amount. Anything else is left as typed, for `splitError` to check.
+ */
+export function followTotal(split: Split, was: string, total: string): Split {
+  const amount = typedPaise(was);
+  const zero = (text: string) => {
+    const value = part(text);
+    return value !== null && toPaise(value) === 0;
+  };
+  if (amount > 0 && typedPaise(split.cash) === amount && zero(split.bank)) return { ...split, cash: total };
+  if (amount > 0 && typedPaise(split.bank) === amount && zero(split.cash)) return { ...split, bank: total };
+  return split;
 }
