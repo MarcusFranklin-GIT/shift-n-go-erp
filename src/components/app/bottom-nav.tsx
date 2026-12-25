@@ -26,12 +26,13 @@ export function BottomNav() {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-sidebar-ring/50",
+                "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-sidebar-ring/50",
                 active
                   ? "font-medium text-sidebar-primary"
                   : "text-sidebar-foreground hover:text-sidebar-accent-foreground",
               )}
             >
+              {active && <span aria-hidden className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-primary" />}
               <Icon size={20} strokeWidth={active ? 2.5 : 2} aria-hidden />
               <span className="max-w-full truncate">{label}</span>
             </Link>

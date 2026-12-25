@@ -47,8 +47,8 @@ export function LoginForm({ notOwner = false }: { notOwner?: boolean }) {
   }
 
   return (
-    <SurfaceCard className="flex w-full max-w-sm flex-col gap-4">
-      <BrandMark variant="light" />
+    <SurfaceCard className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border-t-4 border-t-primary p-6 shadow-2xl">
+      <BrandMark size="lg" className="self-center lg:h-56" />
       {notOwner && (
         <Alert tone="warning" title="This account cannot open the app">
           <p>Only the owner can use it. Sign in with the owner account.</p>

@@ -15,8 +15,8 @@ export function Sidebar({ footer }: SidebarProps) {
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex print:hidden">
-      <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
-        <BrandMark variant="dark" />
+      <div className="flex h-[4.5rem] shrink-0 items-center border-b border-sidebar-border px-4">
+        <BrandMark />
       </div>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
         {navItems.map(({ href, label, icon: Icon }) => {
@@ -29,7 +29,7 @@ export function Sidebar({ footer }: SidebarProps) {
               className={cn(
                 "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring/50",
                 active
-                  ? "border-l-[3px] border-l-sidebar-primary bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                  ? "border-l-[3px] border-l-primary bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                   : "border-l-[3px] border-l-transparent text-sidebar-foreground hover:bg-sidebar-accent/50",
               )}
             >

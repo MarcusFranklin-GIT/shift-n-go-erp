@@ -3,6 +3,7 @@
 **Files:** `src/app/(protected)/cars/[id]/{sale-section,sale-drawer}.tsx`, `src/lib/{sale,sale-shares}.ts`
 
 ## Today
+- Shared card, table, field and drawer look.
 - "Record sale" / "Edit sale" drawer: sale price, buyer, date, live cost and profit/loss, one share per party, investors first. The company share and the investor shares work both ways: the side typed last stays (also when the price or cost changes) and the other is calculated; every figure stays editable. Typing investors gives the company the rest (a blank counts as 0). Typing the company share fills the investors with an equal-share suggestion (typed amounts stay, or scale in proportion when none is blank or they exceed the rest; `fillInvestors`). Editing one investor leaves the other suggestions on screen, but they count as blank the next time the company share is typed; a typed amount that was scaled, and the saved shares of an existing sale, count as typed. A cleared company field stays empty, counts as 0 and says so. A company-only car has a read-only company field; with no company money in the car, every share is typed. "Review" is disabled until the shares pass the preview; shares over the total show an error. Split logic: `src/lib/sale-shares.ts` (whole paise).
 - Edit prefills price, buyer, date, current shares and a bank split. It has an "Entry date" field, filled from the `saleEntryDate` action and refreshed when price, "Sold on" or shares change, until the owner types a date. "Sold on" (record and edit) and "Entry date" allow up to today (IST).
 - "Review" opens a confirm dialog naming price, result, every share, the company return and, on edit, the entry date; saving happens there.
@@ -47,6 +48,7 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-22: MongoDB port step 14: drawer moved to Server Actions. Not checked in a browser.
 - 2026-12-22: MongoDB port step 13: sale edit, changed parties and entry date added to the sale service.
 - 2026-12-24: the sale drawer prefills from the expected price (was listed price), as before (plan ps-owner-payout).
+- 2026-12-24: shared card, table, field and drawer look. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; car sale saved end-to-end at phone size (WebKit); sale edit drawer and confirm opened and closed with Esc, not saved.
 - 2026-12-24: investor returns take a Cash + Bank split (`investor_returns`); returns for every investor in the car. Checked in a browser on a local test database.
 - 2026-12-24: company share is editable and fills the investor shares (W18). Checked in a browser on a local test database.
 - 2026-12-24: suggested investor shares no longer count as typed after another investor is edited (W18k, W18l); hint on a cleared company field.

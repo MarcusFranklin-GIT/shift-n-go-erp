@@ -38,4 +38,7 @@ Business rules come from [`../fix-plan.md`](../fix-plan.md); if a feature file d
 - UI contract: [`../design/`](../design/README.md).
 
 ## Cross-screen known issues
-- Most screens have not been checked in a browser on MongoDB; `e2e/full-flow.spec.ts` covers the main flow only.
+- Checked 2026-12-24 on a production build with a throwaway MongoDB and sample data, at 360px and 1440px in a Chromium-based browser: every page opened with no console errors, overflow or clipped text; wording and figures identical to before; phone touch targets at least 44px; every create/edit/confirm drawer and dialog reachable with the sample data opened, fitted the screen, took keyboard focus and closed with Esc.
+- Saved end-to-end at phone size (WebKit): add investor, investor deposit, investor withdrawal, company capital deposit, add car with investor funding, car expense, car sale, new statement, approve statement.
+- Saved at 1440px: commissions add and delete; park and sell add car and Reserve; office expenses add; receivables/payables add; capital withdraw with its confirm; confidential add (amounts hidden, shown, hidden again after reload); login wrong-password message and Sign out from the sidebar.
+- Opened but not saved: commission edit; park and sell sell, edit and cancel sale; office expenses edit, Mark paid and templates; capital transfer and reverse; investor transfer; car contribution add, edit and remove; sale edit; statement payout; confidential remove; receivable settle, edit and delete. Receivables/payables: all row dialogs opened.

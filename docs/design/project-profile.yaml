@@ -9,8 +9,8 @@ platforms:          RESPONSIVE WEB (mobile-first; installable PWA optional later
 personality:        calm, precise, trustworthy
 density:            COMFORTABLE on phone; slightly more compact tables on laptop (lg and up)
 
-brand_color:        "#dc2626"   # brand red (Tailwind red-600). Editable. 4.8:1 with white text.
-neutral_family:     cool         # slate greys; matches the dark frame
+brand_color:        "#e11f25"   # logo red (--primary). 4.75:1 with white text. Not for body text; see brand-ui-rules.md §4.
+neutral_family:     neutral      # logo near-black, charcoal and silver greys
 status_colors:      success green, warning amber, danger red, info blue; profit shown in success, loss in danger, always with a +/− sign (never colour alone)
 type_family_ui:     Inter        # loaded in src/app/layout.tsx. Editable.
 type_family_alt:    NONE         # Geist Mono only for codes (registration numbers, IDs), not labels
@@ -23,12 +23,12 @@ motion_character:   MINIMAL      # 150–200ms fades/slides for sheets and toast
 icon_set:           lucide-react (already installed; no other icon library)
 icon_grid:          24
 icon_stroke:        2PX
-illustration_style: NONE
+illustration_style: NONE         # the two logos are the only artwork; see brand-ui-rules.md §8
 chart_needs:        CATEGORICAL 2–6 (company vs investors, expense categories) + SEQUENTIAL (monthly profit). Always with a table alternative.
 haptics:            NO           # not applicable (web)
 sound:              NO           # not applicable
 shortcuts:          BASIC        # "/" focuses search, Esc closes sheets, Enter submits forms. No command palette.
-print_export:       PDF (investor statements, owner approves before sending) + CSV (lists and reports)
+print_export:       PDF (investor statements, owner approves before sending; browser print, A4 portrait, tag logo and faint watermark) + CSV (lists and reports)
 sensitive_data:     PII + PAYMENTS  # investor names/phones/balances; confidential profit is owner-only, masked by default, never in investor views or the general dashboard
 onboarding_style:   BLANK-SLATE ONLY  # each empty list explains itself and offers the first action (e.g. "Add your first car"); no tours
 

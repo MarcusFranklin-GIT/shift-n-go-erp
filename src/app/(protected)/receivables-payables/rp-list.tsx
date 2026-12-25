@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -123,8 +124,8 @@ export function RPList({
         }
       />
       <div className="grid grid-cols-2 gap-3">
-        <StatCard label="To receive" value={<Money amount={totalReceivable} />} />
-        <StatCard label="To pay" value={<Money amount={totalPayable} />} />
+        <StatCard icon={ArrowDownLeft} label="To receive" value={<Money amount={totalReceivable} />} />
+        <StatCard icon={ArrowUpRight} label="To pay" value={<Money amount={totalPayable} />} />
       </div>
 
       {table("Receivables", "receivable")}
