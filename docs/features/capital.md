@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/capital/{page,capital-view,capital-forms,categories,loading}.ts*`; `src/server/capital/{service,position,actions,hooks}.ts`
 
 ## Today
-- Stat cards: Total capital, In cars, Free balance, Net value, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return (profit - loss, shown when deposited > 0). Profit, Loss and Net return have a corner badge with the % of deposited (none when deposited is 0).
+- Stat cards: Total capital (double width), In cars, Free balance, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return (profit - loss, shown when deposited > 0). Profit, Loss and Net return have a corner badge with the % of deposited (none when deposited is 0).
 - Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
 - Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
 - Transfer drawer: from (cash or bank), amount, date, note. Now the shared `src/components/cash-bank-transfer.tsx`, also used for investor transfers; company capital is never logged for investor money.
@@ -41,7 +41,7 @@ Investor money is never logged.
 Each row's Cash and Bank parts are set when the row is written. Changing an amount needs the split retyped or "All cash".
 
 ## Rules (examples C1-C10, B1-B12 and CP1-CP9 in `docs/worked-examples.md`)
-- Position: free balance = cash + bank; total capital = net value = free + in cars (company contributions and expenses on unsold cars).
+- Position: free balance = cash + bank; total capital = free + in cars (company contributions and expenses on unsold cars).
 - Position: deposited, withdrawn, profit and loss are signed sums, a reversal counting under the category it corrects. Profit = company profit shares + commission + Park & Sell; loss = company loss shares + office expenses. Receivables and payables are neither.
 - Free balance = sum of the log + active confidential profits; its Cash and Bank balances include confidential profit too, never as a separate figure. It never goes below 0: deposits aside, any write that would do that is blocked with "Not enough company capital: available X, this needs Y."
 - The owner accepts (2026-12-24) that confidential profit can be worked out here by subtracting deposits, withdrawals and net return from the total. No card, line or label shows that gap.
@@ -78,3 +78,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Figures, badges and layout checked in a browser on MongoDB (360 px and laptop).
 - 2026-12-24: Transfer drawer moved to the shared component; investor money stays out of the log. Not yet checked in a browser.
 - 2026-12-24: source links dark with red underline, 44px on phone. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; company capital deposit saved end-to-end at phone size (WebKit); withdraw saved with its confirm at 1440px; transfer and reverse drawers opened and closed with Esc, not saved.
+- 2026-12-25: "Net value" card removed: it always equalled total capital (plan remove-net-value). Checked in a browser on a local test database.

@@ -101,14 +101,17 @@ export function CapitalView({
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total capital" value={position ? <Money amount={position.total_capital} /> : "—"} />
+        <StatCard
+          label="Total capital"
+          value={position ? <Money amount={position.total_capital} /> : "—"}
+          className="col-span-2"
+        />
         <StatCard label="In cars" value={position ? <Money amount={position.in_cars} /> : "—"} />
         <StatCard
           label="Free balance"
           tone={position && position.free_balance < 0 ? "warning" : undefined}
           value={position ? <Money amount={position.free_balance} /> : "—"}
         />
-        <StatCard label="Net value" value={position ? <Money amount={position.net_value} /> : "—"} />
         <StatCard label="Deposited" value={position ? <Money amount={position.deposited} /> : "—"} />
         <StatCard label="Withdrawn" value={position ? <Money amount={position.withdrawn} /> : "—"} />
         <StatCard

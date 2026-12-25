@@ -143,11 +143,11 @@ export function InvestorsList({
             cell: (row) => <Money amount={row.in_cars} />,
           },
           {
-            key: "net",
-            header: "Net value",
+            key: "total",
+            header: "Total capital",
             align: "right",
             mobile: "value",
-            cell: (row) => <Money amount={row.net_value} />,
+            cell: (row) => <Money amount={row.total_capital} />,
           },
         ]}
       />

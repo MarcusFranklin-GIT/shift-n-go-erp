@@ -67,7 +67,7 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
   - **Total capital** = deposits − withdrawals + profit shares − loss shares.
   - **Amount in cars** = this investor's contributions + car expenses they paid, on cars that are **not sold**.
   - **Free balance** = total capital − amount in cars.
-  - **Net value** = free balance + amount in cars (equals total capital).
+  - **Net value** = free balance + amount in cars (equals total capital). Not shown since 2026-12-25 (owner's decision): screens show only total capital.
 - **Free balance may go negative** for a while (a loss on one car while money is still in another car). The app shows a warning; that investor cannot invest or withdraw until it is back above zero. A later profit can fix it.
 - **Total capital must never go negative.** Any action that would make it negative is **BLOCKED** with a clear warning (see example W6).
 - **Withdraw** only up to the free balance. A payout happens only when the investor asks and the owner records it. Otherwise money stays in the account (reinvest is the default; there is no separate "reinvest" step).
