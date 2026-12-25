@@ -132,11 +132,12 @@ function ContributionDrawer({
   // Only a new entry is checked here: an edit already holds part of the investor's money.
   const available = editing ? undefined : investors.find((inv) => inv.party_id === partyId);
   const amountMessage = amountError(amount);
+  const splitMessage = splitError(split, amount, available);
 
   async function submit() {
     setSubmitted(true);
     if (amountMessage || (!editing && !date)) return;
-    if (splitError(split, amount, available)) return;
+    if (splitMessage) return;
     // On an edit, an emptied split means all cash, not "keep the stored one".
     const money = splitValues(editing ? editSplit(split, amount) : split);
     await run(() =>
@@ -154,7 +155,8 @@ function ContributionDrawer({
       description={editing ? `${names.get(editing.party_id)}, ${formatDate(editing.date)}` : undefined}
       submitLabel={editing ? "Save changes" : "Save contribution"}
       pending={pending}
-      error={error}
+      // The split is often scrolled out of view, so its error is also shown by the button.
+      error={(submitted && !amountMessage ? splitMessage : null) ?? error}
       onSubmit={submit}
     >
       {!editing && (
