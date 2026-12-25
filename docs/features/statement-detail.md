@@ -30,4 +30,4 @@ MongoDB `statementPage`. Read through `ownerRead`; Approve calls the `approveSta
 - 2026-12-22: statement service ported to MongoDB (step 12); `statement_lines.line_no` added.
 - 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.
 - 2026-12-24: transfer rows left out of draft and approved lines. Not yet checked in a browser.
-- 2026-12-25: holding charge return lines, with the car number. Not yet checked in a browser.
+- 2026-12-25: holding charge return lines, with the car number. Checked in a browser on a throwaway test database.

@@ -50,4 +50,4 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-24: investor returns take a Cash + Bank split (`investor_returns`); returns for every investor in the car. Checked in a browser on a local test database.
 - 2026-12-24: company share is editable and fills the investor shares (W18). Not yet checked in a browser.
 - 2026-12-24: suggested investor shares no longer count as typed after another investor is edited (W18k, W18l); hint on a cleared company field.
-- 2026-12-25: a holding charge stays in the cost; its return is capital and does not change the sale. Not yet checked in a browser.
+- 2026-12-25: a holding charge stays in the cost; its return is capital and does not change the sale. Checked in a browser on a throwaway test database.

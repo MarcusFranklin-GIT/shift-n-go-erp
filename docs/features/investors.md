@@ -26,4 +26,4 @@ MongoDB via `src/server/investors`: `positions` and `totals` (summary cards; pag
 - 2026-12-24: merged into the MongoDB version: `totals` in the investor service.
 - 2026-12-24: card amounts shrink with the card, so lakh and crore figures no longer spill over on a phone. Checked in a browser on MongoDB.
 - 2026-12-24: Cash available and Bank available columns; split on the initial investment. Checked in a browser on a local test database.
-- 2026-12-25: total capital includes holding charges returned. Not yet checked in a browser.
+- 2026-12-25: total capital includes holding charges returned. Checked in a browser on a throwaway test database.

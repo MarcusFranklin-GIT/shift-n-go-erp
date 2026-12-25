@@ -26,4 +26,4 @@ MongoDB `src/server/statements/service.ts`: `listPage` (`statements`, investor p
 - 2026-12-22: statement service ported to MongoDB (step 12).
 - 2026-12-22: screen switched to MongoDB (owner read and actions); same look and wording. Not checked in a browser.
 - 2026-12-24: payout drawer takes a Cash + Bank split; transfers left out of statements. Not yet checked in a browser.
-- 2026-12-25: holding charge returns count in the closing balance; draft and approved closings match. Not yet checked in a browser.
+- 2026-12-25: holding charge returns count in the closing balance; draft and approved closings match. Checked in a browser on a throwaway test database.
