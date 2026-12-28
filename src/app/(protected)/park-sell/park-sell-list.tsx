@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ParkingCircle } from "lucide-react";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -70,7 +71,7 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
           </Button>
         }
       />
-      <StatCard label="Income from sold cars" value={<Money amount={totalIncome} />} />
+      <StatCard icon={ParkingCircle} label="Income from sold cars" value={<Money amount={totalIncome} />} />
       {status.error && <Alert tone="danger">{status.error}</Alert>}
 
       <DataTable

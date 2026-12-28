@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/commissions/{page,commissions-list}.tsx`, `src/server/commissions/{service,actions}.ts`
 
 ## Today
-Total, list (cards on phone, table at lg+) of date, type, description, amount. Add and edit in a drawer; delete behind a confirm. Types: car deal buyer, car deal seller, loan.
+Tile icon. Total, list (cards on phone, table at lg+) of date, type, description, amount. Add and edit in a drawer; delete behind a confirm. Types: car deal buyer, car deal seller, loan.
 
 ## Data
 MongoDB `commissions` (amounts in int64 paise). Read by `commissions.list` (live rows, latest received first, and their total). Written by the `createCommission`, `updateCommission` and `deleteCommission` actions (delete sets `deleted_at`), through the write gateway, which keeps the capital log in step.
@@ -24,3 +24,4 @@ Company only, recorded when received, no investor split.
 - 2026-12-15: Cash + Bank split on add and edit.
 - 2026-12-22: moved from Supabase to MongoDB; same behaviour.
 - 2026-12-22: fixed (MongoDB port): an edit that sent no split turned the row all cash.
+- 2026-12-24: tile icon. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; add and delete saved at 1440px; edit drawer and confirms opened and closed with Esc, edit not saved.

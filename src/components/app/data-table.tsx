@@ -106,7 +106,7 @@ export function DataTable<T>({
         ))}
       </ul>
 
-      <div className="hidden rounded-xl border bg-card shadow-sm lg:block">
+      <div className="hidden overflow-hidden rounded-xl border bg-card shadow-sm lg:block print:overflow-visible">
         <Table aria-label={label}>
           <TableHeader>
             <TableRow>
@@ -152,7 +152,8 @@ export function DataTable<T>({
                 ))}
                 {rowActions && (
                   <TableCell className="px-3">
-                    <div className="flex justify-end gap-2">{rowActions(row)}</div>
+                    {/* Wraps only when the table is short of width. */}
+                    <div className="flex flex-wrap justify-end gap-2">{rowActions(row)}</div>
                   </TableCell>
                 )}
               </TableRow>

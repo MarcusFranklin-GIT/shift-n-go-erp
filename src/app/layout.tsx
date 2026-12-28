@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -15,6 +15,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Shift N GO ERP",
   description: "Owner-only ERP for a used-car business",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0c1011",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -7,6 +7,8 @@ import { formatDate } from "@/lib/format";
 import { ledgerLabel } from "@/lib/ledger";
 import { fromPaise, toPaise } from "@/lib/paise";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "@/components/app/brand-mark";
+import { BrandWatermark } from "@/components/app/brand-watermark";
 import { DataTable } from "@/components/app/data-table";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
@@ -61,12 +63,17 @@ export function StatementDetail({
         }
       />
 
-      <SurfaceCard className="flex flex-col gap-4 print:border-none print:p-0">
+      {/* Nothing inside has its own background, so the watermark shows through. */}
+      <SurfaceCard className="relative isolate flex flex-col gap-4 print:isolation-auto print:border-none print:bg-transparent print:p-0">
+        <BrandWatermark />
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-semibold">Investor statement</h2>
-            <p className="font-medium">{party.name}</p>
-            {party.phone && <p className="text-sm text-muted-foreground">{party.phone}</p>}
+          <div className="flex items-start gap-3">
+            <BrandMark size="lg" className="h-auto w-20" />
+            <div>
+              <h2 className="text-lg font-semibold">Investor statement</h2>
+              <p className="font-medium">{party.name}</p>
+              {party.phone && <p className="text-sm text-muted-foreground">{party.phone}</p>}
+            </div>
           </div>
           <div className="flex flex-col items-end gap-1 text-sm">
             <StatementStatus status={statement.status} />
@@ -82,14 +89,23 @@ export function StatementDetail({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <StatCard label="Opening balance" value={<Money amount={opening} />} />
-          <StatCard label="Closing balance" value={<Money amount={closing} />} />
+          <StatCard
+            label="Opening balance"
+            value={<Money amount={opening} />}
+            className="bg-transparent"
+          />
+          <StatCard
+            label="Closing balance"
+            value={<Money amount={closing} />}
+            className="bg-transparent"
+          />
         </div>
 
         <DataTable
           label="Transactions"
           // Paper is narrower than `lg`, so force the table when printing.
-          className="print:[&>div]:block print:[&>ul]:hidden"
+          // The first `bg-transparent` is for the empty state, which takes this class itself.
+          className="bg-transparent [&_li>div]:bg-transparent [&_thead]:bg-transparent [&>div]:bg-transparent print:[&_tr]:break-inside-avoid print:[&>div]:block print:[&>ul]:hidden"
           rows={running}
           getRowKey={(row) => row.id}
           emptyMessage="No transactions in this period."

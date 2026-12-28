@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/park-sell/{page,park-sell-list}.tsx`, `src/server/park-sell/{service,actions}.ts`
 
 ## Today
-Income total, list (cards on phone, table at lg+): owner, phone, agreed price, expected price, status, sold price, paid to owner, our share. Add/edit in a drawer; both prices are optional. Reserve, Unreserve, Mark unavailable, Relist directly; Sell (drawer, then a confirm naming sold price, owner's money, our share and the split) and Cancel sale (confirm). The sale drawer takes sold price, owner's money and our share; typing one of the last two fills the other. The agreed price shows as a hint only.
+Income total, list (cards on phone, table at lg+): owner, phone, agreed price, expected price, status, sold price, paid to owner, our share. Add/edit in a drawer; both prices are optional. Reserve, Unreserve, Mark unavailable, Relist directly; Sell (drawer, then a confirm naming sold price, owner's money, our share and the split) and Cancel sale (confirm). The sale drawer takes sold price, owner's money and our share; typing one of the last two fills the other. The agreed price shows as a hint only. Tile icon. Row buttons wrap, so Edit stays inside the table at 1440px.
 
 ## Data
 MongoDB `ps_cars`. Fields: `owner_price` (agreed, optional, information only), `expected_price` (optional), `final_price` (sold), `owner_paid` (owner's money, set only by a sale). Our share is `final_price - owner_paid`, never stored. Page: `list` and `income` through `ownerRead`. Writes: `savePsCar`, `setPsCarStatus`, `recordPsSale`, `cancelPsSale` (owner actions, one transaction each, through the write gateway).
@@ -36,4 +36,5 @@ Conversion: `pnpm db:convert-prices` (script `scripts/db/convert-prices.ts`, mod
 - 2026-12-15: merged with the company capital change.
 - 2026-12-15: Cash + Bank split on sale.
 - 2026-12-22: moved to MongoDB; sale and reversal dates are India time (was UTC).
+- 2026-12-24: tile icon; row buttons wrap so Edit no longer spills outside the table at 1440px. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; add car and Reserve saved at 1440px; sell drawer and confirm, cancel-sale confirm and edit drawer opened and closed with Esc, not saved.
 - 2026-12-24: owner's money and our share on sale (plan ps-owner-payout); income = sold price - owner's money, never a loss; expected price and agreed price optional; `pnpm db:convert-prices` added.

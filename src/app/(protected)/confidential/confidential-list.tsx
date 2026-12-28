@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -66,7 +66,7 @@ export function ConfidentialList({
           </>
         }
       />
-      <StatCard label="Total" value={amount(total)} />
+      <StatCard icon={Lock} label="Total" value={amount(total)} />
 
       <DataTable
         label="Confidential earnings"

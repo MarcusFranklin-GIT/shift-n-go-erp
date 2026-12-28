@@ -20,7 +20,7 @@ interface ListCardProps {
 }
 
 const clickable =
-  "w-full rounded-xl text-left transition-[color,border-color,box-shadow] outline-none hover:border-primary hover:shadow-md focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
+  "w-full rounded-xl text-left transition-[color,background-color,border-color,box-shadow] outline-none active:bg-muted hover:border-primary hover:shadow-md focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
 
 export function ListCard({
   title,
@@ -37,13 +37,13 @@ export function ListCard({
   const body = (
     <span className="flex min-h-11 items-start justify-between gap-3 p-4">
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-sm font-medium break-words">{title}</span>
+        <span className="text-sm font-semibold break-words">{title}</span>
         {subtitle && <span className="text-sm text-muted-foreground">{subtitle}</span>}
         {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
       </span>
       {(value || badge) && (
         <span className="flex shrink-0 flex-col items-end gap-1">
-          {value && <span className="text-sm font-semibold tabular-nums">{value}</span>}
+          {value && <span className="text-sm font-bold tabular-nums">{value}</span>}
           {badge}
         </span>
       )}

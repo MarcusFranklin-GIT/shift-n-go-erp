@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftRight, Car, ParkingCircle, Receipt, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Alert } from "@/components/app/alert";
 import { Drawer } from "@/components/app/drawer";
@@ -50,6 +51,7 @@ export function DashboardView({
       )}
 
       <StatCard
+        variant="hero"
         href="/capital"
         label="Company free balance"
         value={capital === null ? "—" : <Money amount={capital.total} />}
@@ -74,6 +76,7 @@ export function DashboardView({
         <StatCard
           href="/cars"
           label="Cars in stock"
+          icon={Car}
           value={`${s.cars_available} available`}
           sub={
             <>
@@ -81,23 +84,25 @@ export function DashboardView({
             </>
           }
         />
-        <StatCard href="/cars" label="Sold this month" value={s.sold_this_month} sub={`${s.cars_sold} sold in total`} />
+        <StatCard href="/cars" label="Sold this month" icon={Car} value={s.sold_this_month} sub={`${s.cars_sold} sold in total`} />
         <StatCard
           href="/park-sell"
           label="Park & sell income"
+          icon={ParkingCircle}
           value={money(s.ps_income)}
           sub={`${s.ps_available} available · ${s.ps_sold} sold`}
         />
-        <StatCard href="/commissions" label="Commissions" value={money(s.commissions_total)} />
+        <StatCard href="/commissions" label="Commissions" icon={Wallet} value={money(s.commissions_total)} />
         <StatCard
           href="/expenses"
           label="Expenses unpaid"
+          icon={Receipt}
           value={money(s.expenses_unpaid)}
           tone={Number(s.expenses_unpaid) > 0 ? "warning" : "neutral"}
         />
-        <StatCard href="/expenses" label="Expenses paid" value={money(s.expenses_paid)} />
-        <StatCard href="/receivables-payables" label="To receive" value={money(s.receivables)} />
-        <StatCard href="/receivables-payables" label="To pay" value={money(s.payables)} />
+        <StatCard href="/expenses" label="Expenses paid" icon={Receipt} value={money(s.expenses_paid)} />
+        <StatCard href="/receivables-payables" label="To receive" icon={ArrowLeftRight} value={money(s.receivables)} />
+        <StatCard href="/receivables-payables" label="To pay" icon={ArrowLeftRight} value={money(s.payables)} />
       </div>
 
       {dueExpenses.length > 0 && (

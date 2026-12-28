@@ -14,7 +14,12 @@ export default function MorePage() {
               href={href}
               title={
                 <span className="flex items-center gap-3">
-                  <Icon size={18} aria-hidden className="text-muted-foreground" />
+                  <span
+                    aria-hidden="true"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar text-sidebar-primary"
+                  >
+                    <Icon size={16} />
+                  </span>
                   {label}
                 </span>
               }

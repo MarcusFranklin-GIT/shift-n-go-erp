@@ -89,14 +89,17 @@ export function InvestorDetail({
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total capital" value={<Money amount={position.total_capital} />} />
+        <StatCard
+          label="Total capital"
+          value={<Money amount={position.total_capital} />}
+          className="col-span-2"
+        />
         <StatCard label="In cars" value={<Money amount={position.in_cars} />} />
         <StatCard
           label="Free balance"
           tone={free < 0 ? "warning" : undefined}
           value={<Money amount={free} />}
         />
-        <StatCard label="Net value" value={<Money amount={position.net_value} />} />
         <StatCard
           label="Cash available"
           tone={cash < 0 ? "warning" : undefined}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { CircleCheck, Clock } from "lucide-react";
 import { Alert } from "@/components/app/alert";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
@@ -108,8 +109,8 @@ export function ExpensesList({
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <StatCard label="Unpaid" value={<Money amount={totalUnpaid} />} />
-        <StatCard label="Paid" value={<Money amount={totalPaid} />} />
+        <StatCard icon={Clock} label="Unpaid" value={<Money amount={totalUnpaid} />} />
+        <StatCard icon={CircleCheck} label="Paid" value={<Money amount={totalPaid} />} />
       </div>
 
       {table("Unpaid", false)}

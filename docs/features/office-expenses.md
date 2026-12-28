@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/expenses/{page,expenses-list,expense-form,template-manager}.tsx`, `src/server/office-expenses/{service,actions}.ts`
 
 ## Today
-Unpaid and paid totals, unpaid and paid lists (cards on phone), overdue highlighted. Add and edit in a drawer; Mark paid and Mark unpaid behind a confirm. "Monthly templates" drawer: add, edit, enable, disable, delete (confirm). Picking a template in Add expense is blocked if that month already has its row.
+Tile icon. Unpaid and paid totals, unpaid and paid lists (cards on phone), overdue highlighted. Add and edit in a drawer; Mark paid and Mark unpaid behind a confirm. "Monthly templates" drawer: add, edit, enable, disable, delete (confirm). Picking a template in Add expense is blocked if that month already has its row.
 
 ## Data
 MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRead` (`list`, which also adds up the unpaid and paid totals); writes through owner server actions (zod, typed rupee text) and the write gateway, which keeps the capital log and audit. Template delete sets `deleted_at` and `active: false`. Monthly rows come from `generateDue()`, called by this screen and by [Home](home.md).
@@ -27,3 +27,4 @@ MongoDB `office_expenses`, `office_expense_templates`. Reads go through `ownerRe
 - 2026-12-15: Cash + Bank split on Mark paid and paid-row edit.
 - 2026-12-22: moved from Supabase to MongoDB (port step 16); reminders use India time and can no longer be created twice.
 - 2026-12-22: fixed (MongoDB port): an edit that sent no split turned the row all cash.
+- 2026-12-24: tile icon. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; add saved at 1440px; edit drawer, template manager, Mark paid and Mark unpaid opened and closed with Esc, not saved.
