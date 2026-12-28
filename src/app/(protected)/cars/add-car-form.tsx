@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import type { InvestorFreeBalance } from "@/lib/types";
 import { formatINR } from "@/lib/format";
-import { amountError, formatPaise, fromPaise, rupeesToText, toPaise, typedPaise } from "@/lib/paise";
+import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
 import { regNoError } from "@/lib/reg-no";
 import { createCar } from "@/server/cars/actions";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   CashBankSplit,
   EMPTY_SPLIT,
-  fullSplit,
+  followTotal,
   splitError,
   splitValues,
   type Split,
@@ -37,6 +37,8 @@ interface InvestorRow {
   partyId: string;
   amount: string;
   split: Split;
+  /** The amount the split was entered for. */
+  splitFor: string;
 }
 
 /** The one add-car form: a drawer on the cars list, a plain page at /cars/new. */
@@ -59,7 +61,7 @@ export function AddCarForm({
   const [rows, setRows] = useState<InvestorRow[]>([]);
   // null = follow the remainder.
   const [companyTyped, setCompanyTyped] = useState<string | null>(null);
-  const [companySplit, setCompanySplit] = useState(EMPTY_SPLIT);
+  const [companyEntry, setCompanyEntry] = useState({ split: EMPTY_SPLIT, splitFor: "" });
   const [submitted, setSubmitted] = useState(false);
   // Stays true while navigating to the new car, so it cannot be created twice.
   const [created, setCreated] = useState(false);
@@ -71,6 +73,17 @@ export function AddCarForm({
     companyTyped ?? (price - invested > 0 ? fromPaise(price - invested) : "");
   const funded = invested + typedPaise(companyAmount);
   const remaining = price - funded;
+  // The amounts move as investors are added, so an all-cash or all-bank split moves with them.
+  const companySplit = followTotal(companyEntry.split, companyEntry.splitFor, companyAmount);
+  const splitOf = (row: InvestorRow) => followTotal(row.split, row.splitFor, row.amount);
+  /** An investor cannot put in more than the other investors leave of the price. */
+  function overPrice(row: InvestorRow): string | undefined {
+    const amount = typedPaise(row.amount);
+    const most = Math.max(0, price - (invested - amount));
+    return price > 0 && amount > most
+      ? `At most ${formatPaise(most)}: that is what is left of the purchase price`
+      : undefined;
+  }
 
   const used = new Set(rows.map((row) => row.partyId));
   const unused = investors.filter((inv) => !used.has(inv.party_id));
@@ -101,7 +114,7 @@ export function AddCarForm({
     ...rows.map((row, index) => ({
       name: `Investor ${index + 1}`,
       amount: row.amount,
-      error: splitError(row.split, row.amount, investorOf(row.partyId)),
+      error: splitError(splitOf(row), row.amount, investorOf(row.partyId)),
     })),
   ]
     .filter((row) => typedPaise(row.amount) > 0 && row.error)
@@ -118,7 +131,10 @@ export function AddCarForm({
   async function submit() {
     setSubmitted(true);
     if (!valid || created) return;
-    const funding = [{ partyId: company.id, amount: companyAmount, split: companySplit }, ...rows]
+    const funding = [
+      { partyId: company.id, amount: companyAmount, split: companySplit },
+      ...rows.map((row) => ({ ...row, split: splitOf(row) })),
+    ]
       .filter((row) => typedPaise(row.amount) > 0)
       .map((row) => {
         const { cash, bank } = splitValues(row.split);
@@ -236,7 +252,7 @@ export function AddCarForm({
             legend="Company cash and bank split"
             total={companyAmount}
             value={companySplit}
-            onChange={setCompanySplit}
+            onChange={(split) => setCompanyEntry({ split, splitFor: companyAmount })}
           />
         )}
 
@@ -256,48 +272,18 @@ export function AddCarForm({
             <MoneyField
               label={`Investor ${index + 1} amount`}
               value={row.amount}
-              error={show(amountError(row.amount, false))}
+              error={overPrice(row) ?? show(amountError(row.amount, false))}
               onChange={(e) => updateRow(row.key, { amount: e.target.value })}
             />
-            {(() => {
-              const inv = investorOf(row.partyId);
-              const noBalance = !inv || inv.free_balance <= 0;
-              const full = inv ? rupeesToText(inv.free_balance) : "";
-              const alreadyFull =
-                !noBalance &&
-                typedPaise(row.amount) === toPaise(full) &&
-                !splitError(row.split, row.amount, inv);
-              return (
-                <>
-                  {typedPaise(row.amount) > 0 && (
-                    <CashBankSplit
-                      legend={`Investor ${index + 1} cash and bank split`}
-                      total={row.amount}
-                      available={inv}
-                      value={row.split}
-                      onChange={(split) => updateRow(row.key, { split })}
-                    />
-                  )}
-                  {!alreadyFull && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11"
-                      disabled={noBalance}
-                      onClick={() =>
-                        inv &&
-                        updateRow(row.key, {
-                          amount: full,
-                          split: fullSplit({ ...inv, free: inv.free_balance }),
-                        })
-                      }
-                    >
-                      Use full balance
-                    </Button>
-                  )}
-                </>
-              );
-            })()}
+            {typedPaise(row.amount) > 0 && (
+              <CashBankSplit
+                legend={`Investor ${index + 1} cash and bank split`}
+                total={row.amount}
+                available={investorOf(row.partyId)}
+                value={splitOf(row)}
+                onChange={(split) => updateRow(row.key, { split, splitFor: row.amount })}
+              />
+            )}
             <Button
               type="button"
               variant="outline"
@@ -323,6 +309,7 @@ export function AddCarForm({
                   partyId: unused[0].party_id,
                   amount: "",
                   split: EMPTY_SPLIT,
+                  splitFor: "",
                 },
               ])
             }

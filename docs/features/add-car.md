@@ -23,7 +23,8 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - The company amount lowers [company capital](capital.md); the car is not created if there is not enough, and the message shows by the submit button.
 - The holding charge waits on Receivables and payables until the car is sold. It is not a funding row.
 - The company row and each investor row have a Cash + Bank split (empty = all cash). An investor's cash or bank cannot go below 0 while free balance is 0 or more, so an existing investor (cash 0 until moved with Transfer) must type bank or move money first.
-- Each investor row has a "Use full balance" button that fills their entire free balance and its Cash + Bank split; hidden when the typed amount already equals the balance (commas allowed), disabled when the balance is zero or negative.
+- An investor cannot put in more than the other investors leave of the purchase price: the field says the most it can be, and nothing is saved.
+- An all-cash or all-bank split follows its amount when that changes, for example when the company amount drops as an investor is added. A mixed split stays as typed and must be corrected.
 
 ## Known issues
 - An investor row can be typed above that investor's free balance; only the server check reports it.
@@ -49,3 +50,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-24: shared card, field and drawer look. Checked (production build, sample data, 360px and 1440px): page and drawer opened with no console errors, overflow or clipped text; Add car drawer opened, fitted the screen, took focus and closed with Esc; add car with investor funding saved end-to-end at phone size (WebKit).
 - 2026-12-24: registration number cleaned to capitals and digits and format checked. Checked in a browser on a local test database.
 - 2026-12-24: a Cash and Bank split error is also shown by the save button, naming who it is for (it could be scrolled out of view). Investor split, its checks and this message checked in a browser on a local test database.
+- 2026-12-25: "Use full balance" removed and investor amounts limited to the purchase price; an all-cash or all-bank split now follows its amount (the company bank field kept the full price after an investor was added). Checked in a browser on a local test database.
