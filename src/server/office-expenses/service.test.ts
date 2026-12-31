@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } fro
 import * as capital from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { testDb } from "../test/db";
+import { goodRows } from "../test/rows";
 import * as actions from "./actions";
 import * as expenses from "./service";
 
@@ -163,6 +164,77 @@ describe("expense money", () => {
   });
 });
 
+describe("paid to and description", () => {
+  const base = { name: "Shed repair", amount: "500", due_on: "2025-06-05" };
+  const filled = { paid_to: "Ravi", description: "Roof sheets" };
+  const none = { paid_to: null, description: null };
+  const make = async (extra: { paid_to?: string; description?: string } = {}) => {
+    const made = await actions.createExpense({ ...base, ...extra });
+    expect(made.error).toBeNull();
+    return made.data!;
+  };
+  const save = async (id: string, extra: { paid_to?: string | null; description?: string | null }) =>
+    expect((await actions.updateExpense({ ...base, id, ...extra })).error).toBeNull();
+
+  it("are trimmed, and blank is stored as null", async () => {
+    await make({ paid_to: " Ravi ", description: "  " });
+    expect((await rows())[0]).toMatchObject({ paid_to: "Ravi", description: null });
+  });
+
+  it("read back as null when not sent", async () => {
+    await make();
+    expect((await rows())[0]).toMatchObject(none);
+  });
+
+  it("are kept by an edit that sends neither, and cleared by null or blank", async () => {
+    const id = await make(filled);
+    await save(id, {});
+    expect((await rows())[0]).toMatchObject(filled);
+    await save(id, { paid_to: null, description: "  " });
+    expect((await rows())[0]).toMatchObject(none);
+  });
+
+  it("changing the text of a paid row moves no money and keeps the log", async () => {
+    await fund(9_00_000, { cash: r(5_80_000), bank: r(3_20_000) });
+    const id = await make(filled);
+    await pay(id, r(100), r(400));
+    const accountsBefore = await accounts();
+    const logBefore = await capital.log({ db }, { limit: 10 });
+
+    const text = { paid_to: "Meena", description: "Labour" };
+    const change = { ...base, id, name: "Yard repair", ...text };
+    expect((await actions.updateExpense(change)).error).toBeNull();
+
+    expect((await rows())[0]).toMatchObject({
+      name: "Yard repair",
+      ...text,
+      cash_amount: 100,
+      bank_amount: 400,
+    });
+    expect(await accounts()).toEqual(accountsBefore);
+    expect(await capital.log({ db }, { limit: 10 })).toEqual(logBefore);
+  });
+
+  it("an old row without them reads as null and can be edited and paid", async () => {
+    await fund(1_00_000);
+    const row = goodRows.office_expenses();
+    const id = row._id as string;
+    await db.collection<{ _id: string }>("office_expenses").insertOne({ ...row, _id: id });
+    expect((await rows())[0]).toMatchObject(none);
+
+    await edit(id, 500);
+    await pay(id);
+    await tx((t) => expenses.markUnpaid(t, id));
+    expect((await rows())[0]).toMatchObject({ amount: 500, paid: false, ...none });
+  });
+
+  it("are null on a reminder from a template", async () => {
+    await tx((t) => expenses.createTemplate(t, { name: "Rent", amount: r(1_000), day_of_month: 5 }));
+    expect(await generate()).toBe(1);
+    expect((await rows())[0]).toMatchObject(none);
+  });
+});
+
 describe("monthly reminders", () => {
   const template = (name: string, day_of_month: number) =>
     tx((t) => expenses.createTemplate(t, { name, amount: r(1_000), day_of_month }));
@@ -246,7 +318,7 @@ describe("expense actions", () => {
     expect((await rows())[0]).toMatchObject({ name: "Rent", amount: 27_000, paid: false });
 
     expect((await actions.createExpense({ ...change, name: " " })).error?.message).toBe(
-      "Enter a name."
+      "Enter the purpose."
     );
     expect((await actions.createExpense({ ...change, amount: "0" })).error?.message).toBe(
       "Enter an amount above zero, for example 4,00,000."

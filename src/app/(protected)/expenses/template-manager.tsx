@@ -114,7 +114,7 @@ function TemplateForm({ item, onDone }: { item: OfficeExpenseTemplate | null; on
     const dayOfMonth = /^\d{1,2}$/.test(day.trim()) ? Number(day) : 0;
     const validDay = dayOfMonth >= 1 && dayOfMonth <= 31;
     setErrors({
-      name: trimmed ? undefined : "Enter a name.",
+      name: trimmed ? undefined : "Enter the purpose.",
       amount: value ? undefined : AMOUNT_ERROR,
       day: validDay ? undefined : "Enter a day from 1 to 31.",
     });
@@ -127,7 +127,7 @@ function TemplateForm({ item, onDone }: { item: OfficeExpenseTemplate | null; on
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && <Alert tone="danger">{error}</Alert>}
-      <TextField label="Name" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} required />
+      <TextField label="Purpose" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} required />
       <MoneyField
         label="Amount"
         value={amount}

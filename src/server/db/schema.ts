@@ -543,7 +543,8 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...split,
         ...stamps,
       },
-      { checks: [splitCheck] }
+      // Optional, so expenses saved without them can still be updated.
+      { optional: { paid_to: textOrNull, description: textOrNull }, checks: [splitCheck] }
     ),
     indexes: [index({ template_id: 1, due_on: 1 })],
   },

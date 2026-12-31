@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Alert } from "@/components/app/alert";
 import { FormActions } from "@/components/app/form-actions";
-import { DateField, MoneyField, TextField } from "@/components/app/form-field";
+import { DateField, MoneyField, TextAreaField, TextField } from "@/components/app/form-field";
 import { SelectField } from "@/components/app/select-field";
 import { useAction } from "@/components/app/use-action";
 import { splitError, CashBankSplit, splitFrom, splitValues } from "@/components/cash-bank-split";
@@ -27,6 +27,8 @@ export function ExpenseForm({
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
   const [dueOn, setDueOn] = useState(item?.due_on ?? todayIST());
+  const [paidTo, setPaidTo] = useState(item?.paid_to ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
   const [templateId, setTemplateId] = useState("none");
   const [split, setSplit] = useState(splitFrom(item?.cash_amount, item?.bank_amount));
   const [errors, setErrors] = useState<{ name?: string; amount?: string; template?: string }>({});
@@ -50,14 +52,20 @@ export function ExpenseForm({
       templateId !== "none" &&
       expenses.some((x) => x.template_id === templateId && x.due_on.slice(0, 7) === dueOn.slice(0, 7));
     setErrors({
-      name: trimmed ? undefined : "Enter a name.",
+      name: trimmed ? undefined : "Enter the purpose.",
       amount: value ? undefined : AMOUNT_ERROR,
       template: taken ? "This template already has an expense in that month. Edit that one instead." : undefined,
     });
     if (!value || !trimmed || taken) return;
     if (item?.paid && splitError(split, amount)) return;
 
-    const row = { name: trimmed, amount: value, due_on: dueOn };
+    const row = {
+      name: trimmed,
+      amount: value,
+      due_on: dueOn,
+      paid_to: paidTo.trim() || null,
+      description: description.trim() || null,
+    };
     await run(() =>
       item
         ? updateExpense({ ...row, id: item.id, ...(item.paid && splitValues(split)) })
@@ -80,7 +88,7 @@ export function ExpenseForm({
           onValueChange={applyTemplate}
         />
       )}
-      <TextField label="Name" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} required />
+      <TextField label="Purpose" value={name} error={errors.name} onChange={(e) => setName(e.target.value)} required />
       <MoneyField
         label="Amount"
         value={amount}
@@ -90,6 +98,12 @@ export function ExpenseForm({
       />
       {item?.paid && <CashBankSplit total={amount} value={split} onChange={setSplit} />}
       <DateField label="Due on" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
+      <TextField label="Paid to (optional)" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
+      <TextAreaField
+        label="Description (optional)"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
       <FormActions submitLabel={item ? "Save changes" : "Add expense"} pending={pending} onCancel={onDone} />
     </form>
   );

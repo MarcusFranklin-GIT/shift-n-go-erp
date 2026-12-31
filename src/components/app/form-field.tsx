@@ -3,6 +3,7 @@
 import { useId, type ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { cleanRegNo } from "@/lib/reg-no";
 import { cn } from "@/lib/utils";
 import { MoneyInput } from "./money-input";
@@ -57,6 +58,16 @@ export function TextField({ label, hint, error, className, id, ...props }: TextF
   return (
     <FormField label={label} hint={hint} error={error} className={className} id={id}>
       {(control) => <Input {...props} {...control} className="h-11 md:text-base" />}
+    </FormField>
+  );
+}
+
+type TextAreaFieldProps = FieldProps & Omit<ComponentProps<typeof Textarea>, "className">;
+
+export function TextAreaField({ label, hint, error, className, id, ...props }: TextAreaFieldProps) {
+  return (
+    <FormField label={label} hint={hint} error={error} className={className} id={id}>
+      {(control) => <Textarea rows={3} {...props} {...control} className="md:text-base" />}
     </FormField>
   );
 }
