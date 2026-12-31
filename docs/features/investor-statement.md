@@ -31,7 +31,7 @@ MongoDB `src/server/statements/service.ts`: `statementPage` (`report` is null on
 - A draft cannot be deleted (no service function).
 - No PDF file or storage; print only.
 - Safari may show the watermark on the first page only (not tested).
-- Moving "Sold on" later, or back-dating a withdrawal, can leave an earlier unapproved month with a negative balance that can still be approved; today's balances are right.
+- Moving "Sold on" later, or back-dating a withdrawal, can leave an earlier unapproved month with a negative balance that can still be approved; today's balances are right. Owner's decision (2026-12-31): leave as it is.
 
 ## Change log
 - 2026-12-14: written from the code (read, not run).
