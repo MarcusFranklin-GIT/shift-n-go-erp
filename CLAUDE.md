@@ -3,7 +3,7 @@
 Owner-only ERP for a used-car business. Status: V1 (M0-M7) and fix milestones F0-F8 merged; open bugs are listed in `docs/features/`.
 **What each screen does today: `docs/features/README.md`** (with known bugs). Business rules: `docs/fix-plan.md`; it wins over older docs.
 Stack: Next.js 16 App Router + TypeScript, MongoDB (native driver, Atlas; local Docker replica set), better-auth (login), zod, Vitest, shadcn/ui on base-ui, Tailwind 4, Vercel.
-**MongoDB only** (owner's decision, 2026-12-24): the Supabase version is retired. Don't build, fix or port anything for it. Until this branch is merged, `main` still holds the old Supabase code. Supabase names in `docs/` and test comments are history.
+**MongoDB only** (owner's decision, 2026-12-24): the Supabase version is retired. Don't build, fix or port anything for it. `main` is the MongoDB version since 2026-12-31; start new work from it. Supabase names in `docs/` and test comments are history.
 
 ## How we work (token budget matters)
 - One milestone or change per session. Start with `/progress`, end with `/handoff`, then `/clear`.
