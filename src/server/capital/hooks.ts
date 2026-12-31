@@ -171,7 +171,7 @@ const DESCRIBE: Record<string, (tx: Tx, row: Document) => Promise<Described> | D
 };
 
 /** The sale's ledger rows are written after the sale row, so this runs just before commit. */
-async function syncSale(tx: Tx, saleId: string) {
+async function syncSale(tx: Tx, saleId: string, move = false) {
   const { db, session } = tx;
   const sale = await db
     .collection<{ _id: string }>("car_sales")
@@ -214,7 +214,13 @@ async function syncSale(tx: Tx, saleId: string) {
     label: `${await carName(tx, car_id)} sold${withText(" to ", buyer)} (sale v${version})`,
     link: `/cars/${car_id}`,
     counterparty: buyer,
+    move,
   });
+}
+
+/** For a sale whose date changed: replaces what `syncCapital` queued for this sale. */
+export function moveSaleCapital(tx: Tx, saleId: string): void {
+  tx.beforeCommit(`capital:${saleId}`, () => syncSale(tx, saleId, true));
 }
 
 /** Keep the log in step with a row just written. */

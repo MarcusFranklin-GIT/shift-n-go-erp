@@ -27,8 +27,7 @@ export interface MovementInvestor {
 }
 
 /**
- * Deposit, or withdrawal/payout (same action; limited to the free balance and
- * confirmed first). Pass one investor to fix the choice.
+ * Deposit, or withdrawal (limited to the free balance and confirmed first). Pass one investor to fix the choice.
  */
 export function MoneyMovementDrawer({
   open,
@@ -38,7 +37,7 @@ export function MoneyMovementDrawer({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  kind: "deposit" | "withdrawal" | "payout";
+  kind: "deposit" | "withdrawal";
   investors: MovementInvestor[];
 }) {
   const [partyId, setPartyId] = useState(investors[0]?.party_id ?? "");
@@ -66,7 +65,6 @@ export function MoneyMovementDrawer({
   const copy = {
     deposit: { title: "Add investment", submit: "Record deposit" },
     withdrawal: { title: "Withdraw", submit: "Record withdrawal" },
-    payout: { title: "Record payout", submit: "Record payout" },
   }[kind];
 
   function save() {

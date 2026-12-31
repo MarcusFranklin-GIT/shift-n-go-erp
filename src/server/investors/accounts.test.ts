@@ -402,14 +402,16 @@ async function ic7() {
   const ids = await ic6();
   const { ravi } = ids;
 
+  // IC6 approved a statement up to 31 March, so the withdrawals are dated after it.
+  const later = "2025-04-05";
   await blocked(
-    () => take(ravi, 300000),
+    () => take(ravi, 300000, undefined, later),
     "Not enough cash for Ravi: available ₹2,80,000, this needs ₹3,00,000."
   );
-  await take(ravi, 300000, [280000, 20000]);
+  await take(ravi, 300000, [280000, 20000], later);
   await balances(ravi, 0, 230000);
   await blocked(
-    () => take(ravi, 230001),
+    () => take(ravi, 230001, undefined, later),
     "withdrawal exceeds free balance (free: 230000.00)"
   );
   await balances(ravi, 0, 230000);

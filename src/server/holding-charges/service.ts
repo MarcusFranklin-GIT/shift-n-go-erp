@@ -14,7 +14,6 @@ import { dayText } from "../day-text";
 import { UserError } from "../errors";
 import * as investors from "../investors/service";
 import { inr, toDbPaise, toRupees } from "../money";
-import * as sales from "../sales/service";
 
 /**
  * Refundable holding charges: a receivable with a `car_id`. It is part of the car's price,
@@ -119,14 +118,7 @@ async function checkInvestor(tx: Tx, carId: string, investorId: string, day: str
     throw new UserError(`${name} has no money in this car.`);
   }
 
-  const [approved] = (await sales.approvedFrom(tx, [investorId], day)).sort((a, b) =>
-    b.to.localeCompare(a.to)
-  );
-  if (approved) {
-    throw new UserError(
-      `${approved.name}'s statement up to ${dayText(approved.to)} is approved. Pick a later date.`
-    );
-  }
+  await investors.checkNotApproved(tx, [investorId], day);
 
   // By car, so another investor or a removed and re-added charge cannot slip in before it.
   const reversal = await tx.db
@@ -198,7 +190,7 @@ export async function reopen(tx: Tx, id: string): Promise<void> {
 
   await lock(tx, { parties: [investorId] });
   const today = todayIST(tx.now);
-  const [approved] = await sales.approvedFrom(tx, [investorId], today);
+  const [approved] = await investors.approvedFrom(tx, [investorId], today);
   if (approved) {
     throw new UserError(
       `${approved.name}'s statement up to ${dayText(approved.to)} is approved. Reopen this tomorrow.`

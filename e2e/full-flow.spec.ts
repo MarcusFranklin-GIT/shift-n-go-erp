@@ -10,11 +10,53 @@ const RUN = String(Date.now()).slice(-6);
 const INVESTOR = `E2E Ravi ${RUN}`;
 const REG_NO = `KA01EE${RUN.slice(-4)}`;
 
+// Statement periods are calendar months in India. The app dates new entries today.
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const THIS_MONTH = TODAY.slice(0, 7);
+const previous = new Date(`${THIS_MONTH}-01T00:00:00Z`);
+previous.setUTCMonth(previous.getUTCMonth() - 1);
+const LAST_MONTH = previous.toISOString().slice(0, 7);
+const monthLabel = (month: string) =>
+  new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${month}-01T00:00:00Z`)
+  );
+
 async function openInvestor(page: Page) {
   await page.getByRole("link", { name: "Investors", exact: true }).click();
   await page.waitForURL("/investors");
   await page.getByRole("link", { name: new RegExp(INVESTOR) }).click();
   await page.waitForURL(/\/investors\/.+/);
+}
+
+/** One row of a table, shown as a card at phone width. */
+const row = (page: Page, table: string, text: string) =>
+  page.getByRole("list", { name: table, exact: true }).getByRole("listitem").filter({ hasText: text });
+
+async function chooseMonth(page: Page, month: string) {
+  const drawer = page.getByRole("dialog", { name: "Create statement" });
+  await drawer.getByLabel("Month", { exact: true }).click();
+  await page.getByRole("option", { name: monthLabel(month), exact: true }).click();
+}
+
+/** The A4 look: tag logo, watermark, and a Print button that stays off the paper. */
+async function expectPrintLayout(page: Page, heading: string) {
+  const main = page.getByRole("main");
+  const title = main.getByRole("heading", { name: heading, exact: true });
+  const logo = main.getByRole("img", { name: "Shift N' GO, The car shop" });
+  const watermark = main.locator('[aria-hidden="true"] > img[src="/brand/logo-tag.webp"]');
+  const print = main.getByRole("button", { name: "Print" });
+  await expect(title).toBeVisible();
+  await expect(logo).toBeVisible();
+  await expect(watermark).toHaveCount(1);
+  await expect(print).toBeVisible();
+
+  await page.emulateMedia({ media: "print" });
+  await expect(title).toBeVisible();
+  await expect(logo).toBeVisible();
+  await expect(print).toBeHidden();
+  // Paper gets real tables, not the phone cards.
+  await expect(main.getByRole("table").first()).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
 }
 
 test.describe.serial("Full owner flow at phone viewport", () => {
@@ -60,7 +102,9 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("add car, expense, sell, statement, withdraw", async ({ page }) => {
+  test("add car, expense, sell, withdraw, statements", async ({ page }) => {
+    // One long flow across many screens; the dev server compiles each on first use.
+    test.setTimeout(180_000);
     await page.getByRole("link", { name: "Cars", exact: true }).click();
     await page.waitForURL("/cars");
     await page.getByRole("button", { name: "Add car" }).click();
@@ -98,23 +142,6 @@ test.describe.serial("Full owner flow at phone viewport", () => {
     await page.getByRole("button", { name: "Confirm sale" }).click();
     await expect(page.getByRole("button", { name: "Edit sale" })).toBeVisible();
 
-    await page.getByRole("link", { name: "More", exact: true }).click();
-    await page.getByRole("link", { name: /Statements/i }).click();
-    await page.waitForURL("/statements");
-    await page.getByRole("button", { name: "New statement" }).click();
-    await page.getByLabel("Investor", { exact: true }).click();
-    await page.getByRole("option", { name: INVESTOR }).click();
-    await page.getByRole("button", { name: "Year to date" }).click();
-    await page.getByRole("button", { name: "Create draft" }).click();
-
-    await page
-      .getByRole("listitem")
-      .filter({ hasText: INVESTOR })
-      .getByRole("button", { name: "Approve", exact: true })
-      .click();
-    await page.getByRole("button", { name: "Approve statement" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: INVESTOR })).toContainText("Approved");
-
     await openInvestor(page);
     await expect(page.getByText("Total capital")).toBeVisible();
     await page.getByRole("button", { name: "Withdraw" }).click();
@@ -125,5 +152,86 @@ test.describe.serial("Full owner flow at phone viewport", () => {
       .getByRole("button", { name: "Record withdrawal" })
       .click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // A deposit dated last month, so that month has something to approve. It must go in
+    // before the approval: afterwards nothing can be dated inside the month.
+    await page.getByRole("button", { name: "Deposit", exact: true }).click();
+    const deposit = page.getByRole("dialog", { name: "Add investment" });
+    await deposit.getByLabel("Amount", { exact: true }).fill("1,00,000");
+    await deposit.getByLabel("Date").fill(`${LAST_MONTH}-15`);
+    await deposit.getByRole("button", { name: "Record deposit" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const investorUrl = new URL(page.url()).pathname;
+
+    // Last month: create from the investor page and approve.
+    await page.getByRole("button", { name: "Create statement" }).click();
+    await chooseMonth(page, LAST_MONTH);
+    await page.getByRole("button", { name: "Create draft" }).click();
+    await page.waitForURL(/\/investors\/.+\/statements\/.+/);
+    await expect(row(page, "Your money in this period", "Closing balance")).toContainText("1,00,000");
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.getByRole("button", { name: "Approve statement" }).click();
+    await expect(page.getByRole("main").getByText("Approved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+
+    // A late entry inside the approved month is refused.
+    await page.goto(investorUrl);
+    await page.getByRole("button", { name: "Withdraw" }).click();
+    await page.getByLabel("Amount", { exact: true }).fill("1,000");
+    await page.getByLabel("Date").fill(`${LAST_MONTH}-20`);
+    await page.getByRole("button", { name: "Record withdrawal" }).click();
+    await page
+      .getByRole("dialog", { name: "Record withdrawal?" })
+      .getByRole("button", { name: "Record withdrawal" })
+      .click();
+    await expect(page.getByText(/statement up to .+ is approved\. Pick a later date\./)).toBeVisible();
+
+    // This month: the draft lists the car.
+    await page.goto(investorUrl);
+    await page.getByRole("button", { name: "Create statement" }).click();
+    await chooseMonth(page, THIS_MONTH);
+    await page.getByRole("button", { name: "Create draft" }).click();
+    await page.waitForURL(/\/investors\/.+\/statements\/.+/);
+    await expect(page.getByText("Draft, not approved")).toBeVisible();
+    const line = row(page, "Your cars", REG_NO);
+    await expect(line).toContainText("Sold");
+    await expect(line).toContainText("2,00,000");
+    await expect(line).toContainText("Profit");
+    await expect(line).toContainText("40,000");
+    const money = (item: string) => row(page, "Your money in this period", item);
+    await expect(money("Opening balance")).toContainText("1,00,000");
+    await expect(money("Money added")).toContainText("5,00,000");
+    await expect(money("Money withdrawn")).toContainText("10,000");
+    await expect(money("Closing balance")).toContainText("6,30,000");
+    await expectPrintLayout(page, "Investor statement (draft)");
+
+    // The car's own statement opens from the car page.
+    await page.goto("/cars");
+    await page.getByRole("link", { name: new RegExp(REG_NO) }).click();
+    await page.waitForURL(/\/cars\/[0-9a-f-]{36}/);
+    await page.getByRole("link", { name: "Create statement" }).click();
+    await page.waitForURL(/\/cars\/[0-9a-f-]{36}\/statement$/);
+    await expect(row(page, "Who paid what", INVESTOR)).toContainText("40,000");
+    await expect(row(page, "Expenses", "Repairs")).toContainText("20,000");
+    await expectPrintLayout(page, "Car statement");
+
+    // The business statement opens from Company capital for a month.
+    await page.goto("/capital");
+    await page.getByRole("button", { name: "Create statement" }).click();
+    await chooseMonth(page, THIS_MONTH);
+    await page.getByRole("button", { name: "View statement" }).click();
+    await page.waitForURL(`/capital/statement?period=${THIS_MONTH}`);
+    await expect(page.getByRole("main").getByText(monthLabel(THIS_MONTH), { exact: true })).toBeVisible();
+    await expect(row(page, "Cars sold", REG_NO)).toContainText("5,00,000");
+    await expectPrintLayout(page, "Business statement");
+
+    // The old address redirects, and neither the nav nor More lists statements.
+    await page.goto("/statements");
+    await page.waitForURL("/investors");
+    await page.goto("/more");
+    await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
+    // By address too, so links hidden at this width (the sidebar) are counted.
+    await expect(page.locator('a[href="/statements"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /statement/i })).toHaveCount(0);
   });
 });

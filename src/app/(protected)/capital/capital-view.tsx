@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/app/alert";
 import { TransferDrawer } from "@/components/cash-bank-transfer";
+import { StatementPeriodDrawer } from "@/components/statement-period-drawer";
 import { DataTable } from "@/components/app/data-table";
 import { DateField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
@@ -64,6 +65,7 @@ export function CapitalView({
   const withdraw = useDialog<number>();
   const transfer = useDialog<number>();
   const reverse = useDialog<CapitalLogRow>();
+  const statement = useDialog<number>();
   const [pending, startTransition] = useTransition();
 
   const count = Number(rows[0]?.total_count ?? 0);
@@ -87,6 +89,9 @@ export function CapitalView({
         className="pb-0"
         actions={
           <>
+            <Button variant="outline" className="h-11 px-4" onClick={() => statement.show(Date.now())}>
+              Create statement
+            </Button>
             <Button variant="outline" className="h-11 px-4" onClick={() => transfer.show(Date.now())}>
               Transfer
             </Button>
@@ -283,6 +288,15 @@ export function CapitalView({
         </div>
       )}
 
+      <StatementPeriodDrawer
+        key={`statement-${statement.item}`}
+        open={statement.open}
+        onOpenChange={statement.onOpenChange}
+        title="Create statement"
+        submitLabel="View statement"
+        pendingLabel="Opening…"
+        onSubmit={(period) => router.push(`/capital/statement?period=${period.value}`)}
+      />
       <DepositDrawer
         key={`deposit-${deposit.item}`}
         open={deposit.open}

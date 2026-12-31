@@ -98,7 +98,7 @@ describe("parity with Supabase", () => {
   });
 
   it("statements", async () => {
-    const { rows } = await statements.listPage({ db });
+    const rows = await statements.list({ db }, story.ravi);
     const result = [];
     for (const row of rows) {
       const lines = await db

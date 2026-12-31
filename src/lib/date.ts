@@ -17,6 +17,12 @@ export function todayIST(now: Date = new Date()): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+/** The day after a yyyy-mm-dd date. */
+export function nextDay(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
 /**
  * Inclusive range for a period. Current periods end today; `last_month` is the whole month.
  * The financial year runs 1 April to 31 March.

@@ -14,6 +14,6 @@ description: Shift N GO business vocabulary and rules (parties, contributions, P
 - **Office expense**: company only; recurring ones create a "Paid?" reminder, never auto-paid.
 - **Receivable / payable**: manual, separate from balances, no installments.
 - **Confidential profit**: owner-only earnings in `private` schema, optional car link, adds to company capital, never in investor data, the car page or the dashboard.
-- **Statement**: investor PDF; draft -> owner approves -> frozen snapshot. Withdrawal (payout) only on investor request; default reinvest.
+- **Statements (three)**: investor (monthly or yearly, on the investor page; approve freezes a snapshot), car (whole life, on the car page), owner/company (monthly or yearly, on `/capital`, no balances). Sales, deposits and withdrawals dated inside an approved investor period are refused. Withdrawal (payout) only on investor request; default reinvest.
 
 Full rules: `docs/fix-plan.md` section 3. Not in V1: roles, showroom, investor portal, tax, reminders for receivables.

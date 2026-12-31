@@ -5,6 +5,7 @@ import type { Document } from "mongodb";
 import { todayIST } from "@/lib/date";
 import type { SalePreview, SalePreviewParty } from "@/lib/types";
 
+import { moveSaleCapital } from "../capital/hooks";
 import { split, type Reader, type Split } from "../capital/service";
 import * as cars from "../cars/service";
 import { lock } from "../db/locks";
@@ -287,6 +288,12 @@ export async function record(tx: Tx, input: RecordInput): Promise<string> {
   // Lock before reading the money, so the preview below cannot go stale.
   const withMoney = await cars.capitalRows(tx, car_id);
   await lock(tx, { parties: withMoney.map((row) => row.party._id), capital: true });
+  // An investor with money in the car gets a return or a share dated `sold_on`.
+  await investors.checkNotApproved(
+    tx,
+    withMoney.map((row) => row.party._id),
+    sold_on
+  );
 
   const numbers = await calculate(tx, input);
   if (numbers.errors.length > 0) throw new UserError(numbers.errors[0]);
@@ -384,33 +391,7 @@ export async function changedParties(reader: Reader, input: PreviewInput): Promi
     .sort();
 }
 
-/** Approved statements of the investors among `partyIds` that end on or after `day`. */
-export async function approvedFrom({ db, session }: Reader, partyIds: string[], day: string) {
-  const investorRows = await db
-    .collection<Row>("parties")
-    .find({ _id: { $in: partyIds }, kind: "investor" }, { session })
-    .toArray();
-  const names = new Map(investorRows.map((party) => [party._id, String(party.name)]));
-  const statements = await db
-    .collection("statements")
-    .find(
-      {
-        party_id: { $in: [...names.keys()] },
-        status: "approved",
-        deleted_at: null,
-        period_to: { $gte: day },
-      },
-      { session }
-    )
-    .toArray();
-  return statements.map((row) => ({
-    name: names.get(row.party_id)!,
-    from: String(row.period_from),
-    to: String(row.period_to),
-  }));
-}
-
-/** The entry date the edit drawer prefills: `sold_on`, or today (IST). */
+/** The entry date the edit drawer prefills: `sold_on`, or today (IST). A new `sold_on` is it. */
 export async function entryDate(
   reader: Reader,
   input: PreviewInput & { sold_on: string },
@@ -418,11 +399,18 @@ export async function entryDate(
 ): Promise<string> {
   const today = todayIST(now);
   if (input.sold_on > today) return today;
-  const blocked = await approvedFrom(reader, await changedParties(reader, input), input.sold_on);
+  // A changed sale date moves the whole sale there: see `edit`.
+  const sale = await activeSale(reader, input.car_id);
+  if (sale && sale.sold_on !== input.sold_on) return input.sold_on;
+  const blocked = await investors.approvedFrom(reader, await changedParties(reader, input), input.sold_on);
   return blocked.length > 0 ? today : input.sold_on;
 }
 
-/** Reverses and re-posts the shares that changed, dated the entry date; version + 1. */
+/**
+ * Reverses and re-posts the shares that changed, dated the entry date; version + 1.
+ * A changed `sold_on` moves the whole sale instead: every ledger and capital row of it is
+ * reversed on its own date and posted again on the new one, and `entry_date` is not used.
+ */
 export async function edit(tx: Tx, input: EditInput): Promise<void> {
   const { car_id, sale_price, sold_on } = input;
   await lock(tx, { car: car_id });
@@ -438,12 +426,30 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
     .find({ car_id, ref: sale._id, deleted_at: null }, { session: tx.session })
     .toArray();
   const withMoney = await cars.capitalRows(tx, car_id);
-  await lock(tx, {
-    parties: [...withMoney.map((row) => row.party._id), ...posted.map((row) => row.party_id)],
-    capital: true,
-  });
+  const concerned = [
+    ...withMoney.map((row) => row.party._id),
+    ...posted.map((row) => row.party_id as string),
+  ];
+  await lock(tx, { parties: concerned, capital: true });
 
-  const entry = input.entry_date ?? (await entryDate(tx, input, tx.now));
+  // The net posted for the sale by party and type; a move keeps each date apart.
+  const moved = sold_on !== sale.sold_on;
+  const nets = new Map<string, { party_id: string; type: string; date: string; amount: number }>();
+  for (const { party_id, type, date, amount } of posted) {
+    const key = `${party_id} ${type} ${moved ? date : ""}`;
+    const held = nets.get(key)?.amount ?? 0;
+    nets.set(key, { party_id, type, date, amount: held + amount });
+  }
+  // Neither the old date nor the new one may be in an approved period, nor a row's date.
+  if (moved) {
+    const first = sold_on < sale.sold_on ? sold_on : sale.sold_on;
+    await investors.checkNotApproved(tx, concerned, first);
+    for (const { party_id, date, amount } of nets.values()) {
+      if (amount !== 0) await investors.checkNotApproved(tx, [party_id], date);
+    }
+  }
+
+  const entry = moved ? sold_on : (input.entry_date ?? (await entryDate(tx, input, tx.now)));
   if (entry > today) throw new UserError("Entry date cannot be in the future.");
 
   const numbers = await calculate(tx, input);
@@ -488,7 +494,7 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
   const changed = await changedParties(tx, input);
 
   // An affected investor's entries must be dated after their latest approved statement.
-  const [block] = (await approvedFrom(tx, changed, entry)).sort(
+  const [block] = (await investors.approvedFrom(tx, changed, entry)).sort(
     (a, b) =>
       Number(entry >= b.from && entry <= b.to) - Number(entry >= a.from && entry <= a.to) ||
       b.to.localeCompare(a.to) ||
@@ -503,30 +509,26 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
     );
   }
 
-  const row = (party_id: string, type: string, amount: number) =>
+  const row = (party_id: string, type: string, amount: number, date = entry) =>
     insert(tx, "ledger_entries", {
       party_id,
       car_id,
       type,
       amount: toDbPaise(amount),
-      date: entry,
+      date,
       ref: sale._id,
     });
 
-  // Reverse the current net of each changed party, by type.
-  const nets = new Map<string, { party_id: string; type: string; amount: number }>();
-  for (const { party_id, type, amount } of posted) {
-    if (!changed.includes(party_id)) continue;
-    const key = `${party_id} ${type}`;
-    nets.set(key, { party_id, type, amount: (nets.get(key)?.amount ?? 0) + amount });
-  }
+  const reposted = (party_id: string) => moved || changed.includes(party_id);
+  // Reverse the current net of each reposted party, by type.
   for (const net of nets.values()) {
-    if (net.amount !== 0) await row(net.party_id, net.type, -net.amount);
+    if (net.amount === 0 || !reposted(net.party_id)) continue;
+    await row(net.party_id, net.type, -net.amount, moved ? net.date : entry);
   }
 
   if (result !== 0) {
     for (const { party_id, share } of numbers.parties) {
-      if (share > 0 && changed.includes(party_id)) {
+      if (share > 0 && reposted(party_id)) {
         await row(
           party_id,
           result >= 0 ? "profit_share" : "loss_share",
@@ -551,10 +553,12 @@ export async function edit(tx: Tx, input: EditInput): Promise<void> {
     sold_on,
     buyer: input.buyer ?? null,
     version,
-    entry_date: entry,
+    // Null = the sale date.
+    entry_date: moved ? null : entry,
     return_cash: toDbPaise(returned - bank),
     return_bank: toDbPaise(bank),
     investor_returns: storedReturns(returns),
   });
+  if (moved) moveSaleCapital(tx, sale._id);
   await checkInvestors(tx, held);
 }

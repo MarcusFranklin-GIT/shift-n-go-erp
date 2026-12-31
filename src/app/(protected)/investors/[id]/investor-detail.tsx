@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeftRight, Minus, Plus } from "lucide-react";
+import { ArrowLeftRight, FileText, Minus, Plus } from "lucide-react";
 import { recordInvestorTransfer } from "@/server/investors/actions";
 import type { InvestorPosition, LedgerEntry, Party } from "@/lib/types";
 import { formatDate } from "@/lib/format";
@@ -17,7 +17,9 @@ import { PercentBadge } from "@/components/app/percent-badge";
 import { Section } from "@/components/app/section";
 import { StatCard } from "@/components/app/stat-card";
 import { useDialog } from "@/components/app/use-dialog";
+import type { StatementRow } from "@/server/statements/service";
 import { MoneyMovementDrawer } from "../money-movement-drawer";
+import { CreateStatementDrawer, StatementsSection } from "./statements-section";
 
 export type HistoryEntry = LedgerEntry & { cars: { reg_no: string | null } | null };
 
@@ -25,10 +27,12 @@ export function InvestorDetail({
   party,
   position,
   ledgerEntries,
+  statementRows,
 }: {
   party: Party;
   position: InvestorPosition;
   ledgerEntries: HistoryEntry[];
+  statementRows: StatementRow[];
 }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"deposit" | "withdrawal">("deposit");
@@ -39,6 +43,7 @@ export function InvestorDetail({
   const { cash, bank } = position;
   // The item is a fresh key per opening, so the form starts empty.
   const transfer = useDialog<number>();
+  const statement = useDialog<number>();
 
   function openForm(next: "deposit" | "withdrawal") {
     setKind(next);
@@ -56,6 +61,10 @@ export function InvestorDetail({
         className="pb-0"
         actions={
           <>
+            <Button className="h-11" onClick={() => statement.show(Date.now())}>
+              <FileText />
+              Create statement
+            </Button>
             <Button variant="outline" className="h-11" onClick={() => openForm("deposit")}>
               <Plus />
               Deposit
@@ -147,6 +156,8 @@ export function InvestorDetail({
         )}
       </div>
 
+      <StatementsSection rows={statementRows} />
+
       <Section title="History">
         <DataTable
           label="History"
@@ -203,6 +214,13 @@ export function InvestorDetail({
         onOpenChange={setOpen}
         kind={kind}
         investors={[{ party_id: party.id, party_name: party.name, free_balance: free, cash, bank }]}
+      />
+      <CreateStatementDrawer
+        key={`statement-${statement.item}`}
+        open={statement.open}
+        onOpenChange={statement.onOpenChange}
+        partyId={party.id}
+        rows={statementRows}
       />
       <TransferDrawer
         key={`transfer-${transfer.item}`}

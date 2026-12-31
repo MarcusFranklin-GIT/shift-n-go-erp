@@ -7,6 +7,8 @@ Answered for the MongoDB port (2026-12-22):
 - Only test data: start empty, copy nothing.
 - Owner-only protection in server code is accepted.
 
+Answered 2026-12-31:
+- Yes: a new sale, deposit or withdrawal dated inside an approved investor period is refused. Year is January to December.
+
 Open:
-- Should a deposit or withdrawal dated inside an approved statement period be blocked?
 - Is an authenticator code (MFA) needed before real data?

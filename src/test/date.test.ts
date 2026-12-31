@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { periodIST, todayIST } from "@/lib/date";
+import { nextDay, periodIST, todayIST } from "@/lib/date";
+
+describe("nextDay", () => {
+  it("crosses month, year and leap-day ends", () => {
+    expect(nextDay("2026-12-31")).toBe("2027-01-01");
+    expect(nextDay("2028-02-28")).toBe("2028-02-29");
+  });
+});
 
 describe("todayIST", () => {
   it("rolls over at midnight IST, not UTC", () => {

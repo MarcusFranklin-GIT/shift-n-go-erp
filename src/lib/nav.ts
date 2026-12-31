@@ -1,7 +1,6 @@
 import {
   ArrowLeftRight,
   Car,
-  FileText,
   Home,
   Landmark,
   Lock,
@@ -31,7 +30,6 @@ export const navItems: readonly NavItem[] = [
   { href: "/park-sell", label: "Park & sell", icon: ParkingCircle, showInBottomNav: false },
   { href: "/expenses", label: "Office expenses", icon: Receipt, showInBottomNav: false },
   { href: "/receivables-payables", label: "Receivables / payables", icon: ArrowLeftRight, showInBottomNav: false },
-  { href: "/statements", label: "Statements", icon: FileText, showInBottomNav: false },
   { href: "/confidential", label: "Confidential", icon: Lock, showInBottomNav: false },
 ];
 

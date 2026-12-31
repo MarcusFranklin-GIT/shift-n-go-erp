@@ -713,7 +713,7 @@ describe("H11: dates and approved statements", () => {
 
     const shown = async () => {
       const page = (await statements.statementPage({ db }, draft))!;
-      const listed = (await statements.listPage({ db })).rows.find((row) => row.id === draft)!;
+      const listed = (await statements.list({ db }, ravi)).find((row) => row.id === draft)!;
       expect(listed.closing).toBe(530000);
       return {
         opening: page.opening,
@@ -746,7 +746,10 @@ describe("H11: dates and approved statements", () => {
   it("a statement ending today blocks reopening until tomorrow", async () => {
     const { id } = await h4();
     await get(id, ravi, "2026-02-01");
+    // Approval now waits for the next day; such a statement can only be an older one.
+    at("2026-03-06T06:00:00Z");
     await approve("2026-03-01", TODAY);
+    at(`${TODAY}T06:00:00Z`);
     await blocked(() => undo(id), "Reopen this tomorrow.");
 
     at("2026-03-06T06:00:00Z");

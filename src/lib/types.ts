@@ -405,3 +405,230 @@ export interface CapitalLogRow {
   bank_after: number;
   total_count: number;
 }
+
+/** A car as a statement names it. */
+export interface StatementCarRef {
+  car_id: string;
+  /** Make, model and year in one line. */
+  name: string;
+  reg_no: string | null;
+}
+
+/** `adjusted` = sold before the period, with a share changed inside it. */
+export type InvestorStatementCarState = "sold" | "adjusted" | "in_stock";
+
+export interface InvestorStatementCar extends StatementCarRef {
+  state: InvestorStatementCarState;
+  /** Null unless sold in or before the period (an in-stock car may be sold after it). */
+  sold_on: string | null;
+  /** The investor's money in the car, expenses included; null on an `adjusted` line. */
+  invested: number | null;
+  /**
+   * Signed, negative = loss. Null: on a `sold` line the share was counted in an earlier period;
+   * on an `in_stock` line there is no profit yet.
+   */
+  profit: number | null;
+}
+
+export interface InvestorStatementReport {
+  cars: InvestorStatementCar[];
+  /** Sum of the lines' `invested`. */
+  invested: number;
+  /** Invested plus profit of the `sold` lines, plus the adjustments. */
+  returns: number;
+  /** Signed net of every share dated in the period. */
+  profit: number;
+  opening: number;
+  /** Money added. */
+  deposited: number;
+  /** Positive. */
+  withdrawn: number;
+  /** Returned capital, never profit; show only when not 0. */
+  holding_returned: number;
+  /** Also the total capital at period end. */
+  closing: number;
+  /** Money in cars still in stock at period end. */
+  in_cars: number;
+  /** `closing` - `in_cars`. */
+  free_balance: number;
+}
+
+export interface CarStatementParty {
+  party_id: string;
+  party_name: string;
+  party_kind: PartyKind;
+  /** Towards the buying price. */
+  contributed: number;
+  /** Car expenses this party paid. */
+  expenses: number;
+  /** `contributed` + `expenses`. */
+  invested: number;
+  /** Signed share of the profit or loss; null while unsold. */
+  share: number | null;
+}
+
+export interface CarStatementExpense {
+  id: string;
+  date: string;
+  category: string;
+  note: string | null;
+  paid_by_party_id: string;
+  paid_by: string;
+  amount: number;
+}
+
+/** One car over its whole life. */
+export interface CarStatement extends StatementCarRef {
+  status: CarStatus;
+  purchased_on: string;
+  purchase_price: number;
+  /** Already inside `purchase_price`; `received_on` is null while pending. */
+  holding_charge: Pick<
+    HoldingCharge,
+    "amount" | "counterparty" | "received_on" | "received_by"
+  > | null;
+  /** Everyone with money in the car or a share of its result. */
+  parties: CarStatementParty[];
+  /** Sum of `parties[].contributed`. */
+  contributed_total: number;
+  expenses: CarStatementExpense[];
+  expenses_total: number;
+  /** Sum of `parties[].invested`. */
+  total_cost: number;
+  /** Null while unsold. `result` is signed, negative = loss. */
+  sale: { sale_price: number; sold_on: string; buyer: string | null; result: number } | null;
+}
+
+export interface CompanyStatementCarBought extends StatementCarRef {
+  purchased_on: string;
+  price: number;
+  /** Contributions to the price. */
+  company: number;
+  investors: number;
+}
+
+export interface CompanyStatementCarSold extends StatementCarRef {
+  sold_on: string;
+  cost: number;
+  sale_price: number;
+  /** Signed, negative = loss; so are the two shares. */
+  result: number;
+  company_share: number;
+  investor_share: number;
+}
+
+export interface CompanyStatementCarExpense extends StatementCarRef {
+  id: string;
+  date: string;
+  category: string;
+  note: string | null;
+  paid_by: string;
+  amount: number;
+}
+
+export interface CompanyStatementCommission {
+  id: string;
+  received_on: string;
+  kind: CommissionKind;
+  description: string | null;
+  /** Of the linked car, if any. */
+  reg_no: string | null;
+  amount: number;
+}
+
+export interface CompanyStatementParkSell {
+  id: string;
+  sold_on: string;
+  owner_name: string;
+  final_price: number;
+  owner_paid: number;
+  /** `final_price` - `owner_paid`. */
+  income: number;
+}
+
+export interface CompanyStatementOfficeExpense {
+  id: string;
+  paid_on: string;
+  name: string;
+  amount: number;
+}
+
+/** Transfers are left out; a reversal counts under the category it corrects. */
+export type CompanyStatementCategory = Exclude<CapitalCategory, "transfer" | "reversal">;
+
+/** Net of one category: one of the two is 0. */
+export interface CompanyStatementMoney {
+  category: CompanyStatementCategory;
+  money_in: number;
+  money_out: number;
+}
+
+export interface CompanyStatementCapitalEntry {
+  id: string;
+  entry_date: string;
+  category: "deposit" | "withdrawal";
+  reason: CapitalLogRow["reason"];
+  /** The counterparty; notes are never printed. */
+  name: string | null;
+  /** Negative on a reversal, so the rows add up to the category's net. */
+  amount: number;
+}
+
+export interface CompanyStatementStockCar extends StatementCarRef {
+  purchased_on: string;
+  price: number;
+  /** All money in the car dated on or before the period end. */
+  cost: number;
+}
+
+/**
+ * The owner's month or year. Every total is the sum of its printed rows. It has no balance
+ * (capital, free, cash, bank, opening, closing or net money) on purpose: one beside these
+ * rows would give away confidential profit.
+ */
+export interface CompanyStatement {
+  period_from: string;
+  period_to: string;
+  cars_bought: {
+    rows: CompanyStatementCarBought[];
+    price: number;
+    company: number;
+    investors: number;
+  };
+  cars_sold: {
+    rows: CompanyStatementCarSold[];
+    cost: number;
+    sale_price: number;
+    result: number;
+    company_share: number;
+    investor_share: number;
+  };
+  /** Already inside each car's cost. */
+  car_expenses: { rows: CompanyStatementCarExpense[]; total: number };
+  commissions: { rows: CompanyStatementCommission[]; total: number };
+  park_sell: {
+    rows: CompanyStatementParkSell[];
+    final_price: number;
+    owner_paid: number;
+    income: number;
+  };
+  office_expenses: { rows: CompanyStatementOfficeExpense[]; total: number };
+  /** `total` = car_shares + commissions + park_sell - office_expenses; signed. */
+  profit: {
+    car_shares: number;
+    commissions: number;
+    park_sell: number;
+    /** Positive; subtracted. */
+    office_expenses: number;
+    total: number;
+  };
+  money: {
+    rows: CompanyStatementMoney[];
+    money_in: number;
+    money_out: number;
+    /** The deposits and withdrawals, itemised. */
+    entries: CompanyStatementCapitalEntry[];
+  };
+  /** Cars unsold on the period's last day. */
+  stock: { rows: CompanyStatementStockCar[]; price: number; cost: number };
+}

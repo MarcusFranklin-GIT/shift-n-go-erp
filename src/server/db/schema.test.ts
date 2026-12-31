@@ -18,6 +18,29 @@ async function insert(name: string, row: Document) {
 const validated = Object.keys(COLLECTIONS).filter((name) => COLLECTIONS[name].validator);
 
 const ID = "00000000-0000-4000-8000-000000000001";
+/** What approval freezes on a statement; `lines` are its cars. */
+const carLine = (): Document => ({
+  car_id: ID,
+  name: "Maruti Swift",
+  reg_no: "KA-01",
+  state: "sold",
+  sold_on: "2026-01-20",
+  invested: paise(100),
+  profit: paise(-100),
+});
+
+const snapshot = (...cars: Document[]): Document => ({
+  deposited: paise(100),
+  withdrawn: paise(0),
+  profit: paise(-100),
+  holding_returned: paise(0),
+  in_cars: paise(0),
+  cars,
+});
+
+const without = (row: Document, field: string): Document =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== field));
+
 
 /** [label, fields to overwrite] for each collection; on top of the generic cases below. */
 const bad: Record<string, [string, Document][]> = {
@@ -97,6 +120,15 @@ const bad: Record<string, [string, Document][]> = {
   statements: [
     ["period backwards", { period_to: "2025-12-31" }],
     ["unknown status", { status: "sent" }],
+    ["snapshot that is not an object", { snapshot: "frozen" }],
+    ["snapshot without a figure", { snapshot: without(snapshot(), "in_cars") }],
+    ["snapshot with an extra figure", { snapshot: { ...snapshot(), closing: paise(1) } }],
+    ["snapshot with a float amount", { snapshot: { ...snapshot(), profit: 0.1 } }],
+    ["snapshot without its cars", { snapshot: without(snapshot(), "cars") }],
+    ["snapshot car without a figure", { snapshot: snapshot(without(carLine(), "profit")) }],
+    ["snapshot car with an extra key", { snapshot: snapshot({ ...carLine(), note: "x" }) }],
+    ["snapshot car with a float amount", { snapshot: snapshot({ ...carLine(), invested: 0.1 }) }],
+    ["snapshot car with an unknown state", { snapshot: snapshot({ ...carLine(), state: "gone" }) }],
   ],
   statement_lines: [["float amount", { amount: 0.1 }]],
   capital_entries: [
@@ -288,6 +320,14 @@ describe("validators", () => {
         car_id: ID,
         ...change,
       });
+    }
+  });
+
+  it("ST5: accept a statement with a frozen snapshot, with and without cars", async () => {
+    const unsold = { ...carLine(), state: "in_stock", reg_no: null, sold_on: null, profit: null };
+    const adjusted = { ...carLine(), state: "adjusted", invested: null };
+    for (const frozen of [snapshot(), snapshot(carLine(), unsold, adjusted)]) {
+      await insert("statements", { ...goodRows.statements(), snapshot: frozen });
     }
   });
 

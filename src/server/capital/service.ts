@@ -51,6 +51,8 @@ export interface PostInput {
   label: string;
   link: string;
   counterparty: string | null;
+  /** The source changed date: see `post`. */
+  move?: boolean;
 }
 
 export interface DepositInput extends Split {
@@ -194,9 +196,12 @@ async function append(tx: Tx, entry: Entry): Promise<string> {
   return row._id;
 }
 
-/** Bring the logged net of one source row to `input`: reversal row and/or new row. */
+/**
+ * Bring the logged net of one source row to `input`: reversal row and/or new row.
+ * `move` is for a source whose date changed: the net of each date is reversed on that date.
+ */
 export async function post(tx: Tx, input: PostInput): Promise<void> {
-  const { source_table, source_id, amount, bank = 0 } = input;
+  const { source_table, source_id, amount, bank = 0, move = false } = input;
   await lock(tx, { capital: true });
 
   const logged = await entries(tx)
@@ -205,26 +210,50 @@ export async function post(tx: Tx, input: PostInput): Promise<void> {
     .toArray();
   const current = logged.reduce((sum, row) => sum + row.amount, 0);
   const currentBank = logged.reduce((sum, row) => sum + row.bank_amount, 0);
-  if (amount === current && bank === currentBank) return;
+  if (!move && amount === current && bank === currentBank) return;
 
+  // Only the change overall is checked, so a move that nets to zero is never blocked.
   await check(tx, amount - current, bank - currentBank);
   const entry_date = input.date ?? todayIST(tx.now);
+  const originals = logged.filter((row) => row.category !== "reversal");
+
+  const reverseNet = async (net: number, netBank: number, date: string, original: Row) => {
+    // A row cannot hold cash and bank of opposite signs: then one row for each.
+    const mixed =
+      net !== 0 && (Math.sign(netBank) === -Math.sign(net) || Math.abs(netBank) > Math.abs(net));
+    const parts = mixed ? [[net - netBank, 0], [netBank, netBank]] : [[net, netBank]];
+    for (const [part, partBank] of parts) {
+      if (part === 0 && partBank === 0) continue;
+      await append(tx, {
+        entry_date: date,
+        amount: -part,
+        bank: -partBank,
+        category: "reversal",
+        counterparty: original.counterparty,
+        source_table,
+        source_id,
+        source_label: original.source_label,
+        link_path: original.link_path,
+        corrects_entry_id: original._id,
+      });
+    }
+  };
 
   let original: Row | undefined;
-  if (current !== 0 || currentBank !== 0) {
-    original = logged.find((row) => row.category !== "reversal")!;
-    await append(tx, {
-      entry_date,
-      amount: -current,
-      bank: -currentBank,
-      category: "reversal",
-      counterparty: original.counterparty,
-      source_table,
-      source_id,
-      source_label: original.source_label,
-      link_path: original.link_path,
-      corrects_entry_id: original._id,
-    });
+  if (move) {
+    original = originals[0];
+    for (const date of new Set<string>(logged.map((row) => row.entry_date))) {
+      const rows = logged.filter((row) => row.entry_date === date);
+      await reverseNet(
+        rows.reduce((sum, row) => sum + row.amount, 0),
+        rows.reduce((sum, row) => sum + row.bank_amount, 0),
+        date,
+        originals.find((row) => row.entry_date === date) ?? original!
+      );
+    }
+  } else if (current !== 0 || currentBank !== 0) {
+    original = originals[0];
+    await reverseNet(current, currentBank, entry_date, original);
   }
   if (amount !== 0) {
     await append(tx, {

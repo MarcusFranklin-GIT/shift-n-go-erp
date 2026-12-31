@@ -36,4 +36,4 @@ Only in `confidential_profits`. It counts in the company capital total (free bal
 
 ## Known gap
 
-A deposit or withdrawal can be dated inside an approved statement period.
+A car contribution or expense can still be dated inside an investor's approved statement period. The approved statement itself does not change; only its frozen split between "in cars" and "free" can differ from a fresh draft of the same period. New sales, deposits and withdrawals dated there are refused, and so is changing a sale's date out of or into it.

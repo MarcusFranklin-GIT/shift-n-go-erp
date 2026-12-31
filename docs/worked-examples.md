@@ -76,7 +76,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 
 **W12. Edit posts only what changed**
 - Each edit reverses the current net of a party whose share changes and posts the new share: back from 30,000 / 50,000 to 40,000 / 40,000 adds only Ravi −30,000 / +40,000 and company −50,000 / +40,000 (4 rows).
-- A party whose share does not change gets no rows. Saving with the same shares (only the buyer changed) adds no ledger or capital row; sale version +1.
+- A party whose share does not change gets no rows. Saving with the same shares and the same "Sold on" (only the buyer changed) adds no ledger or capital row; sale version +1. A changed "Sold on" moves the whole sale (ST11, ST12).
 
 **W13. Entry date**
 - W2 sold 20 January, no approved statement. Edit to 30,000 / 50,000: default entry date 20 January (the sale date in the form); reversal, new rows and capital entries all dated 20 January.
@@ -95,7 +95,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 
 
 **W16. Approve only an ended period**
-- Approving a statement whose period ends after today (IST) is BLOCKED: "This statement period ends on 31 Dec 2026. Approve it on or after that date." It stays a draft. A period ending today can be approved.
+- A statement can be approved only from the day after its period ends (IST). Approving one whose period ends today or later is BLOCKED: "This statement period ends on 31 Dec 2026. Approve it after that date." It stays a draft (ST10).
 
 **W17. A party is listed once**
 - Each party, the company included, has at most one share in a sale and at most one funding row on a new car. Each row is checked on its own, so a repeat would pass checks its total fails.
@@ -237,3 +237,27 @@ A refundable charge inside a car's price. It stays in the car's cost; when it co
 - No investor's total capital below zero.
 - Editing a sale gives the same balances as a fresh sale with the new split.
 - Confidential profit never appears in any investor, car or dashboard output.
+
+## Statements
+
+Company deposits 20,00,000 and Ravi 5,00,000 on 1 Jan. **KA-01** bought 5 Jan 4,00,000 (2,00,000 each); 10 Jan company repairs 15,000, Ravi RTO 5,000; sold 20 Jan 5,00,000, profit 80,000, 40,000 each (Ravi gets 2,45,000, company 2,55,000). **MH-02** bought 25 Jan 3,00,000 (company 1,00,000, Ravi 2,00,000); 3 Feb Ravi transport 10,000; sold 18 Feb 2,90,000, loss 20,000: Ravi 12,000, company 8,000 (Ravi gets 1,98,000, company 92,000). Ravi withdraws 50,000 on 28 Jan.
+
+- **ST1** Ravi, January (also when read in March): KA-01 sold, invested 2,05,000, profit 40,000; MH-02 in stock, 2,00,000, no profit. Invested 4,05,000, returns 2,45,000, profit 40,000. Opening 0, added 5,00,000, withdrawn 50,000, closing 4,90,000; in cars 2,00,000, free 2,90,000.
+- **ST2** Ravi, February: only MH-02, sold, 2,10,000, loss 12,000. Returns 1,98,000. Opening 4,90,000, closing 4,78,000, in cars 0, free 4,78,000.
+- **ST3** Ravi, 2026: both sold; invested 4,15,000, returns 4,43,000, profit 28,000, closing 4,78,000.
+- **ST4** January approved; on 10 Mar KA-01 is edited to Ravi 30,000 / company 50,000. January does not change. March: one line KA-01 "Changed after sale", -10,000; invested 0; opening 4,78,000, closing 4,68,000.
+- **ST5** January approved on 1 Feb; Ravi's MH-02 contribution then changed to 2,05,000: January still shows 2,00,000. If it is removed instead: January unchanged, and a draft of January made afterwards has no MH-02 line.
+- **ST6** An approved statement without a snapshot gives `report` null, the old lines and the stored totals.
+- **ST7** H11 February: no car line, holding charges returned 5,000, profit 0, returns 0, opening 5,25,000, closing 5,30,000, same in draft and approved.
+- **ST8** Asha deposits 2,00,000 on 3 Jan, no cars: no lines, closing and free 2,00,000.
+- **ST9** Ravi's January statement is approved. A new sale, deposit or withdrawal dated 31 Jan or earlier that concerns Ravi is refused with "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date."; the same entry dated 1 Feb is accepted.
+- **ST10** Ravi's December 2026 statement is refused on 31 Dec 2026 ("This statement period ends on 31 Dec 2026. Approve it after that date.") and approved on 1 Jan 2027.
+- **ST11** KA-01 sold 20 Jan, nothing approved, "Sold on" changed to 5 Feb: the sale moves completely (its ledger and capital rows are reversed on their own dates and posted again on 5 Feb). January draft: KA-01 in stock, invested 2,05,000, profit 0. February: KA-01 sold, invested 2,05,000, profit 40,000, returns 2,45,000. Total capital, free balance, cash and bank today are unchanged. Owner statement: January no car sold, profit 13,000, money in 20,38,000; February company share 40,000, money in 2,55,000. With Ravi 30,000 / company 50,000 in the same edit: January 0, February 30,000, returns 2,35,000. Moved to an earlier month (MH-02, a loss, from 18 Feb to 30 Jan): January shows it sold, invested 2,10,000, loss 12,000; February has no MH-02 line.
+- **ST12** January approved: changing KA-01's "Sold on" to 5 Feb is refused, and so is moving a February sale into January: "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date." Nothing is written.
+- **CS1** KA-01: price 4,00,000, expenses 20,000, cost 4,20,000, sold 5,00,000, profit 80,000, Ravi 40,000, company 40,000. **CS2** MH-02 on 1 Feb: no sale figures; after 18 Feb: cost 3,10,000, loss 20,000, Ravi -12,000, company -8,000. **CS3** H4 car: price 4,50,000 incl. 5,000, profit 50,000 before and after the charge is received.
+- Add for OS: 12 Jan loan commission 8,000; 15 Jan Park & Sell 4,30,000, owner 4,00,000; 31 Jan rent 25,000 paid and salary 40,000; confidential 25,000 on 20 Jan.
+- **OS1** January: bought 7,00,000; sold KA-01, company 40,000, investors 40,000; car expenses 20,000; profit 40,000 + 8,000 + 30,000 - 25,000 = **53,000**. Money in 22,93,000 (20,00,000 + 2,55,000 + 8,000 + 30,000), out 3,80,000 (3,00,000 + 15,000 + 25,000 + 40,000). In stock MH-02 3,00,000.
+- **OS2** February: MH-02 loss 20,000 (company -8,000, investors -12,000), result -8,000; money in 92,000, out 0; no stock.
+- **OS3** 2026: 45,000 = position profit 78,000 - loss 33,000.
+- **OS4** After the ST4 edit: January company 50,000, investors 30,000, profit 63,000; January money unchanged; March money in 10,000; 2026 profit 55,000 = position.
+- **OS5** Deposit 1,00,000 on 5 Feb reversed 6 Feb: February deposits 0. **OS6** More confidential profit, cash or bank, linked to KA-01 or not: every car, investor and owner statement is identical.

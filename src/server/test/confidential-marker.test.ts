@@ -7,8 +7,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { position } from "../capital/position";
 import * as capital from "../capital/service";
+import * as carStatement from "../car-statement/service";
 import * as cars from "../cars/service";
 import * as commissions from "../commissions/service";
+import * as companyStatement from "../company-statement/service";
 import * as confidential from "../confidential/service";
 import * as dashboard from "../dashboard/service";
 import * as holding from "../holding-charges/service";
@@ -56,6 +58,14 @@ async function reads(): Promise<Record<string, unknown>> {
   });
   const all: Record<string, () => Promise<unknown>> = {
     "capital.log": () => capital.log(at, { limit: 100 }),
+    "car-statement.forCar": async () => [
+      await carStatement.forCar(at, ka01),
+      await carStatement.forCar(at, mh01),
+    ],
+    "company-statement.forPeriod": async () => [
+      await companyStatement.forPeriod(at, { from: "2025-02-01", to: "2025-02-28" }),
+      await companyStatement.forPeriod(at, { from: "2025-01-01", to: "2025-12-31" }),
+    ],
     "cars.live": () => cars.live(at, "cars", ka01),
     "cars.company": () => cars.company(at),
     "cars.capitalRows": () => cars.capitalRows(at, ka01),
@@ -77,6 +87,7 @@ async function reads(): Promise<Record<string, unknown>> {
       await holding.forCar(at, ka01),
       await holding.forCar(at, mh01),
     ],
+    "investors.approvedFrom": () => investors.approvedFrom(at, [ravi, meena], "2025-01-01"),
     "investors.investor": () => investors.investor(at, ravi),
     "investors.accounts": async () => [
       await investors.accounts(at, ravi),
@@ -114,11 +125,10 @@ async function reads(): Promise<Record<string, unknown>> {
       await sales.preview(at, sale(mh01)),
       await sales.preview(at, sale(ka01)),
     ],
-    "sales.approvedFrom": () => sales.approvedFrom(at, [ravi, meena], "2025-01-01"),
     "sales.changedParties": () => sales.changedParties(at, sale(ka01)),
     "sales.entryDate": () => sales.entryDate(at, { ...sale(ka01), sold_on: "2025-02-01" }),
     "statements.report": () => statements.report(at, period),
-    "statements.listPage": () => statements.listPage(at),
+    "statements.list": () => statements.list(at, ravi),
     "statements.statementPage": async () => [
       await statements.statementPage(at, statement),
       await statements.statementPage(at, draft),
@@ -143,6 +153,7 @@ const NOT_SWEPT: Record<string, string[]> = {
     "transfer",
     "withdrawal",
   ],
+  "car-statement": [],
   cars: [
     "addContribution",
     "addExpense",
@@ -153,9 +164,17 @@ const NOT_SWEPT: Record<string, string[]> = {
     "updateExpense",
   ],
   commissions: ["create", "remove", "update"],
+  "company-statement": [],
   dashboard: [],
   "holding-charges": ["receive", "remove", "reopen", "set"],
-  investors: ["checkAccounts", "create", "deposit", "transfer", "withdraw"],
+  investors: [
+    "checkAccounts",
+    "checkNotApproved",
+    "create",
+    "deposit",
+    "transfer",
+    "withdraw",
+  ],
   "office-expenses": [
     "create",
     "createTemplate",
@@ -176,8 +195,10 @@ const NOT_SWEPT: Record<string, string[]> = {
 
 const modules: Record<string, object> = {
   capital,
+  "car-statement": carStatement,
   cars,
   commissions,
+  "company-statement": companyStatement,
   dashboard,
   "holding-charges": holding,
   investors,

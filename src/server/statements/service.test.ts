@@ -19,16 +19,18 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { position as companyPosition } from "../capital/position";
 import * as capital from "../capital/service";
 import * as cars from "../cars/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { insert } from "../db/write";
 import * as investors from "../investors/service";
+import * as holding from "../holding-charges/service";
 import { toDbPaise } from "../money";
 import * as sales from "../sales/service";
 import { testDb } from "../test/db";
 import { goodRows } from "../test/rows";
-import { approve, create, listPage, report, statementPage } from "./service";
+import { approve, create, list, report, statementPage } from "./service";
 
 const { db, client } = testDb();
 
@@ -66,6 +68,20 @@ const deposit = (party_id: string, rupees: number, date: string) =>
 
 const withdraw = (party_id: string, rupees: number, date: string) =>
   tx((t) => investors.withdraw(t, { party_id, amount: r(rupees), date }));
+
+/** A deposit row dated inside an approved period, as saved before the service refused it. */
+const late = (party_id: string, rupees: number, date: string) =>
+  tx((t) =>
+    insert(t, "ledger_entries", {
+      party_id,
+      car_id: null,
+      type: "deposit",
+      amount: toDbPaise(r(rupees)),
+      cash_amount: toDbPaise(r(rupees)),
+      date,
+      ref: "deposit",
+    })
+  );
 
 /** A ledger row as a sale edit writes it (step 13). */
 const share = (party_id: string, car_id: string, rupees: number, date: string, ref: string) =>
@@ -297,6 +313,7 @@ describe("approve", () => {
     expect(await count("statement_lines", { statement_id: jan })).toBe(2);
 
     const next = await draft(ravi, "2025-02-01", "2025-02-10");
+    at("2025-02-11T06:00:00Z");
     expect(await approveIt(next)).toMatchObject({
       opening_total_capital: 540000,
       closing_total_capital: 530000,
@@ -314,9 +331,9 @@ describe("approve", () => {
     const before = await page(id);
     const lines = await linesOf(id);
 
-    // Allowed today (a known gap): the approved statement must not change.
-    await deposit(ravi, 1000, "2025-01-25");
-    await deposit(ravi, 2000, "2024-12-01");
+    // Rows from before such dates were refused: the approved statement must not change.
+    await late(ravi, 1000, "2025-01-25");
+    await late(ravi, 2000, "2024-12-01");
 
     expect(await page(id)).toEqual(before);
     expect(await linesOf(id)).toEqual(lines);
@@ -376,7 +393,7 @@ describe("approve", () => {
     const id = await draft(ravi, "2026-01-01", "2026-12-31");
 
     await expect(approveIt(id)).rejects.toThrow(
-      "This statement period ends on 31 Dec 2026. Approve it on or after that date."
+      "This statement period ends on 31 Dec 2026. Approve it after that date."
     );
     expect(await doc("statements", id)).toMatchObject({
       status: "draft",
@@ -387,14 +404,14 @@ describe("approve", () => {
     expect(await count("statement_lines")).toBe(0);
   });
 
-  it("W16: today is the date in India, and a period ending today is allowed", async () => {
+  it("W16: today is the date in India, and a period ending today is refused", async () => {
     const ravi = await investor("Ravi", 500000);
     const id = await draft(ravi, "2026-01-01", "2026-12-31");
 
-    at("2026-12-30T18:00:00Z"); // 30 December, 23:30 in India
+    at("2026-12-31T18:00:00Z"); // 31 December, 23:30 in India
     await expect(approveIt(id)).rejects.toThrow("This statement period ends on 31 Dec 2026.");
 
-    at("2026-12-30T19:00:00Z"); // 31 December, 00:30 in India
+    at("2026-12-31T19:00:00Z"); // 1 January, 00:30 in India
     expect((await approveIt(id)).status).toBe("approved");
   });
 
@@ -433,21 +450,28 @@ describe("approve", () => {
 
   it("approval racing a withdrawal keeps closing = opening + lines", async () => {
     const ravi = await investor("Ravi", 500000);
+    let taken = 0;
     for (let run = 0; run < 10; run++) {
-      const id = await draft(ravi, "2025-01-01", "2025-01-31");
+      // A later end each run, so the withdrawal is dated after every approved statement.
+      const day = `2025-01-${10 + run}`;
+      const id = await draft(ravi, "2025-01-01", day);
 
-      await Promise.all([approveIt(id), withdraw(ravi, 1000, "2025-01-31")]);
+      const [approval, movement] = await Promise.allSettled([
+        approveIt(id),
+        withdraw(ravi, 1000, day),
+      ]);
 
+      expect(approval.status).toBe("fulfilled");
+      if (movement.status === "fulfilled") taken += 1000;
+      else expect(movement.reason.message).toContain("is approved. Pick a later date.");
       const statement = (await doc("statements", id)) as unknown as {
         opening_total_capital: number;
         closing_total_capital: number;
       };
       const frozen = (await linesOf(id)).reduce((sum, line) => sum + line[2], 0);
       expect(statement.closing_total_capital).toBe(statement.opening_total_capital + frozen);
-      // With or without this run's withdrawal, never anything between.
-      expect([r(500000 - run * 1000), r(500000 - (run + 1) * 1000)]).toContain(
-        statement.closing_total_capital
-      );
+      // A withdrawal that was saved is in the frozen figures.
+      expect(statement.closing_total_capital).toBe(r(500000 - taken));
     }
   });
 });
@@ -612,11 +636,9 @@ describe("pages", () => {
     await db
       .collection<{ _id: string }>("statements")
       .updateOne({ _id: removed }, { $set: { deleted_at: new Date() } });
-    await deposit(ravi, 1000, "2025-01-25");
+    await late(ravi, 1000, "2025-01-25");
 
-    const data = await listPage({ db });
-
-    expect(data.rows).toEqual([
+    expect(await list({ db }, ravi)).toEqual([
       expect.objectContaining({
         id: next,
         investor: "Ravi",
@@ -632,11 +654,20 @@ describe("pages", () => {
         closing: 540000,
       }),
     ]);
-    expect(data.investors).toEqual(await investors.positions({ db }));
   });
 
-  it("list: empty with no statements", async () => {
-    expect(await listPage({ db })).toEqual({ rows: [], investors: [] });
+  it("list: only the named investor's statements", async () => {
+    const ravi = await investor("Ravi", 500000);
+    const meena = await investor("Meena", 300000);
+    const asha = await investor("Asha", 200000);
+    const hers = await draft(meena, "2025-01-01", "2025-01-31");
+    const his = await draft(ravi, "2025-01-01", "2025-01-31");
+
+    const ids = async (party_id: string) => (await list({ db }, party_id)).map((row) => row.id);
+    expect(await ids(ravi)).toEqual([his]);
+    expect(await ids(meena)).toEqual([hers]);
+    expect(await ids(asha)).toEqual([]);
+    expect(await ids(UNKNOWN)).toEqual([]);
   });
 
   it("detail of a draft: live rows with totals from the report", async () => {
@@ -710,5 +741,669 @@ describe("pages", () => {
 
     expect(await statementPage({ db }, id)).toBeNull();
     expect(await statementPage({ db }, UNKNOWN)).toBeNull();
+  });
+});
+
+// --- the new investor statement: ST1-ST8 ---------------------------------------
+
+type Report = NonNullable<Awaited<ReturnType<typeof page>>["report"]>;
+type CarLine = Report["cars"][number];
+
+/** The car lines carry no promised order. */
+const byReg = (lines: CarLine[]) =>
+  [...lines].sort((a, b) => String(a.reg_no).localeCompare(String(b.reg_no)));
+
+const reportOn = async (id: string): Promise<Report> => {
+  const data = (await page(id)).report!;
+  return { ...data, cars: byReg(data.cars) };
+};
+
+const line = (
+  car_id: string,
+  reg_no: string,
+  state: CarLine["state"],
+  sold_on: string | null,
+  invested: number | null,
+  profit: number | null
+) => ({
+  car_id,
+  name: expect.stringContaining("Maruti Swift"),
+  reg_no,
+  state,
+  sold_on,
+  invested,
+  profit,
+});
+
+const swift = (reg_no: string, price: number, date: string, funding: [string, number][]) =>
+  tx((t) =>
+    cars.create(
+      t,
+      {
+        reg_no,
+        make: "Maruti",
+        model: "Swift",
+        purchase_price: r(price),
+        purchased_on: date,
+      },
+      funding.map(([party_id, rupees]) => ({ party_id, amount: r(rupees) }))
+    )
+  );
+
+const pay = (car_id: string, paid_by_party_id: string, rupees: number, date: string) =>
+  tx((t) =>
+    cars.addExpense(t, {
+      car_id,
+      paid_by_party_id,
+      category: "repair",
+      amount: r(rupees),
+      date,
+    })
+  );
+
+const sell = (
+  car_id: string,
+  sale_price: number,
+  sold_on: string,
+  shares: [string, number][]
+) =>
+  tx((t) =>
+    sales.record(t, {
+      car_id,
+      sale_price: r(sale_price),
+      sold_on,
+      shares: shares.map(([party_id, rupees]) => ({ party_id, amount: r(rupees) })),
+    })
+  );
+
+const resell = (car_id: string, sold_on: string, ravi: string, his: number, ours: number) =>
+  tx((t) =>
+    sales.edit(t, {
+      car_id,
+      sale_price: r(500000),
+      sold_on,
+      shares: [
+        { party_id: ravi, amount: r(his) },
+        { party_id: company, amount: r(ours) },
+      ],
+    })
+  );
+
+/** What must not change when a sale only moves: the balances today. */
+const standing = async (ravi: string) => ({
+  investor: await investors.position({ db }, ravi),
+  company: await companyPosition({ db }),
+});
+
+/** Ledger net of one sale by date, the dates that net to zero left out. */
+async function netByDate(ref: string) {
+  const net: Record<string, number> = {};
+  for (const row of await db.collection("ledger_entries").find({ ref }).toArray()) {
+    net[row.date] = (net[row.date] ?? 0) + row.amount;
+  }
+  return Object.fromEntries(Object.entries(net).filter(([, amount]) => amount !== 0));
+}
+
+/** The story of "Statements" in docs/worked-examples.md, up to 31 January 2026. */
+async function statementJanuary() {
+  at("2026-03-05T06:00:00Z");
+  await tx((t) =>
+    capital.deposit(t, { amount: r(2000000), date: "2026-01-01", source: "owner_funds" })
+  );
+  const ravi = await investor("Ravi", 500000, "2026-01-01");
+  const ka = await swift("KA-01", 400000, "2026-01-05", [
+    [company, 200000],
+    [ravi, 200000],
+  ]);
+  await pay(ka, company, 15000, "2026-01-10");
+  await pay(ka, ravi, 5000, "2026-01-10");
+  const kaSale = await sell(ka, 500000, "2026-01-20", [
+    [ravi, 40000],
+    [company, 40000],
+  ]);
+  const mh = await swift("MH-02", 300000, "2026-01-25", [
+    [company, 100000],
+    [ravi, 200000],
+  ]);
+  await withdraw(ravi, 50000, "2026-01-28");
+  return { ravi, ka, mh, kaSale };
+}
+
+async function february(world: { ravi: string; mh: string }) {
+  await pay(world.mh, world.ravi, 10000, "2026-02-03");
+  await sell(world.mh, 290000, "2026-02-18", [
+    [world.ravi, 12000],
+    [company, 8000],
+  ]);
+}
+
+async function statementStory() {
+  const world = await statementJanuary();
+  await february(world);
+  await expectPayouts(world.ka, 500000, [
+    [world.ravi, 245000],
+    [company, 255000],
+  ]);
+  await expectPayouts(world.mh, 290000, [
+    [world.ravi, 198000],
+    [company, 92000],
+  ]);
+  return world;
+}
+
+const jan = (ravi: string) => draft(ravi, "2026-01-01", "2026-01-31");
+const feb = (ravi: string) => draft(ravi, "2026-02-01", "2026-02-28");
+const mar = (ravi: string) => draft(ravi, "2026-03-01", "2026-03-31");
+
+const st1 = (world: { ka: string; mh: string }): Report => ({
+  cars: [
+    line(world.ka, "KA-01", "sold", "2026-01-20", 205000, 40000),
+    line(world.mh, "MH-02", "in_stock", null, 200000, null),
+  ],
+  invested: 405000,
+  returns: 245000,
+  profit: 40000,
+  opening: 0,
+  deposited: 500000,
+  withdrawn: 50000,
+  holding_returned: 0,
+  closing: 490000,
+  in_cars: 200000,
+  free_balance: 290000,
+});
+
+describe("investor statement report", () => {
+  it("ST1: January read in March: KA-01 sold, MH-02 in stock, draft and approved", async () => {
+    const world = await statementStory();
+    const id = await jan(world.ravi);
+
+    expect(await reportOn(id)).toEqual(st1(world));
+    await approveIt(id);
+    expect(await reportOn(id)).toEqual(st1(world));
+    const data = await page(id);
+    expect([data.opening, data.closing]).toEqual([0, 490000]);
+  });
+
+  it("ST2: February: only MH-02, sold at a loss of 12,000", async () => {
+    const world = await statementStory();
+    const id = await feb(world.ravi);
+    const expected: Report = {
+      cars: [line(world.mh, "MH-02", "sold", "2026-02-18", 210000, -12000)],
+      invested: 210000,
+      returns: 198000,
+      profit: -12000,
+      opening: 490000,
+      deposited: 0,
+      withdrawn: 0,
+      holding_returned: 0,
+      closing: 478000,
+      in_cars: 0,
+      free_balance: 478000,
+    };
+
+    expect(await reportOn(id)).toEqual(expected);
+    await approveIt(id);
+    expect(await reportOn(id)).toEqual(expected);
+  });
+
+  it("ST3: the year 2026: both sold, profit 28,000", async () => {
+    const world = await statementStory();
+    const id = await draft(world.ravi, "2026-01-01", "2026-12-31");
+
+    expect(await reportOn(id)).toEqual({
+      cars: [
+        line(world.ka, "KA-01", "sold", "2026-01-20", 205000, 40000),
+        line(world.mh, "MH-02", "sold", "2026-02-18", 210000, -12000),
+      ],
+      invested: 415000,
+      returns: 443000,
+      profit: 28000,
+      opening: 0,
+      deposited: 500000,
+      withdrawn: 50000,
+      holding_returned: 0,
+      closing: 478000,
+      in_cars: 0,
+      free_balance: 478000,
+    });
+  });
+
+  it("ST4: a sale edited after approval leaves January; March shows -10,000", async () => {
+    const world = await statementStory();
+    const january = await jan(world.ravi);
+    await approveIt(january);
+    const before = await page(january);
+
+    at("2026-03-10T06:00:00Z");
+    await resell(world.ka, "2026-01-20", world.ravi, 30000, 50000);
+    await expectPayouts(world.ka, 500000, [
+      [world.ravi, 235000],
+      [company, 265000],
+    ]);
+
+    expect(await page(january)).toEqual(before);
+    expect(await reportOn(january)).toEqual(st1(world));
+
+    const march = await mar(world.ravi);
+    const expected: Report = {
+      cars: [line(world.ka, "KA-01", "adjusted", "2026-01-20", null, -10000)],
+      invested: 0,
+      returns: -10000,
+      profit: -10000,
+      opening: 478000,
+      deposited: 0,
+      withdrawn: 0,
+      holding_returned: 0,
+      closing: 468000,
+      in_cars: 0,
+      free_balance: 468000,
+    };
+    expect(await reportOn(march)).toEqual(expected);
+    at("2026-04-01T06:00:00Z");
+    await approveIt(march);
+    expect(await reportOn(march)).toEqual(expected);
+  });
+
+  it("ST4: a sale edited within its month nets to one figure per car", async () => {
+    const world = await statementJanuary();
+    at("2026-03-05T07:00:00Z");
+    await resell(world.ka, "2026-01-20", world.ravi, 30000, 50000);
+    await expectPayouts(world.ka, 500000, [
+      [world.ravi, 235000],
+      [company, 265000],
+    ]);
+
+    const data = await reportOn(await jan(world.ravi));
+
+    expect(data.cars).toEqual([
+      line(world.ka, "KA-01", "sold", "2026-01-20", 205000, 30000),
+      line(world.mh, "MH-02", "in_stock", null, 200000, null),
+    ]);
+    expect(data).toMatchObject({ returns: 235000, profit: 30000, closing: 480000 });
+  });
+
+  it("ST11: moved to a later month: January in stock with profit 0, February sold", async () => {
+    const world = await statementJanuary();
+    const before = await standing(world.ravi);
+
+    await resell(world.ka, "2026-02-05", world.ravi, 40000, 40000);
+
+    await expectPayouts(world.ka, 500000, [
+      [world.ravi, 245000],
+      [company, 255000],
+    ]);
+    const january = await reportOn(await jan(world.ravi));
+    expect(january.cars).toEqual([
+      line(world.ka, "KA-01", "in_stock", null, 205000, null),
+      line(world.mh, "MH-02", "in_stock", null, 200000, null),
+    ]);
+    expect(january).toMatchObject({
+      returns: 0,
+      profit: 0,
+      closing: 450000,
+      in_cars: 405000,
+      free_balance: 45000,
+    });
+    const next = await reportOn(await feb(world.ravi));
+    expect(next.cars).toEqual([
+      line(world.ka, "KA-01", "sold", "2026-02-05", 205000, 40000),
+      line(world.mh, "MH-02", "in_stock", null, 200000, null),
+    ]);
+    expect(next).toMatchObject({ returns: 245000, profit: 40000, opening: 450000, closing: 490000 });
+    expect(await standing(world.ravi)).toEqual(before);
+  });
+
+  it("ST11: a share change in the same edit is all on the new date", async () => {
+    const world = await statementJanuary();
+
+    await resell(world.ka, "2026-02-05", world.ravi, 30000, 50000);
+
+    expect(await netByDate(world.kaSale)).toEqual({
+      "2026-02-05": r(80000),
+    });
+    expect(await reportOn(await jan(world.ravi))).toMatchObject({ profit: 0, closing: 450000 });
+    expect(await reportOn(await feb(world.ravi))).toMatchObject({
+      returns: 235000,
+      profit: 30000,
+      closing: 480000,
+    });
+  });
+
+  it("ST11: a loss moved to an earlier month; February has no MH-02 line", async () => {
+    const world = await statementStory();
+    const before = await standing(world.ravi);
+
+    await tx((t) =>
+      sales.edit(t, {
+        car_id: world.mh,
+        sale_price: r(290000),
+        sold_on: "2026-01-30",
+        shares: [
+          { party_id: world.ravi, amount: r(12000) },
+          { party_id: company, amount: r(8000) },
+        ],
+      })
+    );
+
+    const january = await reportOn(await jan(world.ravi));
+    expect(january.cars).toEqual([
+      line(world.ka, "KA-01", "sold", "2026-01-20", 205000, 40000),
+      line(world.mh, "MH-02", "sold", "2026-01-30", 210000, -12000),
+    ]);
+    expect(january).toMatchObject({ returns: 443000, profit: 28000, closing: 478000 });
+    const next = await reportOn(await feb(world.ravi));
+    expect(next).toMatchObject({ cars: [], profit: 0, opening: 478000, closing: 478000 });
+    expect(await standing(world.ravi)).toEqual(before);
+  });
+
+  it("ST11: a sale moved away and back leaves every figure as it was", async () => {
+    const world = await statementJanuary();
+    const before = await standing(world.ravi);
+
+    await resell(world.ka, "2026-02-05", world.ravi, 40000, 40000);
+    await resell(world.ka, "2026-01-20", world.ravi, 40000, 40000);
+
+    expect(await netByDate(world.kaSale)).toEqual({ "2026-01-20": r(80000) });
+    expect(await reportOn(await jan(world.ravi))).toEqual(st1(world));
+    expect(await reportOn(await feb(world.ravi))).toMatchObject({ profit: 0, returns: 0 });
+    expect(await standing(world.ravi)).toEqual(before);
+  });
+
+  it("ST12: a share still dated in an approved month stops the move", async () => {
+    const world = await statementJanuary();
+    await approveIt(await jan(world.ravi));
+    // As older code left it: a new sale date, with the share still in January.
+    await db
+      .collection<{ _id: string }>("car_sales")
+      .updateOne({ _id: world.kaSale }, { $set: { sold_on: "2026-02-05" } });
+
+    await expect(resell(world.ka, "2026-02-10", world.ravi, 40000, 40000)).rejects.toThrow(
+      "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date."
+    );
+  });
+
+  it("ST12: January approved: a sale cannot move out of it or into it", async () => {
+    const world = await statementStory();
+    await approveIt(await jan(world.ravi));
+    const saved = () =>
+      Promise.all(
+        ["ledger_entries", "capital_entries", "car_sales", "car_sale_shares"].map((name) =>
+          db.collection(name).find().sort({ _id: 1 }).toArray()
+        )
+      );
+    const before = await saved();
+    const refused = "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date.";
+
+    await expect(resell(world.ka, "2026-02-05", world.ravi, 40000, 40000)).rejects.toThrow(
+      refused
+    );
+    await expect(
+      tx((t) =>
+        sales.edit(t, {
+          car_id: world.mh,
+          sale_price: r(290000),
+          sold_on: "2026-01-30",
+          shares: [
+            { party_id: world.ravi, amount: r(12000) },
+            { party_id: company, amount: r(8000) },
+          ],
+        })
+      )
+    ).rejects.toThrow(refused);
+    expect(await saved()).toEqual(before);
+  });
+
+  it("ST10: December 2026 is refused on 31 Dec and approved on 1 Jan 2027", async () => {
+    at("2026-12-20T06:00:00Z");
+    const ravi = await investor("Ravi", 500000, "2026-01-01");
+    const id = await draft(ravi, "2026-12-01", "2026-12-31");
+
+    at("2026-12-31T06:00:00Z");
+    await expect(approveIt(id)).rejects.toThrow(
+      "This statement period ends on 31 Dec 2026. Approve it after that date."
+    );
+    at("2027-01-01T06:00:00Z");
+    expect((await approveIt(id)).status).toBe("approved");
+  });
+
+  it("ST5: a contribution changed after approval leaves January at 2,00,000", async () => {
+    const world = await statementJanuary();
+    at("2026-02-01T06:00:00Z");
+    const january = await jan(world.ravi);
+    await approveIt(january);
+    const row = (await db
+      .collection("car_contributions")
+      .findOne({ car_id: world.mh, party_id: world.ravi }))!;
+
+    await tx((t) => cars.updateContribution(t, { id: String(row._id), amount: r(205000) }));
+
+    expect(await reportOn(january)).toEqual(st1(world));
+    // A draft made now is live.
+    expect((await reportOn(await jan(world.ravi))).cars[1].invested).toBe(205000);
+  });
+
+  it("ST5: a removed contribution leaves January; a new draft has no MH-02 line", async () => {
+    const world = await statementJanuary();
+    at("2026-02-01T06:00:00Z");
+    const january = await jan(world.ravi);
+    await approveIt(january);
+    const row = (await db
+      .collection("car_contributions")
+      .findOne({ car_id: world.mh, party_id: world.ravi }))!;
+
+    await tx((t) => cars.removeContribution(t, String(row._id)));
+
+    expect(await reportOn(january)).toEqual(st1(world));
+    expect(await reportOn(await jan(world.ravi))).toEqual({
+      ...st1(world),
+      cars: [st1(world).cars[0]],
+      invested: 205000,
+      in_cars: 0,
+      free_balance: 490000,
+    });
+  });
+
+  it("ST5: a removed expense counts nowhere", async () => {
+    const world = await statementJanuary();
+    const expense = await pay(world.mh, world.ravi, 7000, "2026-01-30");
+    await tx((t) => cars.removeExpense(t, expense));
+
+    expect(await reportOn(await jan(world.ravi))).toEqual(st1(world));
+  });
+
+  it("ST5: approval stores the snapshot in paise", async () => {
+    const world = await statementJanuary();
+    const id = await jan(world.ravi);
+
+    await approveIt(id);
+
+    const { snapshot } = (await doc("statements", id)) as unknown as {
+      snapshot: { cars: { reg_no: string }[] };
+    };
+    const stored = (
+      car_id: string,
+      reg_no: string,
+      state: string,
+      sold_on: string | null,
+      invested: number,
+      profit: number | null
+    ) => ({ ...line(car_id, reg_no, state as CarLine["state"], sold_on, invested, profit) });
+    expect({
+      ...snapshot,
+      cars: [...snapshot.cars].sort((a, b) => a.reg_no.localeCompare(b.reg_no)),
+    }).toEqual({
+      deposited: r(500000),
+      withdrawn: r(50000),
+      profit: r(40000),
+      holding_returned: 0,
+      in_cars: r(200000),
+      cars: [
+        stored(world.ka, "KA-01", "sold", "2026-01-20", r(205000), r(40000)),
+        stored(world.mh, "MH-02", "in_stock", null, r(200000), null),
+      ],
+    });
+  });
+
+  it("ST5: approval racing a contribution freezes a whole state", async () => {
+    const world = await statementJanuary();
+    let before = 200000;
+    for (let run = 0; run < 10; run++) {
+      const id = await jan(world.ravi);
+
+      await Promise.all([
+        approveIt(id),
+        tx((t) =>
+          cars.addContribution(t, {
+            car_id: world.mh,
+            party_id: world.ravi,
+            amount: r(1000),
+            date: "2026-01-31",
+          })
+        ),
+      ]);
+
+      const data = await reportOn(id);
+      // With or without this run's 1,000, and every figure agrees.
+      expect([before, before + 1000]).toContain(data.in_cars);
+      expect(data.cars[1].invested).toBe(data.in_cars);
+      expect(data.invested).toBe(205000 + data.in_cars);
+      expect(data.free_balance).toBe(490000 - data.in_cars);
+      before += 1000;
+    }
+  });
+
+  it("ST1: the report has only this investor's money and share", async () => {
+    const world = await statementJanuary();
+    const meena = await investor("Meena", 100000, "2026-01-01");
+    await swift("TN-09", 60000, "2026-01-15", [[meena, 60000]]);
+    await tx((t) =>
+      cars.addContribution(t, {
+        car_id: world.mh,
+        party_id: meena,
+        amount: r(25000),
+        date: "2026-01-26",
+      })
+    );
+
+    expect(await reportOn(await jan(world.ravi))).toEqual(st1(world));
+  });
+
+  it("ST6: an old approved statement keeps the old lines and stored totals", async () => {
+    const world = await statementJanuary();
+    const id = await jan(world.ravi);
+    await approveIt(id);
+    await db
+      .collection<{ _id: string }>("statements")
+      .updateOne({ _id: id }, { $unset: { snapshot: "" } });
+    await late(world.ravi, 1000, "2026-01-31");
+
+    const data = await page(id);
+
+    expect(data.report).toBeNull();
+    expect([data.opening, data.closing]).toEqual([0, 490000]);
+    expect(await shown(id)).toEqual([
+      ["deposit", 500000, "Initial investment"],
+      ["profit_share", 40000, "KA-01"],
+      ["withdrawal", -50000, null],
+    ]);
+  });
+
+  it("ST6: an old confidential ledger row is never frozen", async () => {
+    const world = await statementJanuary();
+    await db.collection<{ _id: string }>("ledger_entries").insertOne({
+      ...(goodRows.ledger_entries() as { _id: string }),
+      ...{ party_id: world.ravi, type: "confidential", date: "2026-01-15" },
+    });
+    const id = await jan(world.ravi);
+
+    await approveIt(id);
+
+    expect((await linesOf(id)).map((row) => row[1]).sort()).toEqual([
+      "deposit",
+      "profit_share",
+      "withdrawal",
+    ]);
+    expect(await reportOn(id)).toEqual(st1(world));
+  });
+
+  it("ST7: February of H11: holding charge returned 5,000, no car line", async () => {
+    at("2026-03-05T06:00:00Z");
+    await tx((t) =>
+      capital.deposit(t, { amount: r(1000000), date: "2026-01-01", source: "owner_funds" })
+    );
+    const ravi = await investor("Ravi", 500000, "2026-01-01");
+    const car = await swift("KA-01", 450000, "2026-01-01", [
+      [company, 250000],
+      [ravi, 200000],
+    ]);
+    await tx((t) => holding.set(t, { car_id: car, amount: r(5000), from: "City Showroom" }));
+    await tx((t) =>
+      sales.record(t, {
+        car_id: car,
+        sale_price: r(500000),
+        sold_on: "2026-01-10",
+        shares: [
+          { party_id: ravi, amount: r(25000) },
+          { party_id: company, amount: r(25000) },
+        ],
+        returns: [{ party_id: ravi, cash: r(25000), bank: r(200000) }],
+      })
+    );
+    await expectPayouts(car, 500000, [
+      [ravi, 225000],
+      [company, 275000],
+    ]);
+    await approveIt(await jan(ravi));
+    const { id: charge } = (await holding.forCar({ db }, car))!;
+    await tx((t) =>
+      holding.receive(t, {
+        id: charge,
+        received_on: "2026-02-01",
+        investor_id: ravi,
+        cash: null,
+        bank: null,
+      })
+    );
+    const id = await feb(ravi);
+    const expected: Report = {
+      cars: [],
+      invested: 0,
+      returns: 0,
+      profit: 0,
+      opening: 525000,
+      deposited: 0,
+      withdrawn: 0,
+      holding_returned: 5000,
+      closing: 530000,
+      in_cars: 0,
+      free_balance: 530000,
+    };
+
+    expect(await reportOn(id)).toEqual(expected);
+    await approveIt(id);
+    expect(await reportOn(id)).toEqual(expected);
+  });
+
+  it("ST8: no cars: no lines, closing and free 2,00,000", async () => {
+    at("2026-03-05T06:00:00Z");
+    const asha = await investor("Asha", 200000, "2026-01-03");
+    const id = await jan(asha);
+    const expected: Report = {
+      cars: [],
+      invested: 0,
+      returns: 0,
+      profit: 0,
+      opening: 0,
+      deposited: 200000,
+      withdrawn: 0,
+      holding_returned: 0,
+      closing: 200000,
+      in_cars: 0,
+      free_balance: 200000,
+    };
+
+    expect(await reportOn(id)).toEqual(expected);
+    await approveIt(id);
+    expect(await reportOn(id)).toEqual(expected);
   });
 });

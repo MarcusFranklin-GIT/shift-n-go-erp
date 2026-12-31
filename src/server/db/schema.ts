@@ -171,6 +171,37 @@ const returnSignsCheck: Rule = {
   ],
 };
 
+/** What approval freezes on a statement (paise); absent on statements approved before it. */
+const statementSnapshot: Rule = {
+  bsonType: "object",
+  additionalProperties: false,
+  required: ["deposited", "withdrawn", "profit", "holding_returned", "in_cars", "cars"],
+  properties: {
+    deposited: money(),
+    withdrawn: money(),
+    profit: money(),
+    holding_returned: money(),
+    in_cars: money(),
+    cars: {
+      bsonType: "array",
+      items: {
+        bsonType: "object",
+        additionalProperties: false,
+        required: ["car_id", "name", "reg_no", "state", "sold_on", "invested", "profit"],
+        properties: {
+          car_id: uuid,
+          name: text,
+          reg_no: textOrNull,
+          state: oneOf("sold", "adjusted", "in_stock"),
+          sold_on: nullable(day),
+          invested: nullable(money()),
+          profit: nullable(money()),
+        },
+      },
+    },
+  },
+};
+
 /**
  * An entry with a `car_id` is that car's holding charge: money to receive, and only such a
  * settled one can name the investor who received it. A missing field is not null in `$expr`.
@@ -410,7 +441,10 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         closing_total_capital: nullable(money()),
         ...stamps,
       },
-      { checks: [{ $gte: ["$period_to", "$period_from"] }] }
+      {
+        checks: [{ $gte: ["$period_to", "$period_from"] }],
+        optional: { snapshot: statementSnapshot },
+      }
     ),
     indexes: [index({ party_id: 1, status: 1, period_to: 1 })],
   },

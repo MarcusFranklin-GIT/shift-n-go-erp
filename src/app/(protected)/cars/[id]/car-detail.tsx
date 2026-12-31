@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type {
   Car,
   CarContribution,
@@ -12,6 +13,7 @@ import type {
 } from "@/lib/types";
 import { formatDate, formatINR } from "@/lib/format";
 import { carTitle } from "@/lib/car";
+import { buttonVariants } from "@/components/ui/button";
 import { ListCard } from "@/components/app/list-card";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
@@ -64,7 +66,17 @@ export function CarDetail({
         description={car.reg_no && <span className="font-mono">{car.reg_no}</span>}
         backHref="/cars"
         backLabel="Cars"
-        actions={<StatusChip status={car.status} />}
+        actions={
+          <>
+            <StatusChip status={car.status} />
+            <Link
+              href={`/cars/${car.id}/statement`}
+              className={buttonVariants({ variant: "outline", className: "h-11" })}
+            >
+              Create statement
+            </Link>
+          </>
+        }
         className="pb-0"
       />
 

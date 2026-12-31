@@ -126,9 +126,11 @@ Nothing turns dark mode on, and there is no toggle. The `.dark` block holds neut
 - **Print:** `@page` is A4 portrait with 12mm margins (global). Sidebar, header, bottom nav and the
   page header stay `print:hidden`.
 
+- Investor, car and owner statements share one sheet (`src/components/app/statement-sheet.tsx`) and print button, so they look the same on screen and in print.
+
 ### Statement logo and watermark
 
-- Heading: `BrandMark size="lg"` 80px wide, left of "Investor statement".
+- Heading: `BrandMark size="lg"` 80px wide, left of the statement title.
 - `BrandWatermark` is the first child of the statement `SurfaceCard`, which needs
   `relative isolate print:isolation-auto print:bg-transparent`. It is a real `<Image>` (print drops
   CSS backgrounds) at 6% opacity, `aria-hidden`, behind the text.

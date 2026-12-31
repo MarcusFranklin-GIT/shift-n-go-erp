@@ -3,6 +3,7 @@
 **Files:** `src/app/(protected)/capital/{page,capital-view,capital-forms,categories,loading}.ts*`; `src/server/capital/{service,position,actions,hooks}.ts`
 
 ## Today
+- Create statement: a drawer picks a month or a year and opens `/capital/statement` (see [`owner-statement.md`](owner-statement.md)).
 - Stat cards: Total capital (double width), In cars, Free balance, Deposited, Withdrawn, Profit, Loss, Cash, Bank, Net return (profit - loss, shown when deposited > 0). Profit, Loss and Net return have a corner badge with the % of deposited (none when deposited is 0).
 - Deposit drawer: amount, date (IST today), source (owner funds, bank loan, other), received from, note, Cash + Bank split. Source bank loan presets All bank.
 - Withdraw drawer: amount, date, reason (salary, other), paid to, note, Cash + Bank split; then a confirm naming amount and split.
@@ -82,3 +83,4 @@ Each row's Cash and Bank parts are set when the row is written. Changing an amou
 - 2026-12-24: source links dark with red underline, 44px on phone. Checked (production build, sample data, 360px and 1440px): page opened with no console errors, overflow or clipped text; company capital deposit saved end-to-end at phone size (WebKit); withdraw saved with its confirm at 1440px; transfer and reverse drawers opened and closed with Esc, not saved.
 - 2026-12-25: "Net value" card removed: it always equalled total capital (plan remove-net-value). Checked in a browser on a local test database.
 - 2026-12-25: holding charges: a company receipt adds capital (not profit); an investor receipt is not logged here. Checked in a browser on a throwaway test database.
+- 2026-12-31: "Create statement" button added (monthly or yearly business statement). Checked in a browser on a throwaway test database.

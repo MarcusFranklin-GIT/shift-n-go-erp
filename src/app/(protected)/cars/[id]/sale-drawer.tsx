@@ -122,7 +122,9 @@ export function SaleDrawer({
   const key = built && !built.error ? JSON.stringify([price, built.shares]) : null;
   const current = key !== null && checked?.key === key ? checked : null;
   const preview = current?.data ?? null;
-  const entryKey = sale && key !== null && soldOn ? JSON.stringify([key, soldOn]) : null;
+  // A new sold date moves the whole sale there, so there is no separate entry date.
+  const moved = !!sale && !!soldOn && soldOn !== sale.sold_on;
+  const entryKey = sale && !moved && key !== null && soldOn ? JSON.stringify([key, soldOn]) : null;
   const currentEntry = entryKey !== null && defaultEntry?.key === entryKey ? defaultEntry : null;
   // The last default stays visible while the next one loads.
   const entryDate = typedEntryDate ?? defaultEntry?.date ?? "";
@@ -207,7 +209,7 @@ export function SaleDrawer({
   // The drawer's form is noValidate, so `max` alone does not block a future date.
   const futureError = "Date cannot be in the future";
   const datesSet =
-    !!soldOn && soldOn <= today && (!sale || (!entryPending && !!entryDate && entryDate <= today));
+    !!soldOn && soldOn <= today && (!sale || moved || (!entryPending && !!entryDate && entryDate <= today));
 
   function typeInvestor(partyId: string, value: string) {
     // The other investors keep what is on screen; the company takes the rest.
@@ -237,7 +239,7 @@ export function SaleDrawer({
       bank,
       returns,
     };
-    return run(() => (sale ? editSale({ ...input, entry_date: entryDate }) : recordSale(input)));
+    return run(() => (sale ? editSale({ ...input, entry_date: moved ? null : entryDate }) : recordSale(input)));
   }
 
   const nameOf = (partyId: string) =>
@@ -272,9 +274,11 @@ export function SaleDrawer({
             }${paidReturns
               .map((r) => ` ${r.label} ${formatINR(r.total)} (${describeSplit(r.split)}).`)
               .join("")}${
-              sale && entryDate
-                ? ` Changed shares are reversed and posted again, dated ${formatDate(entryDate)}.`
-                : ""
+              moved
+                ? ` The whole sale moves from ${formatDate(sale.sold_on)} to ${formatDate(soldOn)}.`
+                : sale && entryDate
+                  ? ` Changed shares are reversed and posted again, dated ${formatDate(entryDate)}.`
+                  : ""
             }`
           }
           confirmLabel={sale ? "Save changes" : "Confirm sale"}
@@ -293,10 +297,11 @@ export function SaleDrawer({
         label="Sold on"
         value={soldOn}
         max={today}
+        hint={moved ? "The profit and money of this sale move to this date." : undefined}
         error={!soldOn ? "Choose a date" : soldOn > today ? futureError : undefined}
         onChange={(e) => setSoldOn(e.target.value)}
       />
-      {sale && (
+      {sale && !moved && (
         <DateField
           label="Entry date"
           value={entryDate}

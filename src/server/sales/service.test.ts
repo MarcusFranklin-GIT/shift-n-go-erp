@@ -22,6 +22,7 @@ import * as capital from "../capital/service";
 import * as cars from "../cars/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import * as investors from "../investors/service";
+import * as statements from "../statements/service";
 import { testDb } from "../test/db";
 import { preview, record, type RecordInput, type ShareInput } from "./service";
 
@@ -941,5 +942,86 @@ describe("W17: a party is listed once", () => {
 
     expect((await look(car, 400_000, list)).errors).toEqual([message]);
     await expect(sell(car, 400_000, list)).rejects.toThrow(message);
+  });
+});
+
+describe("ST9: no sale inside an approved statement", () => {
+  const BLOCKED = "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date.";
+
+  const draftTo = (party_id: string, period_to: string) =>
+    tx((t) => statements.create(t, { party_id, period_from: "2026-01-01", period_to }));
+  const approveIt = (id: string) => tx((t) => statements.approve(t, id));
+
+  beforeEach(() => {
+    time = Date.parse("2026-03-05T06:00:00Z");
+  });
+
+  it("ST9: refused up to 31 Jan for an investor with money in the car, 1 Feb is not", async () => {
+    await seedCapital(10_000_000);
+    const ravi = await investor("Ravi", 500000);
+    const meena = await investor("Meena", 500000);
+    const car = await newCar("KA-01", 200000, [by(company, 100000), by(meena, 95000), by(ravi, 5000)]);
+    await approveIt(await draftTo(ravi, "2026-01-31"));
+    const list: Shares = [
+      [ravi, 0],
+      [meena, 15000],
+      [company, 10000],
+    ];
+    const before = await written();
+
+    // Ravi takes no share, and a break-even sale returns money too.
+    await expect(sell(car, 225000, list, { sold_on: "2026-01-31" })).rejects.toThrow(BLOCKED);
+    await expect(sell(car, 200000, [], { sold_on: "2025-12-31" })).rejects.toThrow(BLOCKED);
+    expect(await written()).toEqual(before);
+
+    await sell(car, 225000, list, { sold_on: "2026-02-01" });
+    expect(await count("car_sales", { car_id: car })).toBe(1);
+  });
+
+  it("ST9: a car without Ravi's money can still be sold in January", async () => {
+    await seedCapital(10_000_000);
+    const ravi = await investor("Ravi", 500000);
+    const car = await newCar("KA-02", 200000, [by(company, 200000)]);
+    await approveIt(await draftTo(ravi, "2026-01-31"));
+
+    await sell(car, 220000, [], { sold_on: "2026-01-31" });
+
+    expect(await count("car_sales", { car_id: car })).toBe(1);
+  });
+
+  it("ST9: an approval racing a sale lets nothing slip through", async () => {
+    await seedCapital(10_000_000);
+    const ravi = await investor("Ravi", 5_000_000);
+    for (let run = 0; run < 10; run++) {
+      const car = await newCar(`A${run}`, 200000, [by(company, 100000), by(ravi, 100000)]);
+      // A later end each run, so the date is after every statement approved before it.
+      const day = `2026-01-${10 + run}`;
+      const id = await draftTo(ravi, day);
+
+      const [approval, sale] = await Promise.allSettled([
+        approveIt(id),
+        sell(
+          car,
+          220000,
+          [
+            [ravi, 10000],
+            [company, 10000],
+          ],
+          { sold_on: day }
+        ),
+      ]);
+
+      expect(approval.status).toBe("fulfilled");
+      if (sale.status === "rejected") {
+        expect(sale.reason.message).toContain("is approved. Pick a later date.");
+      }
+      // A sale that was saved is in the frozen profit.
+      const statement = (await doc("statements", id)) as unknown as {
+        snapshot: { cars: { car_id: string; state: string }[] };
+      };
+      expect(statement.snapshot.cars.find((line) => line.car_id === car)!.state).toBe(
+        sale.status === "fulfilled" ? "sold" : "in_stock"
+      );
+    }
   });
 });

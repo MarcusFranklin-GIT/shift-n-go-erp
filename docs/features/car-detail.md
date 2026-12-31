@@ -1,9 +1,10 @@
 # Car detail (capital and expenses)
 **Route:** `/cars/[id]`
 **Files:** `src/app/(protected)/cars/[id]/{page,car-detail,contributions-section,expenses-section,money-entry}`
-Sale section: [car-sale.md](car-sale.md).
+Sale section: [car-sale.md](car-sale.md). Statement: [car-statement.md](car-statement.md).
 
 ## Today
+- "Create statement" in the header opens the car's [statement](car-statement.md).
 - Shared card, table, field and drawer look.
 - Tiles: purchase price, expected price (shown as none when blank), total cost, purchase date; status chip.
 - "Capital in this car" per party.
@@ -47,3 +48,4 @@ MongoDB, via `src/server/cars/`: `carPage` through `ownerRead` (car, contributio
 - 2026-12-24: "Paid by" lists investors with a contribution in the car (0 free included, expense-only payers excluded); investor options show the free amount.
 - 2026-12-24: a Cash and Bank split error on an expense or contribution is also shown by the save button (on a phone it was below the visible part). "Paid by", the refusal and the split error checked in a browser on a local test database.
 - 2026-12-25: holding charge section (add, edit, remove while pending). Checked in a browser on a throwaway test database.
+- 2026-12-31: "Create statement" button in the header (plan statements-in-place). Checked in a browser on a throwaway test database.

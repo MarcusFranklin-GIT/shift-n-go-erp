@@ -20,6 +20,7 @@ import * as capital from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { insert, update } from "../db/write";
 import { toDbPaise } from "../money";
+import * as statements from "../statements/service";
 import { testDb } from "../test/db";
 import {
   create,
@@ -496,5 +497,74 @@ describe("history", () => {
     expect(typeof rows[0].id).toBe("string");
     expect(new Date(rows[0].created_at).toISOString()).toBe(rows[0].created_at);
     expect(await history({ db }, meena)).toHaveLength(1);
+  });
+});
+
+// --- approved statements ------------------------------------------------------
+
+const BLOCKED = "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date.";
+
+const draftTo = (party_id: string, period_to: string) =>
+  tx((t) => statements.create(t, { party_id, period_from: "2026-01-01", period_to }));
+
+const approveIt = (id: string) => tx((t) => statements.approve(t, id));
+
+describe("ST9: nothing is dated inside an approved statement", () => {
+  beforeEach(() => {
+    time = Date.parse("2026-03-05T06:00:00Z");
+  });
+
+  it("ST9: a deposit or withdrawal dated 31 Jan or earlier is refused, 1 Feb is not", async () => {
+    const ravi = await open("Ravi", 500000);
+    const meena = await open("Meena", 300000);
+    const id = await draftTo(ravi, "2026-01-31");
+    // A draft blocks nothing.
+    await put(ravi, 1000, { date: "2026-01-31" });
+    await approveIt(id);
+    const before = await count("ledger_entries");
+
+    for (const date of ["2026-01-31", "2026-01-01", "2025-12-31"]) {
+      await expect(put(ravi, 1000, { date })).rejects.toThrow(BLOCKED);
+      await expect(take(ravi, 1000, { date })).rejects.toThrow(BLOCKED);
+    }
+    expect(await count("ledger_entries")).toBe(before);
+
+    await put(ravi, 1000, { date: "2026-02-01" });
+    await take(ravi, 1000, { date: "2026-02-01" });
+    // Another investor is not concerned.
+    await put(meena, 1000, { date: "2026-01-31" });
+    await take(meena, 1000, { date: "2026-01-31" });
+    expect(await count("ledger_entries")).toBe(before + 4);
+  });
+
+  it("ST9: an approval racing a deposit or withdrawal lets nothing slip through", async () => {
+    const ravi = await open("Ravi", 500000);
+    for (let run = 0; run < 10; run++) {
+      // A later end each run, so the date is after every statement approved before it.
+      const day = `2026-01-${10 + run}`;
+      const id = await draftTo(ravi, day);
+      const move = run % 2 === 0 ? put : take;
+
+      const [approval, movement] = await Promise.allSettled([
+        approveIt(id),
+        move(ravi, 1000, { date: day }),
+      ]);
+
+      expect(approval.status).toBe("fulfilled");
+      if (movement.status === "rejected") {
+        expect(movement.reason.message).toContain("is approved. Pick a later date.");
+      }
+      // Whatever was saved up to the period end is in the frozen closing figure.
+      const rows = await db
+        .collection("ledger_entries")
+        .find({ party_id: ravi, date: { $lte: day } })
+        .toArray();
+      const statement = await db
+        .collection<{ _id: string }>("statements")
+        .findOne({ _id: id });
+      expect(Number((statement as Record<string, unknown>).closing_total_capital)).toBe(
+        rows.reduce((sum, row) => sum + Number(row.amount), 0)
+      );
+    }
   });
 });

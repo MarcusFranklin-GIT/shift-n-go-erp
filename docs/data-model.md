@@ -43,7 +43,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `car_sales` | One active sale per car | car_id, sale_price, sold_on, buyer, version, return_cash, return_bank, entry_date, investor_returns (optional: party_id, cash, bank) | write |
 | `car_sale_shares` | Typed share per party per sale version | sale_id, party_id, amount, version | append |
 | `ledger_entries` | Investor and company ledger (type includes `holding_charge_return`) | party_id, car_id, type, amount, date, ref, line_no | append |
-| `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals | write |
+| `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals, optional `snapshot` (set on approval; absent on old statements, which show the stored lines) | write |
 | `statement_lines` | Frozen lines of an approved statement | statement_id, date, type, car_id, description, amount, line_no | append |
 | `capital_entries` | Company capital log | seq, entry_date, amount, bank_amount, cash_amount, direction, category, reason, source_table, source_id, corrects_entry_id | append |
 | `ps_cars` | Park & Sell | owner_name, owner_price (agreed, optional), expected_price (optional), status, final_price (sold), owner_paid (set on Sold only), sold_on, split | write |

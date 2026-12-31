@@ -91,7 +91,7 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
 - After the sale, each investor's capital in that car stops being "in cars" and is free again, plus their profit (or minus their loss). They can reinvest it.
 - A **sale preview** shows the split and each investor's new total capital and free balance before the dealer confirms.
 - A sale can be **edited** later (price or split). The app posts reversing entries and new entries in one transaction, with the same checks. A loss that would make any investor's total capital negative is blocked.
-- Edit entries carry an **entry date** the owner can pick (default: the sale date; today if that is not allowed). It must be after the latest approved statement period of every investor whose share changes. Sale date and entry date are never after today (IST). See W9, W11 to W15.
+- Edit entries carry an **entry date** the owner can pick (default: the sale date; today if that is not allowed). It must be after the latest approved statement period of every investor whose share changes. Sale date and entry date are never after today (IST). See W9, W11 to W15. A changed "Sold on" date takes no entry date: the whole sale moves to the new date, and is refused when the old or new date is in an approved period (ST11, ST12).
 
 ### 3.4 Kept from before
 - **Park & Sell**: someone else's car. Not stock, not an investment. Income = sold price − money given to the owner; never a loss, recorded only when Sold. The agreed owner price and the expected price are optional and informational. Statuses Available / Reserved / Sold / Unavailable. Can be shown on the future showroom.
@@ -100,6 +100,7 @@ These replace the old per-car profit%/loss% rules. Rules marked **NEW** change t
 - **Office expenses**: company only. Recurring items create a "Paid?" reminder each month; nothing is paid automatically.
 - **Receivables / payables**: entered by hand (a car's holding charge is the exception, see 3.2), kept separate from account balances, no car installments.
 - **Investor statements**: PDF, owner approves each one, and an **approved statement is frozen** (later edits show up as adjustment lines on the next statement).
+- 2026-12-31 (in place, `feature/statements-in-place`): no Statements page. Investor statements are made from the investor page, car statements from the car page, owner statements from `/capital`; years run January to December. Sales, deposits and withdrawals dated inside an approved investor period are refused. Investor statements show deposits and withdrawals as totals; owner statements show no balances.
 - Single owner login. Roles, investor portal, public showroom, tax/GST: later, not now.
 
 ### 3.5 Company capital (NEW, `docs/plans/capital.md`; Cash and Bank split in `docs/plans/capital-cash-bank.md`)
@@ -142,7 +143,7 @@ The owner is unhappy with the current UI (New Car form looked unstyled with a se
 - Status chips with fixed colours: Available (green), Reserved (amber), Sold (grey), Unavailable (red outline).
 - Forms: one column, labels above fields, a sticky bottom action bar on mobile. Use sheets (bottom drawer on mobile, side panel on desktop) instead of small dialogs. Fix select z-index inside sheets.
 
-**Navigation**: bottom tab bar on mobile (Home, Cars, Investors, Money, More), sidebar on desktop. "More" holds Park & Sell, Commissions, Office expenses, Receivables/Payables, Statements, Confidential.
+**Navigation**: bottom tab bar on mobile (Home, Cars, Investors, Money, More), sidebar on desktop. "More" holds Park & Sell, Commissions, Office expenses, Receivables/Payables, Confidential. (No Statements entry; statements live on the investor, car and capital pages.)
 
 **Screens**
 | Screen | What it shows |
@@ -153,8 +154,8 @@ The owner is unhappy with the current UI (New Car form looked unstyled with a se
 | Car detail | Header with status chip and cost. Tabs: **Funding** (who paid what), **Expenses** (list + add), **Sale** (record or view), **Documents** (placeholder for later). |
 | Sale tab | Sale price and date. Shows cost and profit/loss. One amount field per party; the last field auto-fills. Live **preview** card: each party's share, each investor's new total capital and free balance, warnings in amber, blocks in red with the reason. Confirm button disabled while blocked. After sale: read-only summary with "Edit sale". |
 | Investors | List: name, free balance, in cars, net value; negative free balance flagged. |
-| Investor detail | Balance card (total capital, in cars, free, net value), actions (Add investment, Withdraw), cars they are in, history (ledger), reports tab with Month / Year / All-time switch, statements. |
-| Statements | List per investor, draft/approved, approve, print/PDF. Approved ones read-only from the snapshot. |
+| Investor detail | Balance card (total capital, in cars, free, net value), actions (Add investment, Withdraw), cars they are in, history (ledger), statements list with Create statement (monthly or yearly). |
+| Statements | No separate page. Created from investor, car and capital pages; approved investor statements read-only from the snapshot. |
 | Confidential | Owner-only earnings list and total. Visually distinct (lock icon). |
 
 ## 6. Milestones
@@ -310,7 +311,7 @@ Starting point: investor **Ravi** deposits 5,00,000. Investor **Meena** deposits
 
 **W12. Edit posts only what changed**
 - Each edit reverses the current net of a party whose share changes and posts the new share: back from 30,000 / 50,000 to 40,000 / 40,000 adds only Ravi −30,000 / +40,000 and company −50,000 / +40,000 (4 rows).
-- A party whose share does not change gets no rows. Saving with the same shares (only the buyer changed) adds no ledger or capital row; sale version +1.
+- A party whose share does not change gets no rows. Saving with the same shares and the same "Sold on" (only the buyer changed) adds no ledger or capital row; sale version +1. A changed "Sold on" moves the whole sale (ST11, ST12).
 
 **W13. Entry date**
 - W2 sold 20 January, no approved statement. Edit to 30,000 / 50,000: default entry date 20 January (the sale date in the form); reversal, new rows and capital entries all dated 20 January.
@@ -422,6 +423,30 @@ A refundable charge inside a car's price. It stays in the car's cost; when it co
 - **H11** (from H4) Dated 6 Mar or 9 Jan: BLOCKED. Ravi's January statement approved (closing 5,25,000): his receipt dated 20 Jan is BLOCKED, the company's is allowed; Ravi's dated 1 Feb is allowed. February: opening 5,25,000, one line +5,000 "Holding charge returned" KA-01, closing 5,30,000, the same in draft and approved; report profit 0, deposited 0. A statement ending 5 Mar approved today: reopening is BLOCKED until tomorrow.
 - **H12** (fresh) TN-09 bought 6,00,000 incl. 5,000 (company 2,00,000, Ravi 3,00,000, Meena 1,00,000), sold 10 Jan for 6,90,000. Ravi receives 20 Jan, reopened 5 Mar. Dated 25 Jan again: BLOCKED for Ravi (January would count 10,000), for Meena, and after remove-and-re-add. Allowed: the company dated 25 Jan, or Meena dated 5 Mar.
 - **H13** Two parallel receipts: one passes, one row. A manual entry without the new fields can still be edited, settled, reopened and deleted.
+
+### Statements
+
+Company deposits 20,00,000 and Ravi 5,00,000 on 1 Jan. **KA-01** bought 5 Jan 4,00,000 (2,00,000 each); 10 Jan company repairs 15,000, Ravi RTO 5,000; sold 20 Jan 5,00,000, profit 80,000, 40,000 each (Ravi gets 2,45,000, company 2,55,000). **MH-02** bought 25 Jan 3,00,000 (company 1,00,000, Ravi 2,00,000); 3 Feb Ravi transport 10,000; sold 18 Feb 2,90,000, loss 20,000: Ravi 12,000, company 8,000 (Ravi gets 1,98,000, company 92,000). Ravi withdraws 50,000 on 28 Jan.
+
+- **ST1** Ravi, January (also when read in March): KA-01 sold, invested 2,05,000, profit 40,000; MH-02 in stock, 2,00,000, no profit. Invested 4,05,000, returns 2,45,000, profit 40,000. Opening 0, added 5,00,000, withdrawn 50,000, closing 4,90,000; in cars 2,00,000, free 2,90,000.
+- **ST2** Ravi, February: only MH-02, sold, 2,10,000, loss 12,000. Returns 1,98,000. Opening 4,90,000, closing 4,78,000, in cars 0, free 4,78,000.
+- **ST3** Ravi, 2026: both sold; invested 4,15,000, returns 4,43,000, profit 28,000, closing 4,78,000.
+- **ST4** January approved; on 10 Mar KA-01 is edited to Ravi 30,000 / company 50,000. January does not change. March: one line KA-01 "Changed after sale", -10,000; invested 0; opening 4,78,000, closing 4,68,000.
+- **ST5** January approved on 1 Feb; Ravi's MH-02 contribution then changed to 2,05,000: January still shows 2,00,000. If it is removed instead: January unchanged, and a draft of January made afterwards has no MH-02 line.
+- **ST6** An approved statement without a snapshot gives `report` null, the old lines and the stored totals.
+- **ST7** H11 February: no car line, holding charges returned 5,000, profit 0, returns 0, opening 5,25,000, closing 5,30,000, same in draft and approved.
+- **ST8** Asha deposits 2,00,000 on 3 Jan, no cars: no lines, closing and free 2,00,000.
+- **ST9** Ravi's January statement is approved. A new sale, deposit or withdrawal dated 31 Jan or earlier that concerns Ravi is refused with "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date."; the same entry dated 1 Feb is accepted.
+- **ST10** Ravi's December 2026 statement is refused on 31 Dec 2026 ("This statement period ends on 31 Dec 2026. Approve it after that date.") and approved on 1 Jan 2027.
+- **ST11** KA-01 sold 20 Jan, nothing approved, "Sold on" changed to 5 Feb: the sale moves completely (its ledger and capital rows are reversed on their own dates and posted again on 5 Feb). January draft: KA-01 in stock, invested 2,05,000, profit 0. February: KA-01 sold, invested 2,05,000, profit 40,000, returns 2,45,000. Total capital, free balance, cash and bank today are unchanged. Owner statement: January no car sold, profit 13,000, money in 20,38,000; February company share 40,000, money in 2,55,000. With Ravi 30,000 / company 50,000 in the same edit: January 0, February 30,000, returns 2,35,000. Moved to an earlier month (MH-02, a loss, from 18 Feb to 30 Jan): January shows it sold, invested 2,10,000, loss 12,000; February has no MH-02 line.
+- **ST12** January approved: changing KA-01's "Sold on" to 5 Feb is refused, and so is moving a February sale into January: "Ravi's statement up to 31 Jan 2026 is approved. Pick a later date." Nothing is written.
+- **CS1** KA-01: price 4,00,000, expenses 20,000, cost 4,20,000, sold 5,00,000, profit 80,000, Ravi 40,000, company 40,000. **CS2** MH-02 on 1 Feb: no sale figures; after 18 Feb: cost 3,10,000, loss 20,000, Ravi -12,000, company -8,000. **CS3** H4 car: price 4,50,000 incl. 5,000, profit 50,000 before and after the charge is received.
+- Add for OS: 12 Jan loan commission 8,000; 15 Jan Park & Sell 4,30,000, owner 4,00,000; 31 Jan rent 25,000 paid and salary 40,000; confidential 25,000 on 20 Jan.
+- **OS1** January: bought 7,00,000; sold KA-01, company 40,000, investors 40,000; car expenses 20,000; profit 40,000 + 8,000 + 30,000 - 25,000 = **53,000**. Money in 22,93,000 (20,00,000 + 2,55,000 + 8,000 + 30,000), out 3,80,000 (3,00,000 + 15,000 + 25,000 + 40,000). In stock MH-02 3,00,000.
+- **OS2** February: MH-02 loss 20,000 (company -8,000, investors -12,000), result -8,000; money in 92,000, out 0; no stock.
+- **OS3** 2026: 45,000 = position profit 78,000 - loss 33,000.
+- **OS4** After the ST4 edit: January company 50,000, investors 30,000, profit 63,000; January money unchanged; March money in 10,000; 2026 profit 55,000 = position.
+- **OS5** Deposit 1,00,000 on 5 Feb reversed 6 Feb: February deposits 0. **OS6** More confidential profit, cash or bank, linked to KA-01 or not: every car, investor and owner statement is identical.
 
 ## 8. How to work in this repo
 

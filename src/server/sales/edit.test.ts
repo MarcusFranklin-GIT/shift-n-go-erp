@@ -373,7 +373,8 @@ describe("entryDate", () => {
     const next = split(ravi, 30000, 50000);
 
     expect(await prefill(car, 500000, "2025-01-20", next)).toBe("2025-02-10");
-    expect(await prefill(car, 500000, "2025-01-31", next)).toBe("2025-02-10");
+    // A changed sale date is where the whole sale goes (ST11).
+    expect(await prefill(car, 500000, "2025-01-31", next)).toBe("2025-01-31");
     expect(await prefill(car, 500000, "2025-02-01", next)).toBe("2025-02-01");
     // Nobody with a statement is affected.
     expect(await prefill(car, 500000, "2025-01-20", split(ravi, 40000, 40000))).toBe(
@@ -430,6 +431,7 @@ describe("edit", () => {
     });
     expect(await count("statement_lines", { statement_id: jan })).toBe(2);
     const feb = await draft(ravi, "2025-02-01", "2025-02-10");
+    at("2025-02-11T06:00:00Z");
     expect(await approve(feb)).toMatchObject({
       opening_total_capital: 540000,
       closing_total_capital: 530000,
@@ -474,14 +476,13 @@ describe("edit", () => {
     expect(await saleOf(car)).toMatchObject({ version: 3, entry_date: "2025-01-25" });
   });
 
-  it("W12: the same shares with a new buyer and date post nothing; version + 1", async () => {
+  it("W12: the same shares with a new buyer post nothing; version + 1", async () => {
     const { ravi, car } = await januaryApproved();
     const added = await mark();
 
     // Inside Ravi's approved period, but he is not affected.
     await change(car, 500000, split(ravi, 40000, 40000), {
       buyer: "Suresh",
-      sold_on: "2025-01-21",
       entry_date: "2025-01-25",
     });
 
@@ -489,7 +490,7 @@ describe("edit", () => {
     expect(await added.capital()).toEqual([]);
     expect(await saleOf(car)).toMatchObject({
       buyer: "Suresh",
-      sold_on: "2025-01-21",
+      sold_on: "2025-01-20",
       version: 2,
       entry_date: "2025-01-25",
     });

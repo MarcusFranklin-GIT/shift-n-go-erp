@@ -15,6 +15,7 @@ import { checkAccount, split, type Reader, type Split } from "../capital/service
 import { lock } from "../db/locks";
 import type { Tx } from "../db/tx";
 import { insert } from "../db/write";
+import { dayText } from "../day-text";
 import { UserError } from "../errors";
 import { inr, toDbPaise, toRupees } from "../money";
 
@@ -87,6 +88,51 @@ async function movementRow(
   return row._id;
 }
 
+/** Approved statements of the investors among `partyIds` that end on or after `day`. */
+export async function approvedFrom({ db, session }: Reader, partyIds: string[], day: string) {
+  const investorRows = await db
+    .collection<Row>("parties")
+    .find({ _id: { $in: partyIds }, kind: "investor" }, { session })
+    .toArray();
+  const names = new Map(investorRows.map((party) => [party._id, String(party.name)]));
+  const statements = await db
+    .collection("statements")
+    .find(
+      {
+        party_id: { $in: [...names.keys()] },
+        status: "approved",
+        deleted_at: null,
+        period_to: { $gte: day },
+      },
+      { session }
+    )
+    .toArray();
+  return statements.map((row) => ({
+    name: names.get(row.party_id)!,
+    from: String(row.period_from),
+    to: String(row.period_to),
+  }));
+}
+
+/**
+ * Refuses a new entry dated `day` when a statement of one of the investors is approved up to
+ * that day or later. The caller locks the parties first, as approval does.
+ */
+export async function checkNotApproved(
+  reader: Reader,
+  partyIds: string[],
+  day: string
+): Promise<void> {
+  const [latest] = (await approvedFrom(reader, partyIds, day)).sort(
+    (a, b) => b.to.localeCompare(a.to) || a.name.localeCompare(b.name, "en-IN")
+  );
+  if (latest) {
+    throw new UserError(
+      `${latest.name}'s statement up to ${dayText(latest.to)} is approved. Pick a later date.`
+    );
+  }
+}
+
 /** Returns the new party's id. */
 export async function create(tx: Tx, input: CreateInput): Promise<string> {
   const name = input.name?.trim();
@@ -124,6 +170,7 @@ async function checkMovement(tx: Tx, { party_id, amount }: MovementInput, plural
 export async function deposit(tx: Tx, input: MovementInput): Promise<string> {
   await checkMovement(tx, input, "deposits");
   const { party_id, amount, date, note } = input;
+  await checkNotApproved(tx, [party_id], date);
   const cash = amount - split(amount, input);
   return movementRow(tx, party_id, "deposit", amount, cash, date, note ?? "deposit");
 }
@@ -238,6 +285,7 @@ export async function holdings(
 export async function withdraw(tx: Tx, input: MovementInput): Promise<string> {
   const party = await checkMovement(tx, input, "withdrawals");
   const { party_id, amount, date, note } = input;
+  await checkNotApproved(tx, [party_id], date);
 
   // Every ledger type counts here, as in the SQL withdrawal.
   const before = await accounts(tx, party_id);

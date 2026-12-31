@@ -1,9 +1,8 @@
+import { redirect } from "next/navigation";
 import { ownerRead } from "@/server/auth/owner";
-import * as statements from "@/server/statements/service";
-import { StatementsList } from "./statements-list";
 
+/** Old address: statements now sit on each investor's page. */
 export default async function StatementsPage() {
-  const data = await ownerRead((ctx) => statements.listPage(ctx));
-
-  return <StatementsList {...data} />;
+  await ownerRead(async () => null);
+  redirect("/investors");
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { todayIST } from "@/lib/date";
+import { nextDay, todayIST } from "@/lib/date";
 import { formatDate, formatINR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -24,7 +24,7 @@ export function ApproveButton({
   const [open, setOpen] = useState(false);
   const { run } = useAction();
   // The server refuses this too: entries could still be added to an unfinished period.
-  const unfinished = to > todayIST();
+  const unfinished = to >= todayIST();
 
   return (
     <>
@@ -33,7 +33,7 @@ export function ApproveButton({
           Approve
         </Button>
         {unfinished && (
-          <p className="text-xs text-muted-foreground">Can approve on {formatDate(to)}</p>
+          <p className="text-xs text-muted-foreground">Can approve from {formatDate(nextDay(to))}</p>
         )}
       </div>
       <ConfirmDialog
