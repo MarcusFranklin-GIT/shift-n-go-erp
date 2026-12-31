@@ -47,7 +47,6 @@ const newCar = (holding_charge?: { amount: string; from?: string | null }) =>
       make: "Maruti",
       model: "Swift",
       purchase_price: "4,50,000",
-      expected_price: "",
       purchased_on: "2026-01-01",
     },
     funding: [{ party_id: company, amount: "4,50,000" }],

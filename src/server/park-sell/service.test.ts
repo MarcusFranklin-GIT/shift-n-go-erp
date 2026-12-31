@@ -8,13 +8,13 @@
  * - audit trigger: the audit test below.
  * - record_ps_sale / cancel_ps_sale exist: the tests below call record and cancel.
  */
+import type { Document } from "mongodb";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-
-import { AMOUNT_ERROR } from "@/lib/paise";
 
 import { accounts, deposit, log, withdrawal } from "../capital/service";
 import { clock, runTx, type Tx } from "../db/tx";
 import { testDb } from "../test/db";
+import { goodRows, paise } from "../test/rows";
 import {
   cancelSale,
   create,
@@ -47,14 +47,7 @@ beforeEach(() => {
 const tx = <T>(work: (t: Tx) => Promise<T>) => runTx({ client, db, userId: "owner" }, work);
 
 const car = (extra: Partial<PsCarInput> = {}) =>
-  tx((t) =>
-    create(t, {
-      owner_name: "Suresh",
-      owner_price: r(400000),
-      expected_price: r(450000),
-      ...extra,
-    })
-  );
+  tx((t) => create(t, { owner_name: "Suresh", ...extra }));
 
 /** Rupees; our share is the rest unless a test types it. Cash and bank are paise. */
 const sell = (
@@ -79,6 +72,14 @@ const total = async () => (await accounts({ db })).total;
 const logRows = () => log({ db });
 const only = async () => (await list({ db }))[0];
 const byId = async (id: string) => (await list({ db })).find((c) => c.id === id)!;
+const stored = async (id: string) =>
+  (await db.collection<Document & { _id: string }>("ps_cars").findOne({ _id: id }))!;
+
+/** A listing has no price: nothing expected or agreed, stored or listed. */
+function expectNoPrices(row: object) {
+  expect(row).not.toHaveProperty("owner_price");
+  expect(row).not.toHaveProperty("expected_price");
+}
 
 /** Both payouts of one sale to the paisa, and that they sum to the sold price. */
 async function expectPayouts(id: string, price: number, paid: number, share: number) {
@@ -103,8 +104,6 @@ describe("listing", () => {
     expect(rows.map((c) => c.owner_name)).toEqual(["Anil", "Suresh"]);
     expect(rows[1]).toMatchObject({
       owner_phone: "98450",
-      owner_price: 400000,
-      expected_price: 450000,
       status: "Available",
       final_price: null,
       owner_paid: null,
@@ -112,27 +111,20 @@ describe("listing", () => {
       deleted_at: null,
     });
     expect(rows[0].owner_phone).toBeNull();
+    rows.forEach(expectNoPrices);
     expect(await logRows()).toEqual([]);
   });
 
-  it("rejects a blank name and non-positive prices", async () => {
+  it("rejects a blank name", async () => {
     await expect(car({ owner_name: "  " })).rejects.toThrow("Enter the owner's name.");
-    await expect(car({ owner_price: 0 })).rejects.toThrow("amount");
-    await expect(car({ expected_price: -1 })).rejects.toThrow("amount");
     expect(await list({ db })).toEqual([]);
   });
 
   it("edits a car", async () => {
     const id = await car();
-    await tx((t) =>
-      update(t, id, { owner_name: "Ravi", owner_price: r(300000), expected_price: r(350000) })
-    );
-    expect(await only()).toMatchObject({
-      owner_name: "Ravi",
-      owner_phone: null,
-      owner_price: 300000,
-      expected_price: 350000,
-    });
+    await tx((t) => update(t, id, { owner_name: "Ravi" }));
+    expect(await only()).toMatchObject({ owner_name: "Ravi", owner_phone: null });
+    expectNoPrices(await stored(id));
   });
 
   it("moves between Available, Reserved and Unavailable; a stale status does nothing", async () => {
@@ -284,10 +276,9 @@ describe("sale: owner's money and our share", () => {
     );
     const balances = async (cash: number, bank: number) =>
       expect(await accounts({ db })).toEqual({ cash, bank, total: cash + bank });
-    const agreed = { owner_price: r(950000), expected_price: r(1000000) };
 
     // PS1
-    const first = await car(agreed);
+    const first = await car();
     await sell(first, 1000000, 950000);
     await expectPayouts(first, 1000000, 950000, 50000);
     await balances(110000, 40000);
@@ -295,13 +286,12 @@ describe("sale: owner's money and our share", () => {
     expect((await logRows())[0]).toMatchObject({ category: "reversal", amount: -50000 });
     expect(await byId(first)).toMatchObject({
       status: "Available",
-      owner_price: 950000,
       owner_paid: null,
       final_price: null,
     });
     await balances(60000, 40000);
 
-    // PS2: below the agreed price
+    // PS2
     await expect(
       sell(first, 940000, 920000, { cash: r(5000), bank: r(10000) })
     ).rejects.toThrow("Cash ₹5,000 + bank ₹10,000 must equal ₹20,000.");
@@ -311,7 +301,7 @@ describe("sale: owner's money and our share", () => {
     expect(await income({ db })).toBe(20000);
 
     // PS3: the parts must make the sold price, to the paisa
-    const second = await car(agreed);
+    const second = await car();
     await expect(sell(second, 940000, 920000, { share: 30000 })).rejects.toThrow(
       "Owner's money ₹9,20,000 + our share ₹30,000 must equal the sold price ₹9,40,000."
     );
@@ -352,35 +342,48 @@ describe("sale: owner's money and our share", () => {
     expect(await total()).toBe(120000);
   });
 
-  it("PS7: the agreed price of a Sold car changes neither income nor capital", async () => {
-    const id = await car();
+  it("PS7: an old listing keeps its saved prices; income and capital ignore them", async () => {
+    const saved = { owner_price: 500000 * 100, expected_price: 550000 * 100 };
+    const row: Document = {
+      ...goodRows.ps_cars(),
+      owner_name: "Suresh",
+      owner_price: paise(saved.owner_price),
+      expected_price: paise(saved.expected_price),
+    };
+    await db.collection<Document & { _id: string }>("ps_cars").insertOne(row as Document & { _id: string });
+    const id: string = row._id;
+    const unchanged = async () => expect(await stored(id)).toMatchObject(saved);
+
+    await tx((t) => update(t, id, { owner_name: "Suresh", owner_phone: "98450" }));
+    await unchanged();
+    await tx((t) => setStatus(t, { id, from: "Available", status: "Reserved" }));
+    await unchanged();
     await sell(id, 430000);
+    await unchanged();
+    await expectPayouts(id, 430000, 400000, 30000);
     const before = await logRows();
-
-    await tx((t) => update(t, id, { owner_name: "Suresh", owner_price: r(500000) }));
-
-    expect((await only()).owner_price).toBe(500000);
+    await tx((t) => update(t, id, { owner_name: "Suresh" }));
+    await unchanged();
     expect(await income({ db })).toBe(30000);
     expect(await total()).toBe(30000);
     expect(await logRows()).toEqual(before);
-    await expectPayouts(id, 430000, 400000, 30000);
+    expectNoPrices(await only());
+
+    await cancel(id);
+    await unchanged();
+    expect(await income({ db })).toBe(0);
+    expect(await total()).toBe(0);
   });
 
-  it("PS8: the expected price is optional; 0 is rejected", async () => {
-    await car({ expected_price: null });
-    await car({ expected_price: undefined });
-    expect((await list({ db })).map((c) => c.expected_price)).toEqual([null, null]);
-    await expect(car({ expected_price: 0 })).rejects.toThrow(AMOUNT_ERROR);
-    expect(await list({ db })).toHaveLength(2);
+  it("PS8: a new listing stores no expected or agreed price", async () => {
+    const id = await car();
+    expectNoPrices(await stored(id));
+    expectNoPrices(await only());
   });
 
-  it("PS10: the agreed price is optional; a sale works without it", async () => {
-    await expect(car({ owner_price: 0 })).rejects.toThrow(AMOUNT_ERROR);
-    await car({ owner_price: undefined });
-    expect((await only()).owner_price).toBeNull();
-    const { id } = await only();
-    await tx((t) => update(t, id, { owner_name: "Suresh", owner_price: null }));
-    expect((await only()).owner_price).toBeNull();
+  it("PS10: a listing needs only the owner's name; sell and cancel work", async () => {
+    const id = await car();
+    expectNoPrices(await only());
     await sell(id, 940000, 920000);
     await expectPayouts(id, 940000, 920000, 20000);
     expect(await income({ db })).toBe(20000);
@@ -389,8 +392,9 @@ describe("sale: owner's money and our share", () => {
     await cancel(id);
     expect(await only()).toMatchObject({
       status: "Available",
-      owner_price: null,
+      final_price: null,
       owner_paid: null,
+      sold_on: null,
     });
     expect(await total()).toBe(0);
   });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaleDrawer } from "@/app/(protected)/cars/[id]/sale-drawer";
 import type { CarSale, CarSaleShare, CapitalSummaryRow } from "@/lib/types";
 
-// W4 / W18 car: cost 6,00,000, expected price 6,90,000, so profit 90,000. The Server Actions are mocked.
+// W4 / W18 car: cost 6,00,000, sold for 6,90,000 (typed), so profit 90,000. The Server Actions are mocked.
 const actions = vi.hoisted(() => ({
   previewSale: vi.fn(async (input: { sale_price: string }) => ({
     data: {
@@ -38,15 +38,20 @@ function open(sale: CarSale | null = null, saleShares: CarSaleShare[] = []) {
       open
       onOpenChange={() => {}}
       carId="car"
-      expectedPrice={690000}
       capitalSummary={capital}
       sale={sale}
       saleShares={saleShares}
     />,
   );
+  // A new sale starts with no price; the owner types it.
+  if (!sale) {
+    expect(salePrice().value).toBe("");
+    fireEvent.change(salePrice(), { target: { value: "690000" } });
+  }
 }
 
 const wait = { timeout: 3000 };
+const salePrice = () => screen.getByLabelText<HTMLInputElement>(/^Sale price/);
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(`${name} share`);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const values = () => ({ meena: field("Meena").value, ravi: field("Ravi").value, company: field("Company").value });

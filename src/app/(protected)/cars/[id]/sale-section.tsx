@@ -42,7 +42,6 @@ export function SaleSection({
       open={open}
       onOpenChange={setOpen}
       carId={car.id}
-      expectedPrice={car.expected_price}
       capitalSummary={capitalSummary}
       sale={sale}
       saleShares={saleShares}

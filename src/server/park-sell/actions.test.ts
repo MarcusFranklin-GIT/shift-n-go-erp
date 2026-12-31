@@ -1,7 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AMOUNT_ERROR } from "@/lib/paise";
-
 import { addOwner, browser, signIn, useAppUser } from "../test/auth";
 import { testDb } from "../test/db";
 import { recordPsSale, savePsCar } from "./actions";
@@ -55,22 +53,6 @@ describe("park-sell actions", () => {
     expect(car.owner_paid + logged[0].amount, "payouts sum to the sale price").toBe(
       car.final_price
     );
-  });
-
-  it("savePsCar stores blank prices as null", async () => {
-    const result = await savePsCar({
-      owner_name: "Suresh",
-      owner_price: "",
-      expected_price: "  ",
-    });
-    expect(result.error).toBeNull();
-    expect(await cars()).toMatchObject([{ owner_price: null, expected_price: null }]);
-  });
-
-  it.each(["owner_price", "expected_price"] as const)("savePsCar rejects 0 %s", async (field) => {
-    const result = await savePsCar({ owner_name: "Suresh", [field]: "0" });
-    expect(result.error).toEqual({ message: AMOUNT_ERROR });
-    expect(await cars()).toEqual([]);
   });
 
   it("refuses a signed-out caller", async () => {
