@@ -26,7 +26,10 @@ export interface OfficeExpenseTemplate {
 export interface OfficeExpense {
   id: string;
   template_id: string | null;
+  /** The purpose of the expense. */
   name: string;
+  paid_to: string | null;
+  description: string | null;
   amount: number;
   due_on: string;
   paid: boolean;

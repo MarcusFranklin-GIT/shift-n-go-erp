@@ -21,6 +21,9 @@ export interface ExpenseInput {
   name: string;
   amount: number;
   due_on: string;
+  /** Both optional: not sent = the stored text stays; blank = cleared. */
+  paid_to?: string | null;
+  description?: string | null;
 }
 
 export interface SplitInput {
@@ -44,6 +47,9 @@ const templates = ({ db }: Reader) => db.collection<Row>("office_expense_templat
 const paise = (value: number | null | undefined) =>
   value === undefined ? undefined : value === null ? null : toDbPaise(value);
 
+const optionalText = (value: string | null | undefined) =>
+  value === undefined ? undefined : value?.trim() || null;
+
 /** Locks capital first, so the row is read on data no other money writer is changing. */
 async function current(tx: Tx, id: string) {
   await lock(tx, { capital: true });
@@ -58,6 +64,8 @@ export async function create(
   await lock(tx, { capital: true });
   const row = await insert(tx, "office_expenses", {
     ...input,
+    paid_to: optionalText(input.paid_to),
+    description: optionalText(input.description),
     amount: toDbPaise(input.amount),
     template_id,
     paid: false,
@@ -75,6 +83,8 @@ export async function edit(
   if (!row) return;
   await update(tx, "office_expenses", id, {
     ...input,
+    paid_to: optionalText(input.paid_to),
+    description: optionalText(input.description),
     amount: toDbPaise(input.amount),
     ...(row.paid && { cash_amount: paise(cash), bank_amount: paise(bank) }),
   });
@@ -182,6 +192,8 @@ function toExpense({ _id, ...row }: Row): OfficeExpense {
   return {
     ...row,
     id: _id,
+    paid_to: row.paid_to ?? null,
+    description: row.description ?? null,
     amount: toRupees(row.amount),
     cash_amount: rupees(row.cash_amount),
     bank_amount: rupees(row.bank_amount),

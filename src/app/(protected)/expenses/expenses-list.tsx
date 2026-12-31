@@ -58,7 +58,26 @@ export function ExpensesList({
         rowTone={(e) => (overdue(e) ? "warning" : "neutral")}
         emptyMessage={paid ? "Nothing paid yet." : "No unpaid expenses."}
         columns={[
-          { key: "name", header: "Name", mobile: "title", cell: (e) => e.name },
+          {
+            key: "name",
+            header: "Purpose",
+            mobile: "title",
+            // Table cells do not wrap by default; the text is capped so the buttons keep their room.
+            className: "min-w-48 whitespace-normal",
+            cell: (e) => (
+              <span className="block wrap-anywhere lg:max-w-md">
+                {e.name}
+                {e.paid_to && (
+                  <span className="block text-xs font-normal text-muted-foreground">Paid to {e.paid_to}</span>
+                )}
+                {e.description && (
+                  <span className="block text-xs font-normal whitespace-pre-line text-muted-foreground">
+                    {e.description}
+                  </span>
+                )}
+              </span>
+            ),
+          },
           { key: "due", header: "Due", mobile: "subtitle", cell: (e) => formatDate(e.due_on) },
           { key: "amount", header: "Amount", align: "right", mobile: "value", cell: (e) => <Money amount={e.amount} /> },
           {

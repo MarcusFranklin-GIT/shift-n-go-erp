@@ -11,7 +11,10 @@ import * as expenses from "./service";
 
 /** Typed rupee text in; the service takes paise. */
 const amount = z.string(AMOUNT_ERROR);
-const name = z.string("Enter a name.").trim().min(1, "Enter a name.");
+/** An expense's or template's purpose. */
+const name = z.string("Enter the purpose.").trim().min(1, "Enter the purpose.");
+/** Optional; the service trims and stores blank as null. */
+const details = { paid_to: z.string().nullish(), description: z.string().nullish() };
 const date = z.iso.date("date is required");
 const DAY_ERROR = "Enter a day from 1 to 31.";
 const day = z.number(DAY_ERROR).int(DAY_ERROR).min(1, DAY_ERROR).max(31, DAY_ERROR);
@@ -38,13 +41,13 @@ const part = (value: string | null | undefined) =>
 
 /** Returns the new row's id. */
 export const createExpense = ownerAction(
-  z.object({ name, amount, due_on: date, template_id: templateId.nullish() }),
+  z.object({ name, amount, due_on: date, template_id: templateId.nullish(), ...details }),
   (input, { write }) =>
     write((tx) => expenses.create(tx, { ...input, amount: positive(input.amount) }))
 );
 
 export const updateExpense = ownerAction(
-  z.object({ id, name, amount, due_on: date, ...split }),
+  z.object({ id, name, amount, due_on: date, ...details, ...split }),
   (input, { write }) =>
     write((tx) =>
       expenses.edit(tx, {

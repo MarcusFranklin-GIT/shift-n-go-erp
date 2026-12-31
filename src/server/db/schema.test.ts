@@ -161,6 +161,8 @@ const bad: Record<string, [string, Document][]> = {
     ["zero amount", { amount: paise(0) }],
     ["paid as text", { paid: "no" }],
     ["cash without bank", { cash_amount: paise(1) }],
+    ["paid to as a number", { paid_to: 5 }],
+    ["description as a number", { description: 5 }],
   ],
   receivables_payables: [
     ["unknown direction", { direction: "loan" }],

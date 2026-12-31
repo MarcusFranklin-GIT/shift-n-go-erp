@@ -49,7 +49,7 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `ps_cars` | Park & Sell | owner_name, owner_phone, make, model, year, reg_no (optional; older listings lack them; number cleaned and checked by the server), status, final_price (sold), owner_paid (set on Sold only), sold_on, split, owner_price and expected_price (legacy, optional, no longer written) | write |
 | `commissions` | Deal and loan commissions | kind, car_id, amount, split, received_on | write |
 | `office_expense_templates` | Monthly items | name, amount, day_of_month, active | write |
-| `office_expenses` | Each payment | template_id, name, amount, due_on, paid, paid_on, split | write |
+| `office_expenses` | Each payment | template_id, name (the purpose), paid_to and description (optional), amount, due_on, paid, paid_on, split | write |
 | `receivables_payables` | Money owed in or out; a car's holding charge has `car_id` and `received_by_party_id` (optional, null = company) | direction, counterparty, amount, due_on, settled, settled_on, split | write |
 | `confidential_profits` | Owner-only earnings | car_id, amount, date, note, account | write |
 | `audit_log` | Inserts and updates made through the gateway | table_name, row_id, action, old_data, new_data, changed_by | append |
