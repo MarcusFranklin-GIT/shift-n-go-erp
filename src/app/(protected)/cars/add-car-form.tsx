@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import type { InvestorFreeBalance } from "@/lib/types";
+import { yearError } from "@/lib/car";
 import { formatINR } from "@/lib/format";
 import { amountError, formatPaise, fromPaise, typedPaise } from "@/lib/paise";
 import { todayIST } from "@/lib/date";
@@ -100,7 +101,7 @@ export function AddCarForm({
     regNo: regNoError(regNo),
     price: amountError(purchasePrice),
     company: companyTyped?.trim() ? amountError(companyTyped, false) : undefined,
-    year: year && !/^(19|20)\d{2}$/.test(year) ? "Enter a 4-digit year" : undefined,
+    year: yearError(year),
     date: purchasedOn ? undefined : "Choose a date",
   };
   const investorOf = (partyId: string) => investors.find((inv) => inv.party_id === partyId);

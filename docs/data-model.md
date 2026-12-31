@@ -46,10 +46,10 @@ Computed in paise by `position` (`src/server/capital/position.ts`).
 | `statements` | Investor statements | party_id, period_from, period_to, status, approved_at, opening/closing totals, optional `snapshot` (set on approval; absent on old statements, which show the stored lines) | write |
 | `statement_lines` | Frozen lines of an approved statement | statement_id, date, type, car_id, description, amount, line_no | append |
 | `capital_entries` | Company capital log | seq, entry_date, amount, bank_amount, cash_amount, direction, category, reason, source_table, source_id, corrects_entry_id | append |
-| `ps_cars` | Park & Sell | owner_name, owner_phone, status, final_price (sold), owner_paid (set on Sold only), sold_on, split, owner_price and expected_price (legacy, optional, no longer written) | write |
+| `ps_cars` | Park & Sell | owner_name, owner_phone, make, model, year, reg_no (optional; older listings lack them; number cleaned and checked by the server), status, final_price (sold), owner_paid (set on Sold only), sold_on, split, owner_price and expected_price (legacy, optional, no longer written) | write |
 | `commissions` | Deal and loan commissions | kind, car_id, amount, split, received_on | write |
 | `office_expense_templates` | Monthly items | name, amount, day_of_month, active | write |
-| `office_expenses` | Each payment | template_id, name, amount, due_on, paid, paid_on, split | write |
+| `office_expenses` | Each payment | template_id, name (the purpose), paid_to and description (optional), amount, due_on, paid, paid_on, split | write |
 | `receivables_payables` | Money owed in or out; a car's holding charge has `car_id` and `received_by_party_id` (optional, null = company) | direction, counterparty, amount, due_on, settled, settled_on, split | write |
 | `confidential_profits` | Owner-only earnings | car_id, amount, date, note, account | write |
 | `audit_log` | Inserts and updates made through the gateway | table_name, row_id, action, old_data, new_data, changed_by | append |

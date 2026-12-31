@@ -24,12 +24,31 @@ beforeEach(async () => {
 const cars = () => db.collection("ps_cars").find().toArray();
 const entries = () => db.collection("capital_entries").find().toArray();
 
+const swift = { make: "Maruti", model: "Swift", year: 2018 };
+
 async function addCar(): Promise<string> {
-  expect((await savePsCar({ owner_name: "Suresh" })).error).toBeNull();
+  expect((await savePsCar({ owner_name: "Suresh", ...swift })).error).toBeNull();
   return String((await cars())[0]._id);
 }
 
 describe("park-sell actions", () => {
+  it("savePsCar stores the four car details", async () => {
+    const result = await savePsCar({
+      owner_name: "Suresh",
+      make: "Hyundai",
+      model: "Creta",
+      year: 2019,
+      reg_no: "ka-01 ab 1234",
+    });
+    expect(result.error).toBeNull();
+    expect((await cars())[0]).toMatchObject({
+      make: "Hyundai",
+      model: "Creta",
+      year: 2019,
+      reg_no: "KA01AB1234",
+    });
+  });
+
   it("recordPsSale keeps the owner's money and our share apart", async () => {
     const id = await addCar();
 
@@ -61,7 +80,7 @@ describe("park-sell actions", () => {
     browser.cookie = "";
     const refused = { data: null, error: { message: "not allowed" } };
 
-    expect(await savePsCar({ owner_name: "Anil" })).toEqual(refused);
+    expect(await savePsCar({ owner_name: "Anil", ...swift })).toEqual(refused);
     expect(
       await recordPsSale({
         id,

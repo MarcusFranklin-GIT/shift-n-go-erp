@@ -176,6 +176,8 @@ const bad: Record<string, [string, Document][]> = {
     ["price while not Sold", { final_price: paise(1) }],
     ["date while not Sold", { sold_on: "2026-01-20" }],
     ["cash without bank", { cash_amount: paise(1) }],
+    ["fractional year", { year: 2020.5 }],
+    ["number as make", { make: 5 }],
   ],
   commissions: [
     ["unknown kind", { kind: "tip" }],
@@ -191,6 +193,8 @@ const bad: Record<string, [string, Document][]> = {
     ["zero amount", { amount: paise(0) }],
     ["paid as text", { paid: "no" }],
     ["cash without bank", { cash_amount: paise(1) }],
+    ["paid to as a number", { paid_to: 5 }],
+    ["description as a number", { description: 5 }],
   ],
   receivables_payables: [
     ["unknown direction", { direction: "loan" }],
@@ -342,6 +346,16 @@ describe("validators", () => {
     };
     for (const [name, changes] of Object.entries(old)) {
       for (const change of changes) await insert(name, { ...goodRows[name](), ...change });
+    }
+  });
+
+  it("allow P&S cars with, without and with null car details", async () => {
+    for (const change of [
+      {},
+      { make: "Maruti", model: "Swift", year: 2018, reg_no: "KA01AB1234" },
+      { make: null, model: null, year: null, reg_no: null },
+    ]) {
+      await insert("ps_cars", { ...goodRows.ps_cars(), ...change });
     }
   });
 

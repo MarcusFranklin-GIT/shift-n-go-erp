@@ -1,6 +1,7 @@
 /**
  * Park & Sell: worked examples W10 and C6 (their Park & Sell parts), ported from
- * supabase/tests/00003, and PS1-PS5, PS7, PS8 and PS10 (docs/plans/ps-owner-payout.md).
+ * supabase/tests/00003, PS1-PS5, PS7, PS8 and PS10 (docs/plans/ps-owner-payout.md).
+ * PS12, PS13 and the car details: docs/plans/park-sell-car-details.md.
  * A sale's payouts are the owner's money and our share; together they are the sold price.
  *
  * pgTAP checks dropped, and what replaces them:
@@ -46,8 +47,25 @@ beforeEach(() => {
 
 const tx = <T>(work: (t: Tx) => Promise<T>) => runTx({ client, db, userId: "owner" }, work);
 
+const swift = { make: "Maruti", model: "Swift", year: 2018 };
+const noDetails = { make: null, model: null, year: null, reg_no: null };
+
 const car = (extra: Partial<PsCarInput> = {}) =>
-  tx((t) => create(t, { owner_name: "Suresh", ...extra }));
+  tx((t) => create(t, { owner_name: "Suresh", ...swift, ...extra }));
+const edit = (id: string, extra: Partial<PsCarInput> = {}) =>
+  tx((t) => update(t, id, { owner_name: "Suresh", ...extra }));
+
+/** A listing stored before car details: no make, model, year or number. */
+async function oldListing() {
+  const row: Document = { ...goodRows.ps_cars(), owner_name: "Suresh" };
+  await db.collection<Document & { _id: string }>("ps_cars").insertOne(row as Document & { _id: string });
+  return row._id as string;
+}
+
+const written = async () => ({
+  cars: await db.collection("ps_cars").find().toArray(),
+  audit: await db.collection("audit_log").find().toArray(),
+});
 
 /** Rupees; our share is the rest unless a test types it. Cash and bank are paise. */
 const sell = (
@@ -122,7 +140,7 @@ describe("listing", () => {
 
   it("edits a car", async () => {
     const id = await car();
-    await tx((t) => update(t, id, { owner_name: "Ravi" }));
+    await tx((t) => update(t, id, { owner_name: "Ravi", ...swift }));
     expect(await only()).toMatchObject({ owner_name: "Ravi", owner_phone: null });
     expectNoPrices(await stored(id));
   });
@@ -381,7 +399,7 @@ describe("sale: owner's money and our share", () => {
     expectNoPrices(await only());
   });
 
-  it("PS10: a listing needs only the owner's name; sell and cancel work", async () => {
+  it("PS10 a listing needs the owner's name, make, model and year, and no price", async () => {
     const id = await car();
     expectNoPrices(await only());
     await sell(id, 940000, 920000);
@@ -397,5 +415,123 @@ describe("sale: owner's money and our share", () => {
       sold_on: null,
     });
     expect(await total()).toBe(0);
+  });
+});
+
+describe("sale: car details", () => {
+  it("PS12 the details are the same after the sale and after it is cancelled", async () => {
+    const details = { make: "Hyundai", model: "Creta", year: 2019, reg_no: "KA01AB1234" };
+    const id = await car(details);
+    expect(await only()).toMatchObject(details);
+
+    await sell(id, 940000, 920000);
+    await expectPayouts(id, 940000, 920000, 20000);
+    expect(await income({ db })).toBe(20000);
+    expect(await only()).toMatchObject({ status: "Sold", ...details });
+
+    await cancel(id);
+    expect(await only()).toMatchObject({ status: "Available", ...details });
+    expect(await income({ db })).toBe(0);
+  });
+
+  it("PS13 an old listing is edited, reserved, sold and cancelled without details", async () => {
+    const id = await oldListing();
+    await edit(id, { owner_phone: "98450" });
+    await tx((t) => setStatus(t, { id, from: "Available", status: "Reserved" }));
+    expect((await only()).status).toBe("Reserved");
+
+    await sell(id, 430000);
+    await expectPayouts(id, 430000, 400000, 30000);
+    expect(await income({ db })).toBe(30000);
+
+    await cancel(id);
+    expect(await only()).toMatchObject({ status: "Available", owner_phone: "98450", ...noDetails });
+    expect(await income({ db })).toBe(0);
+    expect(await total()).toBe(0);
+  });
+});
+
+describe("car details", () => {
+  it("stores trimmed values and the cleaned number", async () => {
+    const id = await car({
+      make: " Hyundai ",
+      model: " Creta ",
+      year: 2019,
+      reg_no: "ka-01 ab 1234",
+    });
+    const details = { make: "Hyundai", model: "Creta", year: 2019, reg_no: "KA01AB1234" };
+    expect(await stored(id)).toMatchObject(details);
+    expect(await only()).toMatchObject(details);
+  });
+
+  it.each([undefined, null, "  "])("stores a registration number of %j as null", async (reg_no) => {
+    const id = await car({ reg_no });
+    expect(await stored(id)).toMatchObject({ ...swift, reg_no: null });
+  });
+
+  const refused: [string, Partial<PsCarInput>, string][] = [
+    ["no make", { make: "  " }, "Enter the make."],
+    ["no model", { model: null }, "Enter the model."],
+    ["no year", { year: null }, "Enter the year."],
+    ["a bad plate", { reg_no: "KA01" }, "Enter it like KA01AB1234 (use 0007 for 7)"],
+    ["year 19", { year: 19 }, "Enter a 4-digit year"],
+    ["year 20199", { year: 20199 }, "Enter a 4-digit year"],
+  ];
+
+  it.each(refused)("refuses a new listing with %s, writing nothing", async (_, extra, message) => {
+    await expect(car(extra)).rejects.toThrow(message);
+    expect(await written()).toEqual({ cars: [], audit: [] });
+  });
+
+  it("saves an old listing with all four details blank", async () => {
+    const id = await oldListing();
+    await edit(id, { make: " ", model: "", year: null, reg_no: "" });
+    expect(await only()).toMatchObject({ owner_name: "Suresh", ...noDetails });
+  });
+
+  const partial: [string, Partial<PsCarInput>, string][] = [
+    ["only a make", { make: "Maruti" }, "Enter the model."],
+    ["only a model", { model: "Swift" }, "Enter the make."],
+    ["only a year", { year: 2018 }, "Enter the make."],
+    ["only a number", { reg_no: "KA01AB1234" }, "Enter the make."],
+    ["no year", { make: "Maruti", model: "Swift" }, "Enter the year."],
+  ];
+
+  it.each(partial)("refuses an old listing given %s", async (_, extra, message) => {
+    const id = await oldListing();
+    const before = await written();
+    await expect(edit(id, extra)).rejects.toThrow(message);
+    expect(await written()).toEqual(before);
+  });
+
+  it("adds full details to an old listing", async () => {
+    const id = await oldListing();
+    await edit(id, { ...swift, reg_no: "ka 01 ab 1234" });
+    expect(await only()).toMatchObject({ ...swift, reg_no: "KA01AB1234" });
+  });
+
+  const cleared: [string, Partial<PsCarInput>, string][] = [
+    ["a make", { model: "Swift", year: 2018 }, "Enter the make."],
+    ["a model", { make: "Maruti", year: 2018 }, "Enter the model."],
+    ["a year", { make: "Maruti", model: "Swift" }, "Enter the year."],
+    ["any details", {}, "Enter the make."],
+  ];
+
+  it.each(cleared)("cannot save a detailed listing without %s", async (_, extra, message) => {
+    const id = await car();
+    const before = await written();
+    await expect(edit(id, extra)).rejects.toThrow(message);
+    expect(await written()).toEqual(before);
+  });
+
+  it("allows the same registration number on two listings", async () => {
+    await car({ reg_no: "KA01AB1234" });
+    await car({ owner_name: "Anil", reg_no: "KA01AB1234" });
+    expect((await list({ db })).map((c) => c.reg_no)).toEqual(["KA01AB1234", "KA01AB1234"]);
+  });
+
+  it("lists nulls for an old listing", async () => {
+    await oldListing();
+    expect(await only()).toMatchObject(noDetails);
   });
 });

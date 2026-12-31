@@ -533,8 +533,16 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...stamps,
       },
       {
-        // Legacy, no longer written.
-        optional: { owner_price: nullable(positive), expected_price: nullable(positive) },
+        optional: {
+          // Car details: older listings lack them.
+          make: textOrNull,
+          model: textOrNull,
+          year: nullable(int()),
+          reg_no: textOrNull,
+          // Legacy, no longer written.
+          owner_price: nullable(positive),
+          expected_price: nullable(positive),
+        },
         checks: [psSoldCheck, splitCheck],
       }
     ),
@@ -577,7 +585,8 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...split,
         ...stamps,
       },
-      { checks: [splitCheck] }
+      // Optional, so expenses saved without them can still be updated.
+      { optional: { paid_to: textOrNull, description: textOrNull }, checks: [splitCheck] }
     ),
     indexes: [index({ template_id: 1, due_on: 1 })],
   },

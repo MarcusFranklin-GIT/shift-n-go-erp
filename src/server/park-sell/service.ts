@@ -2,7 +2,9 @@ import "server-only";
 
 import type { Document } from "mongodb";
 
+import { yearError } from "@/lib/car";
 import { todayIST } from "@/lib/date";
+import { cleanRegNo, regNoError } from "@/lib/reg-no";
 import type { PsCar, PsCarStatus } from "@/lib/types";
 
 import type { Reader, Split } from "../capital/service";
@@ -21,6 +23,10 @@ import { inr, toDbPaise, toRupees } from "../money";
 export interface PsCarInput {
   owner_name: string;
   owner_phone?: string | null;
+  make?: string | null;
+  model?: string | null;
+  year?: number | null;
+  reg_no?: string | null;
 }
 
 /** A status the owner sets directly; Sold comes only from `recordSale`. */
@@ -51,6 +57,10 @@ export async function list(reader: Reader): Promise<PsCar[]> {
     id: row._id,
     owner_name: row.owner_name,
     owner_phone: row.owner_phone,
+    make: row.make ?? null,
+    model: row.model ?? null,
+    year: row.year ?? null,
+    reg_no: row.reg_no ?? null,
     status: row.status,
     final_price: row.final_price === null ? null : toRupees(row.final_price),
     owner_paid: row.owner_paid === null ? null : toRupees(row.owner_paid),
@@ -80,16 +90,28 @@ export async function income({ db, session }: Reader): Promise<number> {
   return toRupees(row?.total ?? 0);
 }
 
-function fields(input: PsCarInput) {
+/** Without `detailsRequired` the car details may all be blank, but not only some of them. */
+function fields(input: PsCarInput, detailsRequired: boolean) {
   const owner_name = input.owner_name.trim();
   if (!owner_name) throw new UserError("Enter the owner's name.");
-  return { owner_name, owner_phone: input.owner_phone?.trim() || null };
+  const make = input.make?.trim() || null;
+  const model = input.model?.trim() || null;
+  const year = input.year ?? null;
+  const reg_no = cleanRegNo(input.reg_no ?? "") || null;
+  if (detailsRequired || make || model || year !== null || reg_no) {
+    if (!make) throw new UserError("Enter the make.");
+    if (!model) throw new UserError("Enter the model.");
+    if (year === null) throw new UserError("Enter the year.");
+  }
+  const invalid = yearError(String(year ?? "")) ?? regNoError(reg_no ?? "");
+  if (invalid) throw new UserError(invalid);
+  return { owner_name, owner_phone: input.owner_phone?.trim() || null, make, model, year, reg_no };
 }
 
 /** Returns the new car's id. */
 export async function create(tx: Tx, input: PsCarInput): Promise<string> {
   const row = await insert(tx, "ps_cars", {
-    ...fields(input),
+    ...fields(input, true),
     status: "Available",
     final_price: null,
     owner_paid: null,
@@ -99,8 +121,10 @@ export async function create(tx: Tx, input: PsCarInput): Promise<string> {
 }
 
 export async function update(tx: Tx, id: string, input: PsCarInput): Promise<void> {
-  const row = await write(tx, "ps_cars", id, fields(input));
-  if (!row) throw new UserError("car not found");
+  const car = await find(tx, id);
+  if (!car) throw new UserError("car not found");
+  // A listing stored without details may stay without them.
+  await write(tx, "ps_cars", id, fields(input, Boolean(car.make)));
 }
 
 /** Does nothing when the car is no longer in the status the screen showed. */

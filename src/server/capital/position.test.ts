@@ -303,7 +303,7 @@ describe("company capital position", () => {
     );
     await step("CP5: commission edited", { profit: 68000, free: 1068000 });
 
-    const psCar = (owner_name: string) => tx((t) => parkSell.create(t, { owner_name }));
+    const psCar = (owner_name: string) => tx((t) => parkSell.create(t, { owner_name, make: "Maruti", model: "Swift", year: 2018 }));
     const psSale = (id: string, price: number, paid: number) =>
       tx((t) =>
         parkSell.recordSale(t, {

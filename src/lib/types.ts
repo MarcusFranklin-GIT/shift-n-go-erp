@@ -26,7 +26,10 @@ export interface OfficeExpenseTemplate {
 export interface OfficeExpense {
   id: string;
   template_id: string | null;
+  /** The purpose of the expense. */
   name: string;
+  paid_to: string | null;
+  description: string | null;
   amount: number;
   due_on: string;
   paid: boolean;
@@ -43,6 +46,10 @@ export interface PsCar {
   id: string;
   owner_name: string;
   owner_phone: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  reg_no: string | null;
   status: PsCarStatus;
   final_price: number | null;
   owner_paid: number | null;

@@ -213,8 +213,10 @@ Start: deposit 1,00,000 = C 60,000 + B 40,000 (C cash, B bank, T total). PS1-PS5
 - **PS7** An old listing with saved prices: editing, reserving, selling and cancelling leave them as saved, and income and capital ignore them.
 - **PS8** New stock cars and P&S listings store no expected or agreed price.
 - **PS9** Conversion: an old Sold car (agreed 4,00,000, sold 4,30,000, listed 4,50,000) gets owner's money 4,00,000 and expected price 4,50,000; income 30,000 and capital unchanged; a second run changes nothing. An old sale at 3,90,000 stops the run and nothing changes.
-- **PS10** A listing needs only the owner's name. Sold 9,40,000, owner 9,20,000, share 20,000: income 20,000. Cancelled: Available, no sale amounts.
+- **PS10** A listing needs the owner's name, make, model and year, and no price. Sold 9,40,000, owner 9,20,000, share 20,000: income 20,000. Cancelled: Available, no sale amounts.
 - **PS11** Erasing the old saved agreed and expected prices changes no income, capital, owner's money or sold price. If any car still has the old `listed_price`, the erase stops and changes nothing. A second run changes nothing.
+- **PS12** A listing for a 2019 Hyundai Creta, KA01AB1234, sold 9,40,000 with 9,20,000 to the owner: income 20,000. The details are the same after the sale and after it is cancelled.
+- **PS13** An old listing without car details can be edited, reserved, sold (4,30,000, owner 4,00,000, income 30,000) and cancelled without adding them.
 
 ## Holding charge
 

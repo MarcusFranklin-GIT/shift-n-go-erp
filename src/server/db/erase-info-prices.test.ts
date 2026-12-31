@@ -56,7 +56,7 @@ async function seed() {
     carRow({ expected_price: r(300000), deleted_at: gone }),
     carRow(),
   ]);
-  const input: PsCarInput = { owner_name: "Suresh" };
+  const input: PsCarInput = { owner_name: "Suresh", make: "Maruti", model: "Swift", year: 2018 };
   const id = await tx((t) => create(t, input));
   await tx((t) =>
     recordSale(t, {
