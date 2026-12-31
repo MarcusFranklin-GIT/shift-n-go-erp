@@ -43,6 +43,10 @@ export interface PsCar {
   id: string;
   owner_name: string;
   owner_phone: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  reg_no: string | null;
   status: PsCarStatus;
   final_price: number | null;
   owner_paid: number | null;

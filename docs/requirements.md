@@ -31,7 +31,7 @@ Updated 2026-12-14. Full detail, findings and milestones: [`fix-plan.md`](fix-pl
 
 ## Park & Sell
 - Statuses: Available, Reserved, Sold, Unavailable (sold elsewhere or returned).
-- Income = sold price − money given to the owner; never a loss, recorded only when Sold. A listing (a car available with another dealer or owner) has no price; amounts are typed only on sale.
+- Income = sold price − money given to the owner; never a loss, recorded only when Sold. A listing (a car available with another dealer or owner) names the car (make, model, year, optional registration number) and has no price; amounts are typed only on sale.
 
 ## Company items
 - **Commissions** (car deal, both sides, and loans): company only, recorded when received, no investor split.

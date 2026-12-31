@@ -499,8 +499,16 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...stamps,
       },
       {
-        // Legacy, no longer written.
-        optional: { owner_price: nullable(positive), expected_price: nullable(positive) },
+        optional: {
+          // Car details: older listings lack them.
+          make: textOrNull,
+          model: textOrNull,
+          year: nullable(int()),
+          reg_no: textOrNull,
+          // Legacy, no longer written.
+          owner_price: nullable(positive),
+          expected_price: nullable(positive),
+        },
         checks: [psSoldCheck, splitCheck],
       }
     ),

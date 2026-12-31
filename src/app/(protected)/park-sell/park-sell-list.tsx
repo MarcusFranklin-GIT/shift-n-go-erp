@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable } from "@/components/app/data-table";
 import { Drawer } from "@/components/app/drawer";
 import { FormActions } from "@/components/app/form-actions";
-import { MoneyField, TextField } from "@/components/app/form-field";
+import { MoneyField, RegNoField, TextField } from "@/components/app/form-field";
 import { Money } from "@/components/app/money";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
@@ -16,8 +16,10 @@ import { useAction } from "@/components/app/use-action";
 import { useDialog } from "@/components/app/use-dialog";
 import { splitError, CashBankSplit, EMPTY_SPLIT, splitValues } from "@/components/cash-bank-split";
 import { Button } from "@/components/ui/button";
+import { carTitle, yearError } from "@/lib/car";
 import { AMOUNT_ERROR, positiveRupees, rupeeDiff, toPaise } from "@/lib/paise";
 import { formatINR, toRupeeString } from "@/lib/format";
+import { cleanRegNo, regNoError } from "@/lib/reg-no";
 import { balanceSale, type SaleBalance, type SaleSide } from "@/lib/ps-sale";
 import { cancelPsSale, recordPsSale, savePsCar, setPsCarStatus } from "@/server/park-sell/actions";
 import type { Tone } from "@/lib/tones";
@@ -33,6 +35,12 @@ const STATUS_TONES: Record<PsCarStatus, Tone> = {
 };
 
 const price = (amount: number | null) => (amount === null ? "—" : <Money amount={amount} />);
+
+/** How a listing is named in the sale and cancel texts. Old listings have no car details. */
+const carName = (car: PsCar) =>
+  car.make
+    ? `${carTitle(car)}${car.reg_no ? ` (${car.reg_no})` : ""} from ${car.owner_name}`
+    : `${car.owner_name}'s car`;
 
 /** Only a Sold car has an owner payment, and so a share. */
 const ourShare = (car: PsCar) =>
@@ -80,7 +88,21 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         getRowKey={(c) => c.id}
         emptyMessage="No cars listed yet. Add a car available with another dealer or owner."
         columns={[
-          { key: "owner", header: "Owner", cell: (c) => c.owner_name },
+          {
+            key: "car",
+            header: "Car",
+            cell: (c) =>
+              c.make ? (
+                <>
+                  {/* A long name wraps, so the row buttons stay inside the table. */}
+                  <span className="block whitespace-normal lg:max-w-48">{carTitle(c)}</span>
+                  {c.reg_no && <span className="block text-sm font-normal text-muted-foreground">{c.reg_no}</span>}
+                </>
+              ) : (
+                <span className="font-normal text-muted-foreground">No car details</span>
+              ),
+          },
+          { key: "owner", header: "Owner", mobile: "subtitle", cell: (c) => c.owner_name },
           { key: "phone", header: "Phone", mobile: "subtitle", cell: (c) => c.owner_phone ?? "—" },
           {
             key: "status",
@@ -150,7 +172,7 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         open={sale.open}
         onOpenChange={sale.onOpenChange}
         title="Record sale"
-        description={sale.item?.owner_name}
+        description={sale.item && carName(sale.item)}
       >
         {sale.item && <SaleForm key={sale.item.id} car={sale.item} onDone={sale.close} />}
       </Drawer>
@@ -163,7 +185,7 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         description={
           cancelling.item?.final_price != null &&
           cancelling.item.owner_paid !== null &&
-          `${cancelling.item.owner_name}'s car, sold for ${formatINR(cancelling.item.final_price)} with ${formatINR(cancelling.item.owner_paid)} to the owner, goes back to Available. Our share of ${formatINR(rupeeDiff(cancelling.item.final_price, cancelling.item.owner_paid))} is removed.`
+          `${carName(cancelling.item)}, sold for ${formatINR(cancelling.item.final_price)} with ${formatINR(cancelling.item.owner_paid)} to the owner, goes back to Available. Our share of ${formatINR(rupeeDiff(cancelling.item.final_price, cancelling.item.owner_paid))} is removed.`
         }
         confirmLabel="Cancel sale"
         cancelLabel="Keep sale"
@@ -176,26 +198,70 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
 function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
   const [ownerName, setOwnerName] = useState(item?.owner_name ?? "");
   const [ownerPhone, setOwnerPhone] = useState(item?.owner_phone ?? "");
-  const [nameError, setNameError] = useState<string>();
+  const [make, setMake] = useState(item?.make ?? "");
+  const [model, setModel] = useState(item?.model ?? "");
+  const [year, setYear] = useState(item?.year?.toString() ?? "");
+  const [regNo, setRegNo] = useState(item?.reg_no ?? "");
+  const [submitted, setSubmitted] = useState(false);
   const { run, pending, error } = useAction({ onSuccess: onDone });
+
+  const name = ownerName.trim();
+  const details = { make: make.trim(), model: model.trim(), year: year.trim(), reg_no: cleanRegNo(regNo) };
+  // A listing saved before car details existed may stay without them, until one is typed.
+  const oldListing = item !== null && !item.make;
+  const required = !oldListing || Object.values(details).some(Boolean);
+  const missing = (value: string, message: string) => (required && !value ? message : undefined);
+  const errors = {
+    make: missing(details.make, "Enter the make."),
+    model: missing(details.model, "Enter the model."),
+    year: missing(details.year, "Enter the year.") ?? yearError(details.year),
+    regNo: regNoError(details.reg_no),
+    name: name ? undefined : "Enter the owner's name.",
+  };
+  const show = (message: string | undefined) => (submitted ? message : undefined);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const name = ownerName.trim();
-    setNameError(name ? undefined : "Enter the owner's name.");
-    if (!name) return;
+    setSubmitted(true);
+    if (Object.values(errors).some(Boolean)) return;
 
-    const row = { owner_name: name, owner_phone: ownerPhone.trim() || null };
+    const row = {
+      owner_name: name,
+      owner_phone: ownerPhone.trim() || null,
+      make: details.make || null,
+      model: details.model || null,
+      year: details.year ? Number(details.year) : null,
+      reg_no: details.reg_no || null,
+    };
     await run(() => savePsCar({ id: item?.id, ...row }));
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && <Alert tone="danger">{error}</Alert>}
+      {oldListing && <p className="text-sm text-muted-foreground">Add the car details if you know them.</p>}
+      <div className="grid grid-cols-2 gap-4">
+        <TextField label="Make" value={make} error={show(errors.make)} onChange={(e) => setMake(e.target.value)} />
+        <TextField label="Model" value={model} error={show(errors.model)} onChange={(e) => setModel(e.target.value)} />
+        <TextField
+          label="Year"
+          inputMode="numeric"
+          value={year}
+          error={show(errors.year)}
+          onChange={(e) => setYear(e.target.value)}
+        />
+        <RegNoField
+          label="Registration no."
+          hint="Optional"
+          value={regNo}
+          error={show(errors.regNo)}
+          onValueChange={setRegNo}
+        />
+      </div>
       <TextField
         label="Owner name"
         value={ownerName}
-        error={nameError}
+        error={show(errors.name)}
         onChange={(e) => setOwnerName(e.target.value)}
         required
       />
@@ -274,7 +340,7 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
         title="Record sale?"
         description={
           confirm.item &&
-          `${car.owner_name}'s car sold for ${formatINR(confirm.item.final_price)} today. Owner's money ${formatINR(confirm.item.owner_paid)}, our share ${formatINR(confirm.item.our_share)}.${hasShare ? ` ${splitText}` : ""}`
+          `${carName(car)} sold for ${formatINR(confirm.item.final_price)} today. Owner's money ${formatINR(confirm.item.owner_paid)}, our share ${formatINR(confirm.item.our_share)}.${hasShare ? ` ${splitText}` : ""}`
         }
         confirmLabel="Record sale"
         onConfirm={() => run(() => recordPsSale({ id: car.id, ...confirm.item!, cash, bank }))}

@@ -21,6 +21,10 @@ export const savePsCar = ownerAction(
     id: id.nullish(),
     owner_name: z.string("Enter the owner's name."),
     owner_phone: z.string().nullish(),
+    make: z.string().nullish(),
+    model: z.string().nullish(),
+    year: z.number().int("Enter a 4-digit year").nullish(),
+    reg_no: z.string().nullish(),
   }),
   ({ id, ...input }, { write }) =>
     write(async (tx) => {
