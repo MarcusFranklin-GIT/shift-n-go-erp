@@ -303,10 +303,7 @@ describe("company capital position", () => {
     );
     await step("CP5: commission edited", { profit: 68000, free: 1068000 });
 
-    const psCar = (owner_name: string, expected: number) =>
-      tx((t) =>
-        parkSell.create(t, { owner_name, owner_price: r(400000), expected_price: r(expected) })
-      );
+    const psCar = (owner_name: string) => tx((t) => parkSell.create(t, { owner_name }));
     const psSale = (id: string, price: number, paid: number) =>
       tx((t) =>
         parkSell.recordSale(t, {
@@ -316,7 +313,7 @@ describe("company capital position", () => {
           our_share: r(price - paid),
         })
       );
-    const suresh = await psCar("Suresh", 450000);
+    const suresh = await psCar("Suresh");
     await psSale(suresh, 430000, 400000);
     await expectPsPayouts("CP5: P&S sold", suresh, 430000, 400000, 30000);
     await step("CP5: P&S sold", { profit: 98000, free: 1098000 });
@@ -329,7 +326,7 @@ describe("company capital position", () => {
     await tx((t) => expenses.edit(t, { ...rent, id: rentId, amount: r(27000) }));
     await step("CP5: rent edited, net return 41,000", { loss: 27000, free: 1041000 });
 
-    const imran = await psCar("Imran", 420000);
+    const imran = await psCar("Imran");
     await expect(psSale(imran, 390000, 400000)).rejects.toThrow(
       "The owner's money cannot be more than the sold price."
     );

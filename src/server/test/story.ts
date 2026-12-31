@@ -88,8 +88,6 @@ export async function seedStory(db: Db, client: MongoClient) {
   await tx((t) =>
     parkSell.create(t, {
       owner_name: "Sample P&S owner",
-      owner_price: r(250000),
-      expected_price: r(275000),
     })
   );
   const statement = await tx((t) =>

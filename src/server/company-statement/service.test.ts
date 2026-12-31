@@ -102,8 +102,6 @@ async function story() {
   const ps = await tx((t) =>
     parkSell.create(t, {
       owner_name: "Kumar",
-      owner_price: r(400000),
-      expected_price: r(430000),
     })
   );
   await tx((t) =>

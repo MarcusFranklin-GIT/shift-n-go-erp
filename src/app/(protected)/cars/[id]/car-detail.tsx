@@ -80,12 +80,8 @@ export function CarDetail({
         className="pb-0"
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard label="Purchase price" value={<Money amount={car.purchase_price} />} />
-        <StatCard
-          label="Expected price"
-          value={car.expected_price ? <Money amount={car.expected_price} /> : "—"}
-        />
         <StatCard label="Total cost" value={<Money amount={totalCost} />} />
         <StatCard label="Purchased on" value={formatDate(car.purchased_on)} />
       </div>

@@ -12,13 +12,6 @@ import * as parkSell from "./service";
 const rupees = (value: string) => parseRupees(value, { allowNegative: true });
 const part = (value: string | null | undefined) => (value == null ? null : rupees(value));
 
-/** Blank = no price. A negative one is rejected here, 0 by the service. */
-const optionalPrice = z
-  .string(AMOUNT_ERROR)
-  .nullish()
-  .transform((value) => value?.trim() || null);
-const price = (value: string | null) => (value === null ? null : parseRupees(value));
-
 const id = z.string("car not found");
 const listing = z.enum(["Available", "Reserved", "Unavailable"], "status is not valid");
 
@@ -28,18 +21,11 @@ export const savePsCar = ownerAction(
     id: id.nullish(),
     owner_name: z.string("Enter the owner's name."),
     owner_phone: z.string().nullish(),
-    owner_price: optionalPrice,
-    expected_price: optionalPrice,
   }),
   ({ id, ...input }, { write }) =>
     write(async (tx) => {
-      const car = {
-        ...input,
-        owner_price: price(input.owner_price),
-        expected_price: price(input.expected_price),
-      };
-      if (id) await parkSell.update(tx, id, car);
-      else await parkSell.create(tx, car);
+      if (id) await parkSell.update(tx, id, input);
+      else await parkSell.create(tx, input);
     })
 );
 

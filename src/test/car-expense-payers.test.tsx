@@ -30,7 +30,6 @@ const car = {
   year: 2020,
   status: "Available",
   purchase_price: 600000,
-  expected_price: null,
   purchased_on: "2026-12-01",
 } as Car;
 

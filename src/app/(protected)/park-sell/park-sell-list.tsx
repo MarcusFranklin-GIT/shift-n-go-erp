@@ -78,12 +78,10 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
         label="Park and sell cars"
         rows={cars}
         getRowKey={(c) => c.id}
-        emptyMessage="No cars listed yet. Add a car you are selling for someone else."
+        emptyMessage="No cars listed yet. Add a car available with another dealer or owner."
         columns={[
           { key: "owner", header: "Owner", cell: (c) => c.owner_name },
           { key: "phone", header: "Phone", mobile: "subtitle", cell: (c) => c.owner_phone ?? "—" },
-          { key: "ownerPrice", header: "Agreed price", align: "right", cell: (c) => price(c.owner_price) },
-          { key: "expected", header: "Expected price", align: "right", cell: (c) => price(c.expected_price) },
           {
             key: "status",
             header: "Status",
@@ -178,32 +176,16 @@ export function ParkSellList({ cars, totalIncome }: { cars: PsCar[]; totalIncome
 function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
   const [ownerName, setOwnerName] = useState(item?.owner_name ?? "");
   const [ownerPhone, setOwnerPhone] = useState(item?.owner_phone ?? "");
-  const [ownerPrice, setOwnerPrice] = useState(String(item?.owner_price ?? ""));
-  const [expectedPrice, setExpectedPrice] = useState(String(item?.expected_price ?? ""));
-  const [errors, setErrors] = useState<{ name?: string; owner?: string; expected?: string }>({});
+  const [nameError, setNameError] = useState<string>();
   const { run, pending, error } = useAction({ onSuccess: onDone });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const name = ownerName.trim();
-    // Both prices are optional: blank is saved as none, anything typed must be above zero.
-    const owner = ownerPrice.trim() ? positiveRupees(ownerPrice) : null;
-    const expected = expectedPrice.trim() ? positiveRupees(expectedPrice) : null;
-    const ownerError = ownerPrice.trim() && !owner ? AMOUNT_ERROR : undefined;
-    const expectedError = expectedPrice.trim() && !expected ? AMOUNT_ERROR : undefined;
-    setErrors({
-      name: name ? undefined : "Enter the owner's name.",
-      owner: ownerError,
-      expected: expectedError,
-    });
-    if (!name || ownerError || expectedError) return;
+    setNameError(name ? undefined : "Enter the owner's name.");
+    if (!name) return;
 
-    const row = {
-      owner_name: name,
-      owner_phone: ownerPhone.trim() || null,
-      owner_price: owner,
-      expected_price: expected,
-    };
+    const row = { owner_name: name, owner_phone: ownerPhone.trim() || null };
     await run(() => savePsCar({ id: item?.id, ...row }));
   }
 
@@ -213,32 +195,18 @@ function CarForm({ item, onDone }: { item: PsCar | null; onDone: () => void }) {
       <TextField
         label="Owner name"
         value={ownerName}
-        error={errors.name}
+        error={nameError}
         onChange={(e) => setOwnerName(e.target.value)}
         required
       />
       <TextField label="Owner phone" type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} />
-      <MoneyField
-        label="Agreed owner price"
-        hint="Optional"
-        value={ownerPrice}
-        error={errors.owner}
-        onChange={(e) => setOwnerPrice(e.target.value)}
-      />
-      <MoneyField
-        label="Expected price"
-        hint="Optional"
-        value={expectedPrice}
-        error={errors.expected}
-        onChange={(e) => setExpectedPrice(e.target.value)}
-      />
       <FormActions submitLabel={item ? "Save changes" : "Add car"} pending={pending} onCancel={onDone} />
     </form>
   );
 }
 
 function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
-  const [soldPrice, setSoldPrice] = useState(String(car.expected_price ?? ""));
+  const [soldPrice, setSoldPrice] = useState("");
   // Only the side typed last is state; balanceSale works out the other one.
   const [held, setHeld] = useState<SaleSide | null>(null);
   const [typed, setTyped] = useState("");
@@ -289,7 +257,6 @@ function SaleForm({ car, onDone }: { car: PsCar; onDone: () => void }) {
         label="Owner's money"
         value={balance.owner}
         error={held === "share" ? undefined : (typedSideError ?? nothingTyped)}
-        hint={car.owner_price === null ? undefined : `Agreed: ${formatINR(car.owner_price)}`}
         onChange={(e) => typeSide("owner", e.target.value)}
       />
       <MoneyField

@@ -323,12 +323,12 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         model: textOrNull,
         year: nullable(int()),
         purchase_price: positive,
-        expected_price: nullable(positive),
         status: oneOf("Available", "Reserved", "Sold"),
         purchased_on: day,
         ...stamps,
       },
-      lockable
+      // expected_price: legacy, no longer written.
+      { optional: { ...lockable.optional, expected_price: nullable(positive) } }
     ),
   },
   car_contributions: {
@@ -525,8 +525,6 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
       {
         owner_name: text,
         owner_phone: textOrNull,
-        owner_price: nullable(positive),
-        expected_price: nullable(positive),
         status: oneOf("Available", "Reserved", "Sold", "Unavailable"),
         final_price: nullable(positive),
         owner_paid: nullable(positive),
@@ -534,7 +532,11 @@ export const COLLECTIONS: Record<string, CollectionSpec> = {
         ...split,
         ...stamps,
       },
-      { checks: [psSoldCheck, splitCheck] }
+      {
+        // Legacy, no longer written.
+        optional: { owner_price: nullable(positive), expected_price: nullable(positive) },
+        checks: [psSoldCheck, splitCheck],
+      }
     ),
   },
   commissions: {

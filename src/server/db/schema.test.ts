@@ -331,8 +331,28 @@ describe("validators", () => {
     }
   });
 
-  it("allow a P&S car without an agreed or expected price", async () => {
-    await insert("ps_cars", { ...goodRows.ps_cars(), owner_price: null, expected_price: null });
+  it("PS8: allow cars and P&S cars with and without the old price fields", async () => {
+    const old: Record<string, Document[]> = {
+      cars: [{}, { expected_price: null }, { expected_price: paise(200) }],
+      ps_cars: [
+        {},
+        { owner_price: null, expected_price: null },
+        { owner_price: paise(100), expected_price: paise(200) },
+      ],
+    };
+    for (const [name, changes] of Object.entries(old)) {
+      for (const change of changes) await insert(name, { ...goodRows[name](), ...change });
+    }
+  });
+
+  it("PS7: an old car with an expected price still takes a lock counter update", async () => {
+    const row: Document = { ...goodRows.cars(), expected_price: paise(200) };
+    await insert("cars", row);
+    await db.collection("cars").updateOne({ _id: row._id }, { $inc: { lock_v: 1 } });
+    expect(await db.collection("cars").findOne({ _id: row._id })).toMatchObject({
+      expected_price: 200,
+      lock_v: 1,
+    });
   });
 
   it("allow a lock counter on cars and parties", async () => {

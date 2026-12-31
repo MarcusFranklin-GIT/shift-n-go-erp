@@ -53,7 +53,6 @@ export function AddCarForm({
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("");
-  const [expectedPrice, setExpectedPrice] = useState("");
   const [purchasedOn, setPurchasedOn] = useState(() => todayIST());
   const [holding, setHolding] = useState("no");
   const [holdingAmount, setHoldingAmount] = useState("");
@@ -100,7 +99,6 @@ export function AddCarForm({
       : undefined,
     regNo: regNoError(regNo),
     price: amountError(purchasePrice),
-    expected: amountError(expectedPrice, false),
     company: companyTyped?.trim() ? amountError(companyTyped, false) : undefined,
     year: year && !/^(19|20)\d{2}$/.test(year) ? "Enter a 4-digit year" : undefined,
     date: purchasedOn ? undefined : "Choose a date",
@@ -154,7 +152,6 @@ export function AddCarForm({
           model: model.trim() || null,
           year: year ? Number(year) : null,
           purchase_price: purchasePrice,
-          expected_price: expectedPrice.trim() || null,
           purchased_on: purchasedOn,
         },
         funding,
@@ -193,12 +190,6 @@ export function AddCarForm({
             value={purchasePrice}
             error={show(errors.price)}
             onChange={(e) => setPurchasePrice(e.target.value)}
-          />
-          <MoneyField
-            label="Expected price"
-            value={expectedPrice}
-            error={show(errors.expected)}
-            onChange={(e) => setExpectedPrice(e.target.value)}
           />
         </div>
         <DateField

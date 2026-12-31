@@ -60,3 +60,4 @@ MongoDB, via `src/server/sales/`: the drawer calls the Server Actions `previewSa
 - 2026-12-25: a holding charge stays in the cost; its return is capital and does not change the sale. Checked in a browser on a throwaway test database.
 - 2026-12-31: a new sale dated inside an approved investor statement is refused (ST9); deposits and withdrawals too. The withdrawal refusal is in the end-to-end test.
 - 2026-12-31: changing "Sold on" moves the whole sale (ledger and capital rows) to the new date, and is refused inside an approved period (ST11, ST12). Move and refusal checked in a browser on a throwaway test database.
+- 2026-12-31: a new sale starts with an empty price (it was prefilled from the expected price); editing still prefills the saved one (plan remove-info-prices). Checked in a browser on a throwaway test database.

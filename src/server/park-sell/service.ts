@@ -3,7 +3,6 @@ import "server-only";
 import type { Document } from "mongodb";
 
 import { todayIST } from "@/lib/date";
-import { AMOUNT_ERROR } from "@/lib/paise";
 import type { PsCar, PsCarStatus } from "@/lib/types";
 
 import type { Reader, Split } from "../capital/service";
@@ -22,9 +21,6 @@ import { inr, toDbPaise, toRupees } from "../money";
 export interface PsCarInput {
   owner_name: string;
   owner_phone?: string | null;
-  /** The agreed price, for information only; it does not drive income. */
-  owner_price?: number | null;
-  expected_price?: number | null;
 }
 
 /** A status the owner sets directly; Sold comes only from `recordSale`. */
@@ -55,8 +51,6 @@ export async function list(reader: Reader): Promise<PsCar[]> {
     id: row._id,
     owner_name: row.owner_name,
     owner_phone: row.owner_phone,
-    owner_price: row.owner_price === null ? null : toRupees(row.owner_price),
-    expected_price: row.expected_price === null ? null : toRupees(row.expected_price),
     status: row.status,
     final_price: row.final_price === null ? null : toRupees(row.final_price),
     owner_paid: row.owner_paid === null ? null : toRupees(row.owner_paid),
@@ -89,17 +83,7 @@ export async function income({ db, session }: Reader): Promise<number> {
 function fields(input: PsCarInput) {
   const owner_name = input.owner_name.trim();
   if (!owner_name) throw new UserError("Enter the owner's name.");
-  const price = (paise: number | null | undefined) => {
-    if (paise == null) return null;
-    if (!(paise > 0)) throw new UserError(AMOUNT_ERROR);
-    return toDbPaise(paise);
-  };
-  return {
-    owner_name,
-    owner_phone: input.owner_phone?.trim() || null,
-    owner_price: price(input.owner_price),
-    expected_price: price(input.expected_price),
-  };
+  return { owner_name, owner_phone: input.owner_phone?.trim() || null };
 }
 
 /** Returns the new car's id. */

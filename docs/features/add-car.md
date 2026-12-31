@@ -3,7 +3,7 @@
 **Files:** `src/app/(protected)/cars/{add-car-form,load-add-car}`, `cars/new/page.tsx`
 
 ## Today
-- One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, expected price (optional, blank is stored as none; 0 or less is refused), purchase date (IST today).
+- One form, used by the drawer on `/cars` and the `/cars/new` page: reg no, year, make, model, purchase price, purchase date (IST today).
 - The company amount follows what investors do not cover until it is typed; "Fill the remainder" restores that.
 - Investor rows list investors with free balance.
 - Shared card, field and drawer look.
@@ -51,3 +51,4 @@ MongoDB, via `src/server/cars/`: `addCarData` through `ownerRead`; `createCar` S
 - 2026-12-24: registration number cleaned to capitals and digits and format checked. Checked in a browser on a local test database.
 - 2026-12-24: a Cash and Bank split error is also shown by the save button, naming who it is for (it could be scrolled out of view). Investor split, its checks and this message checked in a browser on a local test database.
 - 2026-12-25: "Use full balance" removed and investor amounts limited to the purchase price; an all-cash or all-bank split now follows its amount (the company bank field kept the full price after an investor was added). Checked in a browser on a local test database.
+- 2026-12-31: expected price removed; new cars do not store one (plan remove-info-prices). Checked in a browser on a throwaway test database.
